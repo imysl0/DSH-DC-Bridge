@@ -22,6 +22,13 @@ $:
             echo "tag: $CNB_BRANCH"
             node -e "const v=require('./package.json').version, t=process.env.CNB_BRANCH; if (t !== 'v'+v) { console.error('tag '+t+' 与 package.json version '+v+' 不一致（应为 v'+v+'）'); process.exit(1) }"
 
+        # 仓库不带 node_modules（.gitignore）；测试会加载这三个依赖。
+        # 这里只装测试需要的包，package.json 保持零 dependencies（离线包自带 node_modules）。
+        - name: 安装测试依赖
+          script: |
+            set -e
+            npm install --no-save --no-package-lock --no-audit --no-fund @deepseek-ai/schemastery@3.19.0 @deltachat/jsonrpc-client@2.69.0 @deltachat/stdio-rpc-server@2.69.0
+
         - name: 运行测试
           script: |
             set -e
