@@ -1,0 +1,231 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      '@deepseek-ai/schemastery':
+        specifier: ^3.18.5
+        version: 3.19.0
+      '@deltachat/jsonrpc-client':
+        specifier: 2.69.0
+        version: 2.69.0(ws@8.23.1)
+      '@deltachat/stdio-rpc-server':
+        specifier: 2.69.0
+        version: 2.69.0(@deltachat/jsonrpc-client@2.69.0(ws@8.23.1))
+
+packages:
+
+  '@deepseek-ai/cosmokit@1.9.0':
+    resolution: {integrity: sha512-5O1S53mZiJyZYcvxxD0Qv1EY7qFPSxbGyD8CbVK6gw7W9FvcXZj2YIX1ZkOqyQQ3Xt2rFkZDHJv0+V3Zmmp8CA==}
+
+  '@deepseek-ai/schemastery@3.19.0':
+    resolution: {integrity: sha512-bDXoYQa7ghAhmdYD5VPlzKxEzJV/aKkz5l4V5h1u06z8GAPN1ROewSjvR9WiXhpa52E9fng8lpH5QdCRIQgnyQ==}
+
+  '@deltachat/jsonrpc-client@2.69.0':
+    resolution: {integrity: sha512-2BjTLFPrY+XTGCvlBxbtT+eKYjMz2tQMpX8CpNn6x+Vp9w7ClCoj/rHa+3s1Ox03OMuGEgfL9BmHuAIplzq0Kw==}
+
+  '@deltachat/stdio-rpc-server-android-arm64@2.69.0':
+    resolution: {integrity: sha512-g3jE9dkrPiRjOLWCn/227u/Kx4jKlGW2a6MDhWRzbTQ++QezJOsGGu6fpl/cHFMWOVD8bc63HPMceEhXYq4dig==}
+    cpu: [arm64]
+    os: [android]
+
+  '@deltachat/stdio-rpc-server-android-arm@2.69.0':
+    resolution: {integrity: sha512-bhAmNgxZMk1nrunzFz3t8B+BnJN79zhnOG5vVv8v4fhL6rZt0iHX4cgjrKs85VFU3RJyGNGs7hUQPQtPCV9w4Q==}
+    cpu: [arm]
+    os: [android]
+
+  '@deltachat/stdio-rpc-server-darwin-arm64@2.69.0':
+    resolution: {integrity: sha512-t9xK4SEnZbyJCbQlywHmdKLZcldq0JocKMq1Bm/YW35CZkCUvZ+gtJbNQVokf+hJScWDk3BT7fxtZbvBfIMkuA==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@deltachat/stdio-rpc-server-darwin-x64@2.69.0':
+    resolution: {integrity: sha512-O8hJW9Y8ka5Kk+FWb7yiLp6KZSNemu9EkAMw2qrEc4buPgaEXZ2jiAwSEk1imVYp6eZECKs06Y7US+2A65TmFQ==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@deltachat/stdio-rpc-server-linux-arm64@2.69.0':
+    resolution: {integrity: sha512-OMUuBJ+wWaNfoMtC/lmW7ACE31z5/ILLU65eceEGLKpwUtV69N2ZWtYI9K2kbX7zQJkugIQUnV7D6nTGDWQZVA==}
+    cpu: [arm64]
+    os: [linux]
+
+  '@deltachat/stdio-rpc-server-linux-arm@2.69.0':
+    resolution: {integrity: sha512-DBdi+gIenVAJRx8auXHvd+k3+4i3VYSwAMbC0+Hi6UIwLfMLkebpDFFPnF0t9ISJlD3oETfDVP78iVw5+zcaBw==}
+    cpu: [arm]
+    os: [linux]
+
+  '@deltachat/stdio-rpc-server-linux-ia32@2.69.0':
+    resolution: {integrity: sha512-eI7CDlofWtz9qtEit1q1uAiphvr3f+yqLGXj4GlCrSElmVz3JS7e/L047zpU2zSmPvCdfaD7gwj4zM5vAUykwA==}
+    cpu: [ia32]
+    os: [linux]
+
+  '@deltachat/stdio-rpc-server-linux-x64@2.69.0':
+    resolution: {integrity: sha512-GjrD4AzMfHmrhUIBqwxJr0JQvh1cP54Iui6Oo3P8WQ8Pz0re8zw32zZPpTXFS26vn7NN3ZcnBFYpDMC9fXBs1w==}
+    cpu: [x64]
+    os: [linux]
+
+  '@deltachat/stdio-rpc-server-win32-ia32@2.69.0':
+    resolution: {integrity: sha512-s9ji+MZwTZoXqlzmSXZmBru++LkL0BDW+TOk8uPS62CHLvEcwn3QTMHbM60efPnuKKcKyfxQrQBbXZn/QBwIFg==}
+    cpu: [ia32]
+    os: [win32]
+
+  '@deltachat/stdio-rpc-server-win32-x64@2.69.0':
+    resolution: {integrity: sha512-hS9J4URcPYuYXZWx9KPc70x7RpoJ234W1hMdpx6bie/P7bHBqoepoIj9+V8D74dLRDCkjCTjSw7ENM+ubIGw7g==}
+    cpu: [x64]
+    os: [win32]
+
+  '@deltachat/stdio-rpc-server@2.69.0':
+    resolution: {integrity: sha512-fyyXfpIUYnMYQ6NKCWzJpS0Q8wHkclbeDqhPAd21uGFAbbI1+qbbYXHejSClCC03g+5hutPihlkG1J7QNVdqwg==}
+    peerDependencies:
+      '@deltachat/jsonrpc-client': '*'
+
+  '@deltachat/tiny-emitter@3.0.0':
+    resolution: {integrity: sha512-iapvwGCEWFjXtObQ/vNzXS0+M9hrZrY2tMdV7SaX8kHXKVm3oIuJUVmUj5jhABTL7GstO6uKzV+36FUZVGOqCA==}
+
+  '@standard-schema/spec@1.1.0':
+    resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
+
+  '@types/node@26.6.11':
+    resolution: {integrity: sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ==}
+
+  '@types/ws@8.18.2':
+    resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
+
+  isomorphic-ws@4.0.1:
+    resolution: {integrity: sha512-BhBvN2MBpWTaSHdWRb/bwdZJ1WaehQ2L1KngkCkfLUGF0mAWAT1sQUQacEmQ0jXkFw/czDXPNQSL5u2/Krsz1w==}
+    peerDependencies:
+      ws: '*'
+
+  isomorphic-ws@5.0.0:
+    resolution: {integrity: sha512-muId7Zzn9ywDsyXgTIafTry2sV3nySZeUDe6YedVd1Hvuuep5AsIlqK+XefWpYTyJG5e503F2xIuT2lcU6rCSw==}
+    peerDependencies:
+      ws: '*'
+
+  typescript@4.9.5:
+    resolution: {integrity: sha512-1FXk9E2Hm+QzZQ7z+McJiHL4NW1F2EzMu9Nq9i3zAaGqibafqYwCVU6WyWAuyQRRzOlxou8xZSyXLEN8oKj24g==}
+    engines: {node: '>=4.2.0'}
+    hasBin: true
+
+  undici-types@8.9.0:
+    resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
+
+  ws@8.23.1:
+    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
+    engines: {node: '>=10.0.0'}
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: '>=5.0.2'
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
+        optional: true
+
+  yerpc@0.6.4:
+    resolution: {integrity: sha512-f/yBGREg5sR9aa6QG0thon6uL8jKJhQuRO/SwGsnOIIe45wFQrMYBV+A5cCNEgqzSHsz+Jl2F7sEO6h7CJfr5w==}
+
+snapshots:
+
+  '@deepseek-ai/cosmokit@1.9.0': {}
+
+  '@deepseek-ai/schemastery@3.19.0':
+    dependencies:
+      '@deepseek-ai/cosmokit': 1.9.0
+      '@standard-schema/spec': 1.1.0
+
+  '@deltachat/jsonrpc-client@2.69.0(ws@8.23.1)':
+    dependencies:
+      '@deltachat/tiny-emitter': 3.0.0
+      isomorphic-ws: 5.0.0(ws@8.23.1)
+      yerpc: 0.6.4
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+      - ws
+
+  '@deltachat/stdio-rpc-server-android-arm64@2.69.0':
+    optional: true
+
+  '@deltachat/stdio-rpc-server-android-arm@2.69.0':
+    optional: true
+
+  '@deltachat/stdio-rpc-server-darwin-arm64@2.69.0':
+    optional: true
+
+  '@deltachat/stdio-rpc-server-darwin-x64@2.69.0':
+    optional: true
+
+  '@deltachat/stdio-rpc-server-linux-arm64@2.69.0':
+    optional: true
+
+  '@deltachat/stdio-rpc-server-linux-arm@2.69.0':
+    optional: true
+
+  '@deltachat/stdio-rpc-server-linux-ia32@2.69.0':
+    optional: true
+
+  '@deltachat/stdio-rpc-server-linux-x64@2.69.0':
+    optional: true
+
+  '@deltachat/stdio-rpc-server-win32-ia32@2.69.0':
+    optional: true
+
+  '@deltachat/stdio-rpc-server-win32-x64@2.69.0':
+    optional: true
+
+  '@deltachat/stdio-rpc-server@2.69.0(@deltachat/jsonrpc-client@2.69.0(ws@8.23.1))':
+    dependencies:
+      '@deltachat/jsonrpc-client': 2.69.0(ws@8.23.1)
+    optionalDependencies:
+      '@deltachat/stdio-rpc-server-android-arm': 2.69.0
+      '@deltachat/stdio-rpc-server-android-arm64': 2.69.0
+      '@deltachat/stdio-rpc-server-darwin-arm64': 2.69.0
+      '@deltachat/stdio-rpc-server-darwin-x64': 2.69.0
+      '@deltachat/stdio-rpc-server-linux-arm': 2.69.0
+      '@deltachat/stdio-rpc-server-linux-arm64': 2.69.0
+      '@deltachat/stdio-rpc-server-linux-ia32': 2.69.0
+      '@deltachat/stdio-rpc-server-linux-x64': 2.69.0
+      '@deltachat/stdio-rpc-server-win32-ia32': 2.69.0
+      '@deltachat/stdio-rpc-server-win32-x64': 2.69.0
+
+  '@deltachat/tiny-emitter@3.0.0': {}
+
+  '@standard-schema/spec@1.1.0': {}
+
+  '@types/node@26.6.11':
+    dependencies:
+      undici-types: 8.9.0
+
+  '@types/ws@8.18.2':
+    dependencies:
+      '@types/node': 26.6.11
+
+  isomorphic-ws@4.0.1(ws@8.23.1):
+    dependencies:
+      ws: 8.23.1
+
+  isomorphic-ws@5.0.0(ws@8.23.1):
+    dependencies:
+      ws: 8.23.1
+
+  typescript@4.9.5: {}
+
+  undici-types@8.9.0: {}
+
+  ws@8.23.1: {}
+
+  yerpc@0.6.4:
+    dependencies:
+      '@types/ws': 8.18.2
+      isomorphic-ws: 4.0.1(ws@8.23.1)
+      typescript: 4.9.5
+    optionalDependencies:
+      ws: 8.23.1
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate

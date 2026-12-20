@@ -1,0 +1,250 @@
+# 紫鲸 · Purple Whale
+
+> **紫鲸**（English: **Purple Whale**）——把 DeepSeek Harness 接入 Delta Chat 的桥接插件，包名 `dsh-deltachat`。仓库：<https://cnb.cool/linshi-2026/DSH-DC-Bridge>
+
+用 [Delta Chat](https://delta.chat) 从手机访问 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 里的会话。插件在 DSH 内运行一个 Delta Chat 机器人：它会自己创建一个 chatmail 地址（端到端加密，不需要手机号、不需要注册），并让这个地址同时挂在多个中继（relay）上，某个中继宕机时仍然可达；每个 Delta Chat 聊天对应一个 DSH 会话。你像在 Web 界面里一样给它发消息，回答、文件和图片会以消息的形式回到手机上。
+
+> 本仓库是 [`@soffits/dsh-deltachat-bot`](https://github.com/soffits/dsh-deltachat-bot) `v0.2.0`（MIT）的本地维护分支 Fork。运行时完全相同，只改动了包标识和文档；功能范围保持全量。
+
+## 安装
+
+需要 DeepSeek Harness `0.3.0-rc.1` 到 `0.3.x`（本版本实测 `0.3.0-rc.4`）与 Node.js 22 或更高版本。Delta Chat 核心由预编译的 npm 二进制 `@deltachat/stdio-rpc-server` 提供，无需编译；`-offline-win-x64.zip` 离线包已内置 Windows x64 核心。
+
+**方式一：从目录安装（分享包解压后）**
+
+1. 把 `dsh-deltachat/` 文件夹放到任意位置（例如 `~/plugins/dsh-deltachat`）；
+2. 在 DSH Web 界面打开 **Plugins**，点 **Add plugin**，选择该文件夹；
+3. 等安装完成，插件页出现 `dsh-deltachat`，并在 **设置** 里出现 **Delta Chat** 分区。
+
+命令行等价写法：
+
+```sh
+dsh plugin --profile "$DSH_PROFILE" add /absolute/path/to/dsh-deltachat
+```
+
+**方式二：从 tarball 安装**
+
+```sh
+dsh plugin --profile "$DSH_PROFILE" add ./dsh-deltachat-1.1.0.tgz
+```
+
+安装过程中的依赖（`@deltachat/*`、`@deepseek-ai/schemastery`）由 DSH 的插件管理器自动安装，无需手工 `npm install`。
+
+> Linux 提示：若使用本地 SenseVoice 语音转写，需要系统里有 `ffmpeg`（`apt install ffmpeg`），并在插件配置里确认 `ffmpegPath` 指向它。
+
+这个 bundle 会插入两个插件行：`deltachat-bot`（机器人本体）和 `deltachat-bot-tools`（为 agent 注册 `deltachat_send` 工具）。
+
+## 首次启动
+
+首次运行时，空白主页会弹出**启动引导**，让你选择账号方式：**中继创建**（默认 `cm.project26.cc`，自动创建新 chatmail 地址）或**手动配置已有账号**（填写邮箱地址与密码，保存在 DSH 凭据里）。完成选择前机器人保持 `needs-setup` 状态，不会创建账号；也可以点「稍后再说」，之后在 设置 → Delta Chat 里再选。
+
+选好后，机器人在 `relays` 里列出的中继上创建 Delta Chat profile（默认是 [cm.project26.cc](https://chatmail.at/relays)），这一步需要几秒钟。随后它会生成二维码和邀请链接：
+
+```sh
+dsh-deltachat invite          # 打印邀请链接；二维码在 $DSH_HOME/deltachat/invite.svg
+```
+
+在装了 Delta Chat 的手机上打开这个链接，或在应用的“新建聊天”界面扫描二维码。手机和机器人交换密钥，聊天随即出现。
+
+## 图形化设置
+
+**设置 → Delta Chat** 分区（含启动引导）提供：
+
+- **状态卡**：运行状态、地址、中继、连接、已授权/待授权/聊天数量、邀请链接（一键复制）与**邀请二维码**（手机可直接扫），带**启动 / 停止**按钮（对应 `enabled`，即时启停机器人）与刷新；
+- **账号模式**：中继创建 / 手动配置 二选一；手动模式下填写邮箱地址与密码（存入 DSH 凭据，不进配置文件），并可选填自定义 **IMAP/SMTP 服务器、端口与加密方式**（留空则由核心按域名自动配置，改完建议删除重建确保生效）；
+- **中继列表**：每行一个域名，默认 `cm.project26.cc`；
+- **本地消息保留**：天数输入（默认 14 天，0 = 永久），控制消息何时从本机删除；
+- **允许的联系人**：白名单增删（指纹 + 名字），并列出**等待授权**的联系人，一键「允许」；
+- **危险操作**：「删除账号并重建」两步确认——删除本机账号并重新创建，地址和密钥改变、聊天绑定清除、允许列表保留，手机需重新扫描邀请。
+
+同一套「删除重建」操作也通过命令行提供：`dsh-deltachat reset`。状态数据走插件自己的本机路由（`/dsh-deltachat/status`，仅回环地址可访问），配置写入走 DSH 标准设置通道，改动即时生效。
+
+## 谁可以和它说话
+
+默认没人可以，除非你允许。只有 `allowedUsers` 里列出的密钥才会得到机器人的回复；其他人都被忽略，什么也收不到。识别一个人靠的是**密钥指纹**，不是地址——因为对方增加或更换中继时地址会变。
+
+要给自己授权，先给机器人发一条消息，然后查询它忽略了哪些联系人：
+
+```sh
+dsh-deltachat status          # "pending" 列出被忽略的联系人及其指纹
+dsh-deltachat allow "3C1F 9E0A 5B7D 2468 ACE0 1357 9BDF 0246 8ACE 1357" --name Alex
+```
+
+`allow` 通过 DSH 的配置编辑器写入，和你手动在设置页面改的效果一致。也可以直接写进 profile：
+
+```yaml
+- id: deltachat-bot
+  config:
+    allowedUsers:
+      - fingerprint: 3C1F9E0A5B7D2468ACE013579BDF02468ACE1357
+        name: Alex
+```
+
+你自己的指纹就是自己 Delta Chat 账号邀请链接里 `#` 后面的部分。如果你想让机器人主动发起聊天，在你的密钥被允许之后，把你的邀请链接交给它：
+
+```sh
+dsh-deltachat join "https://i.delta.chat/#3C1F9E0A...&a=you%40relay.example&n=Alex"
+```
+
+Agent 收到的每条消息开头，都有一行由机器人根据已验证密钥生成的前缀，例如 `[Alex 的消息(10, 42)]`：名字取自白名单，括号里是聊天 id 和消息 id（回复、引用、`deltachat_send` 都靠它们寻址）。指纹不再出现在这一行里——它只用于授权和识别身份，需要查的时候用 `/id`。消息正文里的任何文字都无法伪造这一行。
+
+## 聊天与会话
+
+- 一个聊天里的第一条消息会在 `cwd` 下创建一个新会话。你用机器人创建的每个群都有自己的会话，类似单独的话题。
+- 一个会话可以由多个聊天共用（比如手机和电脑各有一个和机器人的聊天）：在另一个聊天用 `/sessions` 选中它，只是把这个聊天也加进去，不会再把它从原来的聊天拿走。回答会发到所有绑定它的聊天；提问和工具审批也会在每个聊天里各问一遍，谁先回就算谁答的。
+- 会话标题采用 `DeltaChat-<person>-<task>` 格式：`person` 是聊天对象（群聊则是群名），`task` 是 DSH 生成的对话标题，或存在标题之前的聊天名。名字优先取 `peopleFile`，其次取 `allowedUsers`，最后取对方的 Delta Chat profile。
+- Delta Chat 没有“正在输入”指示，所以机器人一收下你的消息就给它加 ⏳ 反应（reaction），回答发出后再去掉（轮次失败、被停止、重启后也同样会清理）。
+- 如果消息到达时已有轮次在运行，它会并入该轮次（和 Web 界面一样，`busyMessages: steer`），并显示 👀 直到该轮次结束。若设为 `busyMessages: queue`，它会等当前轮次结束再处理，期间保持 ⏳ 直到自己的轮次被回答。
+- 在别处发起的轮次（定时任务、Web 界面）也会出现在聊天里，除非关掉 `mirrorTurns`。
+- 装了 `@local/dsh-token-cost` 插件时，回答末尾会带一行本轮用量与估算费用，例如 `用量 12.3k tok · 本轮消费 ≈ ¥0.0021`，数值取自该插件的 `tokenCost` 会话投影（和 Web 界面输入框旁那颗小药丸同源）。没装该插件、或把 `showCost` 设为 `false`，就不追加这一行。
+- 轮次结束时，回答以纯文本返回：Delta Chat 应用不渲染 Markdown，所以机器人会把它转成可读文本。Agent 交付的文件、以及回答里内联的本地图片，都会作为文件发送。若回答恰好是 `[SILENT]`，则什么都不发。
+- 你发的图片会以图片形式传给模型；其他文件作为附件。语音消息会由 DSH 的语音转写服务（或你指定的命令，见 `transcriber`）转成文字，并把原音频一并附上。`dsh` 模式需要 `ffmpegPath` 指向 **ffmpeg**（绝对路径最稳妥），且**首次转写会下载本地 SenseVoice 模型**（约 1–10 分钟，期间消息显示 ⏳）。转写失败也不会丢消息：会附上原因和音频。
+- 当 agent 在一个轮次里启动助手（子 agent）时，聊天里会有一条状态消息，列出它们的模型与运行时长，并随着它们启动、结束就地编辑；`/agents` 可按需列出该会话的助手及其最后的报告。
+- 引用一条消息会告诉 agent 你在回复什么。对机器人消息添加反应会存进会话，但不会触发轮次。
+- 当 agent 提问时，选项以编号列表显示：用数字回答，或直接用自己的话回答。需要审批的工具会等待 `/allow` 或 `/deny`。
+
+## 手机小程序（webxdc）
+
+聊天里发 `/app`（或在命令行 `dsh-deltachat send --chat <id> --file dsh-deltachat.xdc`），机器人会把随包的 **`dsh-deltachat.xdc`** 小程序发进该聊天；点消息上的 **Start** 打开，得到一个类手机 App 的界面，和文字聊天驱动**同一批会话**：
+
+- **聊天视图**：气泡式收发，发送是乐观的（先本地显示 ⏳，6 秒没确认自动同 id 重发一次，再没确认标红可点按重发）；机器人的气泡和聊天里的回答一样带**用量尾行**（`用量 12.3k tok · 本轮消费 ≈ ¥0.0021`，来自 `tokenCost` 投影）；顶栏是会话标题 + 连接状态圆点和版本号；有等待批准的工具请求或提问时会在输入框上方提示；
+- **控制条**（输入框上方）：🤖 模型 · 🧠 推理强度 · 🛡 访问模式 · 📚 上下文；点开是**底部弹层选择器**（模型先选 provider 再选模型，当前项带 ✓），点选即刻生效，和 `/model` / `/effort` / `/mode` 走同一套选择逻辑；数据来自快照里的结构化 `controls`，不是命令文本；
+- **发图片 / 语音**：输入框左边的 paperclip 按钮选图片（超过 webxdc update 大小上限时自动缩小并转成 JPEG），麦克风按钮点一下开始录音、再点发送（或点 ✕ 取消）。图片作为 image 附件进入会话；语音走和聊天语音一样的转写流程并附上原音频；先在输入框里写的文字会成为图片的说明。上传的数据以 base64 装进 webxdc `upload` action，按 action id 去重/回执；
+- **语音气泡**：语音消息（聊天里发的或小程序录的）显示成气泡：麦克风徽章、「语音消息」+ 时长、转写 chip、正文是转写文本，下面一行小注说明谁转写的 / 没有识别到语音 / 未转写；不再显示原始的 `[Delta Chat voice message …]` prompt 头。
+- **PC 端录音**：Delta Chat 桌面版目前不给 webxdc 麦克风权限（直接拒绝，不弹系统提示）。小程序会弹出「无法录音」说明并提供「选择音频文件…」后备（选 audio/* 文件发成语音上传，需在单条 update 大小上限内的短录音）；手机端照常由系统弹权限、直接录音。
+- **会话选择**（右上角 🗂）：按工作区分组列出会话，当前会话标 ✅、别的聊天也在用的标 🔗（选中只是加入共享，不会把会话从原来那个聊天移走），点一行即让本聊天使用那个会话，每组第一行是「新会话」；
+- **新建会话向导**：菜单「新会话」或会话列表里的「新会话」会打开一个弹层——先选**工作区**，再选**模式**（Agent 预设：标准模式 / 聊天模式 / PTC 模式 / 极简模式 / 创造模式等），点「开始新会话」后，下一条消息就在所选工作区按所选模式创建会话；
+- **会话操作**：会话列表每行末尾有 ⋯ —— 置顶 / 取消置顶、重命名、归档 / 取消归档、删除（二次确认）。置顶的会话排最前（带图钉），归档的在列表底部「已归档」折叠区，可取消归档；删除会连 DSH 的会话文件一起删掉（运行中的会话不允许删）。
+- **上下文开关**（聊天模式）：输入框上方多了一个 `context-injection` 图标。点它「关闭上下文」，之后模型就看不到之前的对话（每次只看到当前这条消息）；再点可以从「全不加入 / 全加入 / 只有最新 1 轮」里选一种来恢复上下文。
+- **菜单**（☰）：会话列表、模型、推理强度、访问模式、新会话、停止当前轮次、状态（弹层显示运行、地址、中继、运行时长、已授权人数、聊天数）、**消息显示**、关于；「消息显示」选聊天页和小程序是否都收回复：**两处都显示（默认）** / **只在小程序显示**（聊天页不再出现回复文字） / **只在聊天页显示**（小程序里不显示机器人回复），选择按聊天保存在 `state.json` 的 `webxdcPrefs`。
+
+通信走 webxdc 的 **update 通道**：小程序和机器人之间的每条消息都是这个聊天里**端到端加密**的普通 Delta Chat 消息，不经过任何第三方服务器，也不需要额外网络权限（webxdc 沙箱禁止应用直接联网）。机器人推送的是带序号的**全量状态快照**（会话、最近消息、状态），小程序按序号丢弃乱序包；发送的动作带唯一 id，机器人按 id 去重并在快照里回执（`acked`），因此重发是安全的。为不刷屏，快照推送有合并间隔（静默 1 秒后推、最快 4 秒一条），单条快照最多 90 KB、40 条消息，超出时丢最旧的。
+
+改了 `webxdc/index.html` 或 `manifest.toml` 后用 `webxdc/build.ps1` 重新打包（要求条目名恰好是平铺的 `index.html`、`manifest.toml`）。
+
+### 命令
+
+以消息形式发送这些命令；Delta Chat 应用会让它们可点击。
+
+| 命令 | 作用 |
+|---|---|
+| `/help` | 列出命令 |
+| `/new` | 在此开始一个新会话；旧会话留在 DSH 里（正在运行的轮次不会停） |
+| `/stop` | 停止正在运行的轮次；只是切换会话不需要它 |
+| `/clear` | 丢弃会话队列里还在等待的消息 |
+| `/status` | 机器人、中继和会话状态 |
+| `/current` | 显示本聊天的会话 |
+| `/last [1-5]` | 显示最近的回答 |
+| `/agents` | 列出本会话的助手及其最后的报告 |
+| `/sessions` | 列出工作区；`/sessions 2` 显示工作区 2 的会话；`/sessions 2 3` 把会话 3 接入本聊天（`0` 表示开新会话）。**轮次运行中也能切**：旧会话继续在后台运行，它的回答留在旧会话里、不会发到这个聊天 |
+| `/workspace <n>` | 在工作区 n 里开一个新会话 |
+| `/fork [name]` | 新建一个包含相同成员的群，并在那里 fork 出会话 |
+| `/rename <name>` | 群聊里改群名；单聊里改会话标题 |
+| `/goal …` | 目标操作：`/goal <objective>`、`/goal edit <objective>`、`pause`、`resume`、`clear` |
+| `/menu` | 一起查看模型、推理强度、访问模式与上下文 |
+| `/model` | 列出 provider；`/model 2` 列出该 provider 的模型；`/model 2 5` 选定一个 |
+| `/effort`、`/mode` | 用同样的方式选择推理强度与访问模式 |
+| `/context` | 会话的上下文占用 |
+| `/allow`、`/deny` | 回答正在等待的工具审批 |
+| `/invite` | 显示机器人的邀请链接 |
+| `/id` | 显示你的密钥、机器人的密钥和聊天 id |
+| `/ping` | 检查机器人是否响应 |
+| `/restart` | 重新连接 Delta Chat |
+| `/app` | 把小程序（webxdc）发到本聊天 |
+| `reset`（命令行） | `dsh-deltachat reset`：删除本机账号并重建 |
+
+以 `/` 开头但**不匹配**上面任何命令的消息（例如一个路径 `/home/...`）会作为普通文本进入会话。
+
+## 从脚本、agent 和别的插件发送
+
+其他插件通过 `deltachatChats` Host 服务发送：
+
+```js
+await ctx.get('deltachatChats').send({
+  to: 10,                       // 聊天 id（聊天里发 /id 可以看到）
+  text: 'Build finished',       // Markdown，会被转成纯文本
+  files: ['/abs/path/log.txt'],
+  from: { job: 'nightly build' }, // 或者 { sessionId } 或 { label }
+  replyTo: 42,                  // 可选：引用一条消息
+})
+```
+
+重试也救不了错误会带 `retryable: false`。这条消息也会记进与该聊天绑定的会话里（不会启动轮次），这样 agent 知道它发出过；如果对方之后引用它，agent 能看出是哪个 job 或会话发的。`chats()` 列出绑定到会话的聊天，`invite()` 返回邀请链接。
+
+Agent 可以用 `deltachat_send` 工具，它提供同样的选项（外加 `reaction` 来给消息加反应）。会话自己的回答本来就会发到它的聊天，所以该工具**拒绝**会话向自己绑定的聊天发纯文本，避免回答重复；带文件发送时附带的文本也不会在回答里重复。命令行：
+
+```sh
+dsh-deltachat send --chat 10 --job backup "Backup done"
+dsh-deltachat send --chat 10 --file /tmp/report.pdf
+dsh-deltachat react --chat 10 --reply-to 42 👍
+dsh-deltachat chats
+```
+
+命令行通过 `$DSH_HOME/deltachat` 下的 spool 目录与运行中的机器人通信，不需要访问 DSH 网络。DSH 停止时发出的消息会在此排队，机器人启动后送达。
+
+## 配置
+
+| 字段 | 默认值 | 说明 |
+|---|---|---|
+| `enabled` | `true` | 机器人是否启用 |
+| `accountMode` | `relay` | 账号方式：`relay`（中继创建）或 `manual`（手动配置已有账号） |
+| `setupDone` | `false` | 是否已完成首次运行的账号方式选择；`false` 时机器人等待引导，不创建账号 |
+| `imapServer` / `imapPort` / `imapSecurity` | `''` / `0` / `automatic` | 手动账号的自定义 IMAP 服务器、端口与加密（`automatic`/`ssl`/`starttls`/`plain`）；留空由核心按域名自动配置 |
+| `smtpServer` / `smtpPort` / `smtpSecurity` | `''` / `0` / `automatic` | 手动账号的自定义 SMTP 服务器、端口与加密；留空由核心按域名自动配置 |
+| `deleteDeviceAfterDays` | `14` | 本地消息保留天数（core 的 `delete_device_after`）：N 天后从本机删除消息，`0` = 永久保留；设置后对已存消息同样生效 |
+| `displayName` | `DSH` | 在 Delta Chat 里显示的名字 |
+| `avatar` | | 用作机器人头像的图片绝对路径 |
+| `relays` | `[cm.project26.cc]` | chatmail 中继，按域名给出。加进来的中继会加入 profile；从这里删掉的中继仍留在 profile 里 |
+| `allowedUsers` | `[]` | 形如 `{ fingerprint, name }` 的条目 |
+| `peopleFile` | | 含 `deltachat_keys` 对象的 JSON 文件，把指纹映射到名字，用于会话标题 |
+| `cwd` | DSH 的目录 | 新会话开始的目录 |
+| `agentPreset` | | 新会话使用的预设；留空用默认 |
+| `mirrorTurns` | `true` | 是否显示在别处发起的轮次 |
+| `showCost` | `true` | 回答末尾附本轮用量与费用（需装 `@local/dsh-token-cost`） |
+| `busyMessages` | `steer` | `steer` 或 `queue` |
+| `transcriber` | `dsh` | `dsh`、`command` 或 `off` |
+| `transcribeLanguage` | | DSH 语音转写的语言提示 |
+| `transcribeCommand` | `[]` | 程序和参数；`{file}` 代表录音文件 |
+| `ffmpegPath` | `ffmpeg` | 解码音频供 DSH 语音转写使用；建议填 `ffmpeg.exe` 的绝对路径（装完重启 DSH 后默认 PATH 也可用） |
+
+所有字段都实时生效，改动无需重启 DSH。中继、名字和头像立即生效。
+
+尽量选中继你预期会长期在线的；[chatmail 中继列表](https://chatmail.at/relays) 里有很多。中继在约 90 天没有登录后会删除账号，而一直运行的机器人不会让这种情况发生。
+
+## 文件存放在哪
+
+所有东西都在 `$DSH_HOME/deltachat/` 下：
+
+- `accounts/`：Delta Chat profile，包含机器人私钥和消息库。不要放进你无法控制的共享备份；迁移 DSH 时也要保留它，否则机器人会换新地址和密钥，别人得重新扫码。
+- `state.json`：聊天到会话的绑定、被忽略的联系人、以及 job 和会话发出的消息日志。
+- `status.json`：机器人的状态和最近一次错误，用于诊断。
+- `invite.txt`、`invite.svg`：邀请链接及其二维码。
+- `spool/`：来自命令行的请求。
+
+机器人的日志行会出现在 DSH 输出中，前缀为 `[dsh-deltachat-bot]`。
+
+## 更新与移除
+
+像普通 DSH 插件一样更新。每个发布都会把 Delta Chat 核心锁定在一个测试过的版本。
+
+要移除它，先从 DSH 里移除这个 bundle，然后删掉 `$DSH_HOME/deltachat/`（除非你想保留机器人的身份）。和它聊过的人可以在自己应用里删除该聊天。
+
+## 排障
+
+- **机器人不回复。** `dsh-deltachat status` 会显示它是否在运行，并列出被忽略的联系人；最常见的原因是 `allowedUsers` 里少了对应条目。DSH 日志里有前缀为 `[dsh-deltachat-bot]` 的行。
+- **“no relay could create the Delta Chat profile”。** `relays` 里的中继都不可达或不接受新账号。从[中继列表](https://chatmail.at/relays)换一个试试。
+- **Core 停止。** 机器人会以递增延迟（5 秒到 5 分钟）重启它，并记录停止原因。
+
+## 开发
+
+```sh
+npm install
+npm test          # 单元与桥接测试，使用假的 core 和假的 Host
+npm run e2e       # 真实中继：一个机器人和两个一次性账号，结束后全部删除
+```
+
+每次 `npm run e2e` 都会在公共中继上创建新账号；只在消息处理或核心变更时跑，不要反复跑。可用 `E2E_BOT_RELAYS` 和 `E2E_TESTER_RELAY` 选择其他中继。
+
+## 许可
+
+MIT。Delta Chat 的核心包使用 MPL-2.0。

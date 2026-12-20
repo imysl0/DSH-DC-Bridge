@@ -1,0 +1,58 @@
+{
+  "name": "dsh-deltachat",
+  "version": "1.2.0",
+  "description": "Purple Whale (紫鲸) — Delta Chat bot for DeepSeek Harness (offline bundle): end-to-end encrypted chatmail bot, one DSH session per chat, commands, files, voice messages, webxdc mini-app, graphical settings page. The Delta Chat core binary and all dependencies are vendored in node_modules; installing needs no network.",
+  "type": "module",
+  "main": "./index.js",
+  "bin": {
+    "dsh-deltachat": "./bin/dsh-deltachat.js"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./tools": "./tools.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "bin",
+    "index.js",
+    "tools.js",
+    "client.js",
+    "src/*.js",
+    "dsh-deltachat.xdc",
+    "webxdc",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "docs",
+    "INSTALL.md",
+    "INSTALL-OFFLINE.md",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "AGENTS.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings-general",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  },
+  "engines": {
+    "node": ">=22",
+    "dsh": "^0.3.0-rc.1"
+  },
+  "keywords": ["dsh-plugin", "deepseek-harness", "dsh", "deltachat", "chatmail", "bot", "offline"],
+  "author": "dsh-deltachat contributors",
+  "license": "MIT"
+}

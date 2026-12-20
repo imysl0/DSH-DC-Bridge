@@ -1,0 +1,8 @@
+# Bundle layer for dsh-deltachat. The bot row's id is also its settings
+# namespace. The tools row registers deltachat_send for every agent; disable
+# it, or mount `dsh-deltachat/tools` in one agent preset, to limit who gets it.
+- insert:
+    - id: deltachat-bot
+      name: 'dsh-deltachat'
+    - id: deltachat-bot-tools
+      name: 'dsh-deltachat/tools'

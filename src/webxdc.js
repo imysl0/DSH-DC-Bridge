@@ -1,0 +1,616 @@
+/**
+ * The webxdc side: the mini-app in a chat talks to this bot over webxdc
+ * status updates — end-to-end encrypted Delta Chat messages — so the phone
+ * gets a graphical surface over the same sessions the text chat drives.
+ *
+ * Protocol (payloads are JSON values):
+ *   app → bot: `{ v: 1, id, type: 'hello' | 'send' | 'command', text?, name?, args? }`
+ *   bot → app: one full state snapshot per push, `{ v: 1, type: 'state', seq, ... }`
+ *   with `messages`, `workspaces` (session picker), `notices` (command output),
+ *   `acked` (processed action ids), `session` and `status`.
+ *
+ * The snapshot is deliberately whole: the app replaces its view with the
+ * newest one it has seen (`seq` guards ordering), which keeps the bot free of
+ * per-client deltas and makes a lost update harmless. Actions are deduplicated
+ * by their `id`, so the app may resend until its id shows up in `acked`.
+ */
+import { runCommand, COMMANDS } from './commands.js'
+import { applyControl, controlFacts } from './controls.js'
+import { archivedSessionsInWorkspace, listWorkspaces, sessionsInWorkspace, sessionTitle } from './sessions.js'
+import { clip } from './text.js'
+import { usageLine } from './usage.js'
+import { voicePromptInfo } from './voice.js'
+
+/** Actions remembered for deduplication; older ids fall out first. */
+const SEEN_LIMIT = 200
+/** Notices and acked ids kept in a snapshot. */
+const NOTICE_LIMIT = 10
+const ACK_LIMIT = 30
+/** Most messages one snapshot carries, and the JSON size it may reach. */
+const MESSAGE_LIMIT = 40
+const SNAPSHOT_MAX_BYTES = 90_000
+/** Coalescing of pushes: wait for quiet, but never storm the chat. */
+const PUSH_QUIET_MS = 1_000
+const PUSH_MIN_GAP_MS = 4_000
+/** Status facts older than this are refetched. */
+const STATUS_TTL_MS = 10_000
+/** The bot's sender line at the start of a Delta Chat prompt, e.g. `[世林 的消息(10, 33)]`. */
+const SENDER_LINE = /^\[[^\n]*的消息(?:\([\d, ]+\))?\]\n/u
+/** Display names of DSH's shipped agent presets (the client locales' Chinese copy). */
+const PRESET_NAMES = { standard: '标准模式', chat: '聊天模式', ptc: 'PTC 模式', minimal: '极简模式', cordis: '创造模式' }
+
+/** @returns `{ id, name }` for an agent preset id, using the DSH roster's name when it has one. */
+function presetInfo(id, roster = []) {
+  if (typeof id !== 'string' || id.length === 0) return undefined
+  return { id, name: roster.find((row) => row.id === id)?.name ?? PRESET_NAMES[id] ?? id }
+}
+
+/** @returns the session's agent preset `{ id, name }`, or undefined. */
+function presetOf(agent, roster) {
+  return presetInfo(agent?.session?.header?.agentPreset, roster)
+}
+
+/** @returns the agent presets a new session can pick: `[{ id, name, description?, isDefault? }]`. */
+async function presetRoster(ctx) {
+  try {
+    const service = ctx.get('agentPresets')
+    if (service === undefined) return []
+    const listed = typeof service.remoteExportList === 'function'
+      ? await service.remoteExportList()
+      : await service.list?.()
+    const rows = Array.isArray(listed?.presets) ? listed.presets : Array.isArray(listed) ? listed : []
+    return rows
+      .filter((row) => row !== null && typeof row === 'object' && typeof row.id === 'string' && row.broken === undefined)
+      .map((row) => ({
+        id: row.id,
+        name: row.name ?? PRESET_NAMES[row.id] ?? row.id,
+        ...(typeof row.description === 'string' ? { description: row.description } : {}),
+        ...(row.isDefault === true ? { isDefault: true } : {}),
+      }))
+  } catch {
+    return []
+  }
+}
+
+/** @returns a relative age such as "3 分钟前". */
+function age(timestamp) {
+  if (typeof timestamp !== 'number' || timestamp <= 0) return ''
+  const minutes = Math.round((Date.now() - timestamp) / 60_000)
+  if (minutes < 60) return `${Math.max(0, minutes)} 分钟前`
+  const hours = Math.round(minutes / 60)
+  if (hours < 48) return `${hours} 小时前`
+  return `${Math.round(hours / 24)} 天前`
+}
+
+/** @returns the plain text of a message content array. */
+function contentText(content) {
+  if (!Array.isArray(content)) return ''
+  return content.filter((block) => block?.type === 'text').map((block) => block.text).join('\n').trim()
+}
+
+/**
+ * Create the webxdc bridge.
+ * @param deps - `{ ctx, getStore, storeReady, requireRuntime, bridge, describe,
+ *   dispatchText, info, warn, reportError, messageOf, quietMs, minGapMs }`;
+ *   `bridge` is the command bridge (its `notice` is wrapped so command output
+ *   reaches the app as well), `dispatchText` hands an app message to the
+ *   chat's session, `describe` supplies the status facts; `quietMs` and
+ *   `minGapMs` tune the push coalescing (tests pass small values).
+ * @returns `{ start, stop, onInstance, schedulePush, pushNow }`.
+ */
+export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge, describe, dispatchText, dispatchUpload, newSession, adminSession, setContext, info, warn, reportError, messageOf, quietMs = PUSH_QUIET_MS, minGapMs = PUSH_MIN_GAP_MS }) {
+  /** chat id → instance message id, restored from the store at start. */
+  const instances = new Map()
+  /** Action ids already executed, in arrival order. */
+  const seen = new Set()
+  /** chat id → pending push timer. */
+  const timers = new Map()
+  /** chat id → timestamp of the last pushed state. */
+  const lastPush = new Map()
+  /** chat id → command output waiting for the next snapshot. */
+  const notices = new Map()
+  /** chat id → session id the last snapshot showed; a change drops the old notices. */
+  const snapshotSession = new Map()
+  /** chat id → action ids the app is waiting to see acked. */
+  const acked = new Map()
+  /** Monotonic snapshot counter per push. */
+  let seq = 0
+  /**
+   * Identifies this bot instance: `seq` restarts at 1 after a plugin reload,
+   * and the app must notice that instead of discarding the new snapshots as
+   * older than what it has already seen.
+   */
+  const epoch = Date.now()
+  let started = false
+  let statusCache = { at: 0, facts: undefined }
+
+  /** The command bridge with `notice` also recorded for the app. */
+  const appBridge = {
+    ...bridge,
+    notice(chatId, text) {
+      note(chatId, text)
+      return bridge.notice(chatId, text)
+    },
+  }
+
+  /** Remember command output of a chat for the next snapshot. */
+  function note(chatId, text) {
+    const cliped = clip(String(text ?? ''), 2_000)
+    if (cliped.length === 0) return
+    const ring = notices.get(chatId) ?? []
+    ring.push({ text: cliped, at: Date.now() })
+    while (ring.length > NOTICE_LIMIT) ring.shift()
+    notices.set(chatId, ring)
+  }
+
+  /** Remember an action id as processed. */
+  function acknowledge(chatId, id) {
+    const ring = acked.get(chatId) ?? []
+    ring.push(id)
+    while (ring.length > ACK_LIMIT) ring.shift()
+    acked.set(chatId, ring)
+  }
+
+  /** @returns the chat an instance message belongs to, or undefined. */
+  function chatOfInstance(msgId) {
+    for (const [chatId, id] of instances) if (id === msgId) return chatId
+    return undefined
+  }
+
+  // ----------------------------------------------------------------- snapshot
+
+  /**
+   * @returns the recent messages of a session, oldest first; assistant
+   *   bubbles carry the turn's usage trailer, like the chat answers do.
+   * @param sessionId - session id.
+   * @param hideAssistant - leave assistant messages out (delivery 'chat').
+   */
+  async function sessionMessages(sessionId, hideAssistant = false) {
+    if (typeof sessionId !== 'string') return []
+    const collected = []
+    const session = ctx.get('agents')?.get(sessionId)?.session
+    let events = []
+    try {
+      const surface = await ctx.get('sessionQuery')?.readSurface(sessionId)
+      events = surface?.events ?? []
+    } catch {
+      events = []
+    }
+    if (events.length === 0) {
+      const session = ctx.get('agents')?.get(sessionId)?.session
+      events = typeof session?.snapshotEvents === 'function' ? session.snapshotEvents() : []
+    }
+    for (const event of events) {
+      if (event?.type === 'user/message') {
+        // Only a real person's prompt is conversation. DSH also records context
+        // injections (time-context, skill-catalog, runtime-context, ptc-mode,
+        // subagent-settled, goal, ...) as user/message events — and copies the
+        // bot sent into the chat (deltachat-post). None of them belong in the app.
+        const source = event.data?.source
+        if (source?.kind !== 'user') continue
+        const text = contentText(event.data?.content)
+        if (text.length > 0) {
+          // A mini-app prompt keeps its action id here, so the app can match
+          // its optimistic bubble to this snapshot entry.
+          const rpcId = typeof source?.rpcId === 'string' ? source.rpcId : ''
+          const aid = /:xdc:([^:]+)$/u.exec(rpcId)?.[1]
+          // Where the prompt came from, so the app can colour it: the
+          // mini-app (deltachat:<chat>:xdc:<action>), the Delta Chat text
+          // chat (deltachat:<chat>:<msg id>) or the Web UI (a bare uuid).
+          const origin = rpcId.startsWith('deltachat:') ? (aid !== undefined ? 'app' : 'chat') : 'web'
+          // The snapshot is for display: strip the sender line the bot puts in
+          // front of a Delta Chat prompt (the model still receives it).
+          const shown = origin === 'chat' ? text.replace(SENDER_LINE, '') : text
+          const voice = voicePromptInfo(shown)
+          if (voice === undefined) {
+            collected.push({ id: event.seq, role: 'user', text: shown, ...(aid === undefined ? {} : { aid }), ...(origin === undefined ? {} : { origin }) })
+            continue
+          }
+          // A voice message is shown as a voice bubble: the prompt header is
+          // not conversation text, and the transcript is the bubble body.
+          const voiceFacts = { name: voice.name }
+          if (voice.duration !== undefined) voiceFacts.duration = voice.duration
+          if (voice.by !== undefined) voiceFacts.by = voice.by
+          if (voice.problem !== undefined) voiceFacts.problem = voice.problem
+          if (voice.detail !== undefined) voiceFacts.detail = voice.detail
+          collected.push({
+            id: event.seq,
+            role: 'user',
+            text: typeof voice.transcript === 'string' ? voice.transcript : '',
+            voice: voiceFacts,
+            ...(aid === undefined ? {} : { aid }),
+            ...(origin === undefined ? {} : { origin }),
+          })
+        }
+      } else if (event?.type === 'assistant/message') {
+        if (hideAssistant) continue
+        const message = event.data?.message ?? event.data
+        let text = contentText(message?.content)
+        if (text.length > 0) {
+          const trailer = usageLine(ctx, session, event.data?.turn)
+          if (trailer !== undefined) text = `${text}\n\n${trailer}`
+          collected.push({ id: event.seq, role: 'assistant', text })
+        }
+      }
+    }
+    return collected.slice(-MESSAGE_LIMIT)
+  }
+
+  /** @returns the session picker: workspaces with their recent sessions. */
+  async function sessionPicker(chatId, cwd) {
+    const store = getStore()
+    const deleted = store.data.deletedSessions ?? {}
+    const registry = ctx.get('workspaceRegistry')
+    const pinnedIds = Array.isArray(registry?.pinnedSessionIds) ? registry.pinnedSessionIds : []
+    const workspaces = []
+    for (const [index, workspace] of listWorkspaces(ctx).slice(0, 15).entries()) {
+      const entry = { index: index + 1, title: workspace.title || String(workspace.path).split(/[\\/]/u).pop() || workspace.path, path: workspace.path, current: workspace.path === cwd, sessions: [], archived: [] }
+      try {
+        const records = (await sessionsInWorkspace(ctx, workspace, 15)).filter((record) => deleted[record.header.id] === undefined)
+        for (const [position, record] of records.entries()) {
+          const id = record.header.id
+          const bound = store.chatsOfSession(id)
+          entry.sessions.push({
+            index: position + 1,
+            id,
+            title: await sessionTitle(ctx, id, record.header),
+            age: age(record.header.createdAt),
+            ...(bound.includes(chatId) ? { bound: 'self' } : bound.length > 0 ? { bound: 'other' } : {}),
+            ...(pinnedIds.includes(id) ? { pinned: true } : {}),
+          })
+        }
+        entry.sessions.sort((left, right) => {
+          const leftPinned = left.pinned === true ? pinnedIds.indexOf(left.id) : pinnedIds.length
+          const rightPinned = right.pinned === true ? pinnedIds.indexOf(right.id) : pinnedIds.length
+          return leftPinned - rightPinned
+        })
+        const archivedRecords = (await archivedSessionsInWorkspace(ctx, workspace, 15)).filter((record) => deleted[record.header.id] === undefined)
+        for (const record of archivedRecords) {
+          entry.archived.push({
+            id: record.header.id,
+            title: await sessionTitle(ctx, record.header.id, record.header),
+            age: age(record.header.createdAt),
+          })
+        }
+      } catch {
+        // A workspace without a readable session list still shows.
+      }
+      workspaces.push(entry)
+    }
+    return workspaces
+  }
+
+  /** @returns the status facts, fetched at most every {@link STATUS_TTL_MS}. */
+  async function statusFacts() {
+    if (statusCache.facts !== undefined && Date.now() - statusCache.at < STATUS_TTL_MS) return statusCache.facts
+    let facts
+    try {
+      facts = await describe()
+    } catch {
+      facts = undefined
+    }
+    statusCache = { at: Date.now(), facts }
+    return facts
+  }
+
+  /**
+   * Build the full state snapshot of a chat.
+   * @param chatId - chat id.
+   * @returns the payload; throws when the runtime is gone.
+   */
+  async function buildSnapshot(chatId) {
+    await storeReady
+    const store = getStore()
+    const record = store.chat(chatId)
+    const sessionId = typeof record?.sessionId === 'string' ? record.sessionId : undefined
+    // Command output is about the session it was produced for ("now
+    // continuing …"). After a switch those notices are stale: drop them.
+    if (snapshotSession.has(chatId) && snapshotSession.get(chatId) !== sessionId) notices.delete(chatId)
+    snapshotSession.set(chatId, sessionId)
+    const agent = sessionId === undefined ? undefined : ctx.get('agents')?.get(sessionId)
+    const roster = await presetRoster(ctx)
+    const pendingPreset = presetInfo(record?.preset, roster)
+    const facts = await statusFacts()
+    const asked = bridge.prompts?.pending?.(chatId, sessionId) ?? {}
+    // Where the bot's answers are shown: both places (default), the app only
+    // (the chat gets no reply text) or the chat only (no assistant bubbles).
+    const delivery = store.webxdcPref?.(chatId)?.delivery ?? 'both'
+    let controls
+    try {
+      controls = await controlFacts(bridge, chatId)
+    } catch (error) {
+      controls = undefined
+      warn(`controls unavailable: ${messageOf(error)}`)
+    }
+    const snapshot = {
+      v: 1,
+      type: 'state',
+      seq: ++seq,
+      epoch,
+      chatId,
+      generatedAt: Date.now(),
+      session: sessionId === undefined
+        ? null
+        : {
+          id: sessionId,
+          title: await sessionTitle(ctx, sessionId),
+          cwd: record?.cwd ?? '',
+          busy: agent !== undefined && agent.status !== undefined && agent.status !== 'idle',
+          ...(presetOf(agent, roster) === undefined ? {} : { preset: presetOf(agent, roster) }),
+        },
+      messages: await sessionMessages(sessionId, delivery === 'chat'),
+      workspaces: await sessionPicker(chatId, record?.cwd),
+      ...(controls === undefined ? {} : { controls }),
+      context: { off: sessionId !== undefined && getStore().data.contexts?.[sessionId]?.off === true },
+      presets: roster,
+      ...(pendingPreset === undefined ? {} : { pendingPreset }),
+      notices: (notices.get(chatId) ?? []).map((entry) => entry.text),
+      acked: acked.get(chatId) ?? [],
+      settings: { delivery },
+      status: {
+        running: facts?.running === true,
+        state: facts?.state ?? 'starting',
+        primary: facts?.primary ?? null,
+        connectivity: facts?.connectivity ?? 0,
+        pending: asked.approvals ?? 0,
+        question: asked.question === true,
+        ...(typeof facts?.uptimeSeconds === 'number' ? { uptimeSeconds: facts.uptimeSeconds } : {}),
+        ...(Array.isArray(facts?.relays) ? { relays: facts.relays } : {}),
+        ...(typeof facts?.allowedUsers === 'number' ? { allowedUsers: facts.allowedUsers } : {}),
+        ...(typeof facts?.chats === 'number' ? { chats: facts.chats } : {}),
+      },
+    }
+    // The core wants a `StatusUpdateItem`: the snapshot is its `payload`.
+    let json = JSON.stringify({ payload: snapshot })
+    // Stay under the core's status-update size limit by shedding oldest messages.
+    while (json.length > SNAPSHOT_MAX_BYTES && snapshot.messages.length > 0) {
+      snapshot.messages.splice(0, Math.max(1, Math.ceil(snapshot.messages.length / 4)))
+      json = JSON.stringify({ payload: snapshot })
+    }
+    return json
+  }
+
+  // -------------------------------------------------------------------- push
+
+  /** Send the current state of a chat into its instance, if it has one. */
+  async function push(chatId) {
+    if (!started) return
+    const msgId = instances.get(chatId)
+    if (msgId === undefined) return
+    let runtime
+    try {
+      runtime = requireRuntime()
+    } catch {
+      return
+    }
+    const previous = lastPush.get(chatId) ?? 0
+    const wait = minGapMs - (Date.now() - previous)
+    if (wait > 0) {
+      scheduleAt(chatId, wait)
+      return
+    }
+    lastPush.set(chatId, Date.now())
+    try {
+      const json = await buildSnapshot(chatId)
+      await runtime.dc.rpc.sendWebxdcStatusUpdate(runtime.accountId, msgId, json, null)
+    } catch (error) {
+      reportError('webxdc push', error)
+    }
+  }
+
+  /** (Re)arm the quiet-period timer of a chat. */
+  function scheduleAt(chatId, delay) {
+    const existing = timers.get(chatId)
+    if (existing !== undefined) clearTimeout(existing)
+    const timer = setTimeout(() => {
+      timers.delete(chatId)
+      void push(chatId)
+    }, Math.max(delay, quietMs))
+    timer.unref?.()
+    timers.set(chatId, timer)
+  }
+
+  /**
+   * Ask for a state push soon: after a quiet period, never more often than
+   * {@link PUSH_MIN_GAP_MS} apart.
+   * @param chatId - chat id.
+   */
+  function schedulePush(chatId) {
+    if (!started || instances.has(chatId) === false) return
+    scheduleAt(chatId, PUSH_QUIET_MS)
+  }
+
+  /** Push now (used for the app's `hello`). */
+  function pushNow(chatId) {
+    if (!started) return
+    const existing = timers.get(chatId)
+    if (existing !== undefined) {
+      clearTimeout(existing)
+      timers.delete(chatId)
+    }
+    void push(chatId)
+  }
+
+  // ----------------------------------------------------------------- actions
+
+  /** Execute one action the app sent; throws to be reported as a notice. */
+  async function execute(chatId, payload) {
+    if (payload.type === 'hello') return
+    if (payload.type === 'send') {
+      const text = String(payload.text ?? '').trim()
+      if (text.length === 0) return
+      await dispatchText(chatId, text, payload.id)
+      return
+    }
+    if (payload.type === 'upload') {
+      if (typeof dispatchUpload !== 'function') throw new Error('机器人还不支持上传（请更新 dsh-deltachat）')
+      await dispatchUpload(chatId, payload, payload.id)
+      return
+    }
+    if (payload.type === 'new-session') {
+      if (typeof newSession !== 'function') throw new Error('机器人还不支持在小程序里新建会话（请更新 dsh-deltachat）')
+      await newSession(chatId, payload)
+      return
+    }
+    if (payload.type === 'session-admin') {
+      if (typeof adminSession !== 'function') throw new Error('机器人还不支持会话管理（请更新 dsh-deltachat）')
+      await adminSession(chatId, payload)
+      return
+    }
+    if (payload.type === 'context') {
+      if (typeof setContext !== 'function') throw new Error('机器人还不支持上下文开关（请更新 dsh-deltachat）')
+      await setContext(chatId, payload)
+      return
+    }
+    if (payload.type === 'setting') {
+      const key = String(payload.key ?? '')
+      const value = String(payload.value ?? '')
+      if (key !== 'delivery') throw new Error(`未知设置 ${key}`)
+      if (!['both', 'app', 'chat'].includes(value)) throw new Error(`未知的消息显示方式 ${value}`)
+      await getStore().setWebxdcPref(chatId, { delivery: value })
+      return
+    }
+    if (payload.type === 'control') {
+      await applyControl(bridge, chatId, payload)
+      return
+    }
+    if (payload.type === 'command') {
+      const name = String(payload.name ?? '').toLowerCase()
+      if (!COMMANDS.some(([command]) => command === name)) throw new Error(`未知命令 ${name}`)
+      const store = getStore()
+      const record = store.chat(chatId)
+      const { dc, accountId } = requireRuntime()
+      const chatInfo = await dc.rpc.getBasicChatInfo(accountId, chatId)
+      const from = { chatId, chatInfo, sender: { name: record?.person ?? '', fingerprint: '', displayName: '' } }
+      await runCommand(appBridge, from, { name, args: String(payload.args ?? '').trim() })
+      return
+    }
+    throw new Error(`未知操作 ${payload.type}`)
+  }
+
+  /** One status update from the app. */
+  async function onStatusUpdate(account, event) {
+    let runtime
+    try {
+      runtime = requireRuntime()
+    } catch {
+      return
+    }
+    if (account !== runtime.accountId) return
+    let chatId = chatOfInstance(event.msgId)
+    if (chatId === undefined) {
+      // The instance may never have arrived as an incoming message: the bot
+      // sent the app itself, or it predates a restart. The first update
+      // carries its message id, so register it from there.
+      try {
+        const instance = await runtime.dc.rpc.getMessage(runtime.accountId, event.msgId)
+        if (instance?.viewType !== 'Webxdc') return
+        chatId = Number(instance.chatId)
+        if (!Number.isSafeInteger(chatId)) return
+        instances.set(chatId, instance.id)
+        await getStore().noteWebxdcInstance(chatId, instance.id)
+        info(`chat ${chatId} has the mini-app (message ${instance.id}, found on its first update)`)
+      } catch (error) {
+        reportError('webxdc discover', error)
+        return
+      }
+    }
+    let payload
+    try {
+      const json = await runtime.dc.rpc.getWebxdcStatusUpdates(runtime.accountId, event.msgId, Math.max(0, event.statusUpdateSerial - 1))
+      const items = JSON.parse(json)
+      const item = Array.isArray(items) ? items.find((entry) => entry?.serial === event.statusUpdateSerial) ?? items[0] : undefined
+      payload = item?.payload
+    } catch (error) {
+      reportError('webxdc read', error)
+      return
+    }
+    if (payload === null || typeof payload !== 'object' || payload.v !== 1 || typeof payload.id !== 'string') return
+    // The bot's own snapshots travel back as updates too; they are not actions.
+    if (payload.type === 'state') return
+    if (seen.has(payload.id)) {
+      acknowledge(chatId, payload.id)
+      pushNow(chatId)
+      return
+    }
+    seen.add(payload.id)
+    while (seen.size > SEEN_LIMIT) seen.delete(seen.values().next().value)
+    try {
+      await execute(chatId, payload)
+    } catch (error) {
+      note(chatId, `❌ ${messageOf(error)}`)
+      warn(`webxdc action ${payload.type}: ${messageOf(error)}`)
+    }
+    acknowledge(chatId, payload.id)
+    pushNow(chatId)
+  }
+
+  // ---------------------------------------------------------------- lifecycle
+
+  /**
+   * Remember a chat's app instance and push its first state.
+   * @param msg - the incoming webxdc message (`{ chatId, id }`).
+   */
+  async function onInstance(msg) {
+    await storeReady
+    const chatId = Number(msg.chatId)
+    if (!Number.isSafeInteger(chatId)) return
+    const changed = instances.get(chatId) !== msg.id
+    instances.set(chatId, msg.id)
+    if (changed) {
+      try {
+        await getStore().noteWebxdcInstance(chatId, msg.id)
+      } catch (error) {
+        warn(`webxdc instance not stored: ${messageOf(error)}`)
+      }
+      info(`chat ${chatId} has the mini-app (message ${msg.id})`)
+    }
+    pushNow(chatId)
+  }
+
+  /** Forget the instance a deleted message was. */
+  function onInstanceDeleted(event) {
+    const chatId = chatOfInstance(event.msgId)
+    if (chatId === undefined) return
+    instances.delete(chatId)
+    getStore()?.forgetWebxdc?.(chatId)?.catch?.(() => {})
+    info(`chat ${chatId} lost its mini-app`)
+  }
+
+  /**
+   * Start listening: restore instances, subscribe to the core's events.
+   * @param dc - the running client (its event emitter).
+   * @param accountId - the account the events belong to.
+   */
+  function start(dc, accountId) {
+    started = true
+    statusCache = { at: 0, facts: undefined }
+    void storeReady.then(() => {
+      const stored = getStore()?.data?.webxdc ?? {}
+      for (const [chatId, msgId] of Object.entries(stored)) {
+        if (Number.isSafeInteger(Number(chatId)) && Number.isSafeInteger(Number(msgId))) instances.set(Number(chatId), Number(msgId))
+      }
+    }).catch(() => {})
+    dc.on('WebxdcStatusUpdate', (account, event) => {
+      if (account === accountId) void onStatusUpdate(account, event).catch((error) => reportError('webxdc update', error))
+    })
+    dc.on('WebxdcInstanceDeleted', (account, event) => {
+      if (account === accountId) onInstanceDeleted(event)
+    })
+  }
+
+  /** Stop listening and drop timers; instances stay in the store. */
+  function stop() {
+    started = false
+    for (const timer of timers.values()) clearTimeout(timer)
+    timers.clear()
+    instances.clear()
+    notices.clear()
+    snapshotSession.clear()
+    acked.clear()
+    lastPush.clear()
+    statusCache = { at: 0, facts: undefined }
+  }
+
+  return { start, stop, onInstance, schedulePush, pushNow, note }
+}
