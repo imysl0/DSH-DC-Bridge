@@ -966,7 +966,7 @@
     <div id="composer-dock">
       <span id="dock-live" hidden><span class="dock-live-dot"></span>运行中</span>
       <span id="dock-stats">
-        <button class="dock-stat" id="dock-activity" type="button" aria-label="会话统计" title="会话统计" aria-haspopup="dialog" hidden><span id="dock-activity-text"></span></button>
+        <button class="dock-stat" id="dock-activity" type="button" aria-label="会话统计" title="会话统计" aria-haspopup="dialog" hidden><span id="dock-activity-ico"></span><span id="dock-activity-text"></span></button>
         <button class="dock-stat" id="dock-usage" type="button" aria-label="Token 用量" title="Token 用量" aria-haspopup="dialog" hidden><span id="dock-usage-ico"></span><span id="dock-usage-text"></span></button>
         <span id="dock-cost" hidden></span>
         <button class="dock-stat" id="dock-context" type="button" aria-label="上下文已用" title="上下文已用" aria-haspopup="dialog" hidden><span id="dock-context-ico"></span><span id="dock-context-pct"></span></button>
@@ -1017,7 +1017,7 @@
   var STORAGE_KEY = 'dsh-xdc-state';
   var ACK_TIMEOUT_1 = 6000;
   var ACK_TIMEOUT_2 = 6000;
-  var VERSION = 'v2.19';
+  var VERSION = 'v2.20';
   var APP_LANG = 'zh';
   /* English UI strings; keys are the Chinese source literals. */
   var I18N_EN = {
@@ -1410,6 +1410,7 @@
 
   /* DSH 图标的 SVG artwork（取自安装的 dsh-client-ui-primitives，SVG 内联）。 */
   var ICONS = {
+    "gauge-outline": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\" stroke-width=\"1\"><path vector-effect=\"non-scaling-stroke\" d=\"M3.4041 13.096C2.49514 12.187 1.87614 11.0288 1.62537 9.76798C1.37459 8.50716 1.50331 7.20028 1.99525 6.01261C2.48719 4.82494 3.32025 3.80981 4.3891 3.09557C5.45795 2.38134 6.71458 2.00008 8.0001 2C9.28563 2.00008 10.5423 2.38134 11.6111 3.09557C12.68 3.80981 13.513 4.82494 14.005 6.01261C14.4969 7.20028 14.6256 8.50716 14.3748 9.76798C14.1241 11.0288 13.5051 12.187 12.5961 13.096\" stroke=\"currentColor\"></path><path vector-effect=\"non-scaling-stroke\" d=\"M8 8.49994L11.6114 4.88855\" stroke=\"currentColor\"></path><path d=\"M8 9.75C8.69036 9.75 9.25 9.19036 9.25 8.5C9.25 7.80964 8.69036 7.25 8 7.25C7.30964 7.25 6.75 7.80964 6.75 8.5C6.75 9.19036 7.30964 9.75 8 9.75Z\" fill=\"currentColor\"></path></svg>",
     "panel-left": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\"><path vector-effect=\"non-scaling-stroke\" d=\"M13.5 1.5H2.5C1.94772 1.5 1.5 1.94772 1.5 2.5V13.5C1.5 14.0523 1.94772 14.5 2.5 14.5H13.5C14.0523 14.5 14.5 14.0523 14.5 13.5V2.5C14.5 1.94772 14.0523 1.5 13.5 1.5Z\" stroke=\"currentColor\"></path><path vector-effect=\"non-scaling-stroke\" d=\"M5.5 1.5V14.5\" stroke=\"currentColor\"></path></svg>",
     "flat-list": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\"><path d=\"M6 3.5h7.5M6 8h7.5M6 12.5h7.5\"></path><path d=\"M2.6 3.5h.01M2.6 8h.01M2.6 12.5h.01\"></path></svg>",
     "data": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\"><ellipse vector-effect=\"non-scaling-stroke\" cx=\"7\" cy=\"4\" rx=\"5.5\" ry=\"2\" stroke=\"currentColor\"></ellipse><path vector-effect=\"non-scaling-stroke\" d=\"M1.5 4V12C1.5 13.1 4 14 7 14H8.5M12.5 4V8M1.5 8C1.5 9.1 4 10 7 10H8.5\" stroke=\"currentColor\"></path><path vector-effect=\"non-scaling-stroke\" d=\"M12.8936 10.0361L13.2061 10.5566C13.2296 10.5959 13.2651 10.6562 13.3027 10.707C13.3469 10.7666 13.4148 10.8431 13.5195 10.9023C13.6244 10.9617 13.725 10.9801 13.7988 10.9873C13.8619 10.9934 13.9318 10.9932 13.9775 10.9932H14.6162L14.8896 11.4502L14.5947 11.9443C14.5698 11.9859 14.5312 12.0483 14.5029 12.1084C14.4781 12.1611 14.4514 12.2312 14.4395 12.3164L14.4326 12.4072L14.4395 12.4971C14.4514 12.5825 14.4781 12.6532 14.5029 12.7061C14.5312 12.7661 14.5689 12.8287 14.5938 12.8701L14.8896 13.3633L14.6162 13.8213H13.9775C13.9318 13.8213 13.8619 13.821 13.7988 13.8271C13.7433 13.8326 13.6728 13.8442 13.5967 13.875L13.5195 13.9121C13.4148 13.9714 13.3469 14.0478 13.3027 14.1074C13.265 14.1583 13.2296 14.2186 13.2061 14.2578L12.8936 14.7783H12.3115L11.999 14.2578C11.9755 14.2186 11.9401 14.1583 11.9023 14.1074C11.8693 14.0628 11.823 14.0083 11.7578 13.959L11.6855 13.9121L11.6074 13.875C11.5316 13.8445 11.4615 13.8325 11.4062 13.8271C11.3432 13.821 11.2733 13.8213 11.2275 13.8213H10.5889L10.3135 13.3633L10.6104 12.8701C10.6352 12.8287 10.6739 12.7661 10.7021 12.7061C10.7352 12.6357 10.7724 12.534 10.7725 12.4072C10.7724 12.2804 10.7352 12.1788 10.7021 12.1084C10.6739 12.0483 10.6353 11.9859 10.6104 11.9443L10.3135 11.4502L10.5889 10.9932H11.2275C11.2733 10.9932 11.3432 10.9934 11.4062 10.9873C11.4801 10.9801 11.5808 10.9616 11.6855 10.9023C11.7903 10.843 11.8582 10.7666 11.9023 10.707C11.94 10.6562 11.9755 10.5959 11.999 10.5566L12.3115 10.0361H12.8936Z\" stroke=\"currentColor\" stroke-miterlimit=\"10\"></path></svg>",
@@ -1494,6 +1495,7 @@
     dockLive: document.getElementById('dock-live'),
     dockStats: document.getElementById('dock-stats'),
     dockActivity: document.getElementById('dock-activity'),
+    dockActivityIco: document.getElementById('dock-activity-ico'),
     dockActivityText: document.getElementById('dock-activity-text'),
     dockUsage: document.getElementById('dock-usage'),
     dockUsageIco: document.getElementById('dock-usage-ico'),
@@ -2258,6 +2260,7 @@
     var speedText = sessionSpeedText(state && state.stats);
     el.dockActivity.hidden = speedText === null;
     if (speedText !== null) {
+      el.dockActivityIco.innerHTML = icon('gauge-outline');
       el.dockActivityText.textContent = speedText;
       var statsLabel = T('会话统计') + ' · ' + speedText;
       el.dockActivity.title = statsLabel;

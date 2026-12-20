@@ -2,6 +2,10 @@
 
 This is a fork of `@soffits/dsh-deltachat-bot` `v0.2.0` (MIT), repackaged as `dsh-deltachat` and named 紫鲸 / Purple Whale. Section `1.2.0` below lists the changes made in this fork (multi-chat shared sessions, the webxdc mini-app v2.x — image/voice upload, voice bubbles, session management, context switch and more); earlier sections are carried over from upstream.
 
+## 1.7.1
+
+- **Mini-app v2.20 — session-statistics icon**: the compact session activity button now shows DSH's own gauge-outline icon next to the output speed. Collapsed, it still shows only the icon and the speed (for example `88 tok/s`), with no text label or turn count; tapping it opens the same Session statistics sheet. Tests: 121 pass.
+
 ## 1.7.0
 
 - **Mini-app v2.19 — session speed and statistics**: the bottom dock now shows a compact session activity button that, before opening, contains **only the output speed** (for example `88 tok/s`) to save space. Tapping it opens **Session statistics** with turns / steps, LLM time, tool time, average time to first token (TTFT), and output speed (TPS). The calculations, rounding and duration formatting match DSH's own session statistics (`stats.counts`, `stats.dialog.*`, `message.tokensPerSecond`); the snapshot now forwards just the numeric `sessionStats` fields (`turns`, `steps`, `llmMs`, `toolMs`, `ttftMs`, `ttftSteps`, `decodeMs`, `decodeTokens`). Labels are translated in both mini-app languages. README adds matching demo screenshots. Tests: 121 pass.

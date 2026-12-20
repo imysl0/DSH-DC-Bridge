@@ -42,8 +42,10 @@ test('session statistics use DSH duration and TPS formatting in both languages',
 })
 
 test('the mini-app exposes the compact speed-only session stats button and its detail sheet', () => {
-  assert.match(html, /id="dock-activity"[^>]*><span id="dock-activity-text"><\/span><\/button>/)
+  assert.match(html, /id="dock-activity"[^>]*><span id="dock-activity-ico"><\/span><span id="dock-activity-text"><\/span><\/button>/)
   assert.ok(html.indexOf('id="dock-activity"') < html.indexOf('id="dock-usage"'), 'stats button sits before token usage')
+  assert.match(html, /el\.dockActivityIco\.innerHTML = icon\('gauge-outline'\)/)
+  assert.ok(html.includes('"gauge-outline":') && html.includes('M3.4041 13.096'), 'the DSH gauge icon artwork is embedded')
   assert.match(html, /el\.dockActivityText\.textContent = speedText;/)
   assert.match(html, /el\.dockActivity\.hidden = speedText === null;/)
   assert.match(html, /el\.dockActivity\.addEventListener\('click'[\s\S]*?kind: 'session-stats'/)
