@@ -777,6 +777,7 @@
       <button class="chip" id="chip-ctxtoggle" data-chip="ctxtoggle" type="button" title="上下文开关" hidden><span class="chip-ico" id="chip-ctxtoggle-icon"></span></button>
     </div>
     <div id="inputrow">
+      <button id="btn-plus" class="tool-btn" type="button" aria-label="添加与指令" title="添加与指令" aria-haspopup="dialog"></button>
       <button id="btn-attach" class="tool-btn" type="button" aria-label="发送图片" title="发送图片"></button>
       <textarea id="input" rows="1" placeholder="输入消息…" enterkeyhint="send"></textarea>
       <button id="btn-mic" class="tool-btn" type="button" aria-label="语音" title="语音"></button>
@@ -818,7 +819,7 @@
   var STORAGE_KEY = 'dsh-xdc-state';
   var ACK_TIMEOUT_1 = 6000;
   var ACK_TIMEOUT_2 = 6000;
-  var VERSION = 'v2.11';
+  var VERSION = 'v2.12';
 
   /* DSH 图标的 SVG artwork（取自安装的 dsh-client-ui-primitives，SVG 内联）。 */
   var ICONS = {
@@ -840,6 +841,7 @@
     "perm-workspace": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\" stroke-width=\"1\"><path vector-effect=\"non-scaling-stroke\" d=\"M14 6.68994V4L9.40444 2.14859C8.49914 1.80919 7.50155 1.80917 6.59624 2.14853L2 4V7.11961C2 11.6089 5.44423 13.5975 8.00035 14.5779C8.404 14.4231 8.8303 14.2432 9.264 14.035\" stroke=\"currentColor\" stroke-linejoin=\"round\"></path><path vector-effect=\"non-scaling-stroke\" d=\"M5.5 6.5H10.5M5.5 10H8.5\" stroke=\"currentColor\"></path><path vector-effect=\"non-scaling-stroke\" d=\"M12.5 13H15.5\" stroke=\"currentColor\"></path><path vector-effect=\"non-scaling-stroke\" d=\"M10.37865 13.47795L14.23015 8.23882\" stroke=\"currentColor\"></path></svg>",
     "perm-full": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\" stroke-width=\"1\"><path vector-effect=\"non-scaling-stroke\" d=\"M6.59624 2.14853C7.50155 1.80917 8.49914 1.80919 9.40444 2.14859L14 4V7.11961C14 11.6089 10.5565 13.5975 8.00035 14.5779C5.44423 13.5975 2 11.6089 2 7.11961V4L6.59624 2.14853Z\" stroke=\"currentColor\" stroke-linejoin=\"round\"></path><path vector-effect=\"non-scaling-stroke\" d=\"M8 4.5V10\" stroke=\"currentColor\"></path><path vector-effect=\"non-scaling-stroke\" d=\"M8 11V12\" stroke=\"currentColor\"></path></svg>",
     "perm-auto": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\" stroke-width=\"1\"><path vector-effect=\"non-scaling-stroke\" d=\"M6.59624 2.14853C7.50155 1.80917 8.49914 1.80919 9.40444 2.14859L14 4V7.11961C14 11.6089 10.5565 13.5975 8.00035 14.5779C5.44423 13.5975 2 11.6089 2 7.11961V4L6.59624 2.14853Z\" stroke=\"currentColor\" stroke-linejoin=\"round\"></path><path vector-effect=\"non-scaling-stroke\" d=\"M5.75 10.15L8 4.95L10.25 10.15M6.5 8.5H9.5\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path></svg>",
+    "plus": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\"><path d=\"M8 3.2v9.6M3.2 8h9.6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\"/></svg>",
     "paperclip": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\"><path vector-effect=\"non-scaling-stroke\" d=\"M12.75 4.5V9.5C12.75 10.7598 12.2496 11.968 11.3588 12.8588C10.468 13.7496 9.25978 14.25 8 14.25C6.74022 14.25 5.53204 13.7496 4.64124 12.8588C3.75045 11.968 3.25 10.7598 3.25 9.5V5C3.25 4.13805 3.59241 3.3114 4.2019 2.7019C4.8114 2.09241 5.63805 1.75 6.5 1.75C7.36195 1.75 8.1886 2.09241 8.7981 2.7019C9.40759 3.3114 9.75 4.13805 9.75 5V9.5C9.75 9.96413 9.56563 10.4092 9.23744 10.7374C8.90925 11.0656 8.46413 11.25 8 11.25C7.53587 11.25 7.09075 11.0656 6.76256 10.7374C6.43437 10.4092 6.25 9.96413 6.25 9.5V5.5\" stroke=\"currentColor\"></path></svg>",
     "microphone": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\"><rect x=\"5\" y=\"1.5\" width=\"6\" height=\"9\" rx=\"3\"></rect><path d=\"M2.35 8.675C3.075 11.3 5.2 13.125 8 13.125C10.8 13.125 12.925 11.3 13.65 8.675M8 13.125V15\"></path></svg>",
     "agent-preset": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\"><path d=\"M6.51867 12.3282C7.29816 12.6011 8.16475 12.6514 9.02269 12.4216C9.57879 12.2726 10.0784 12.0185 10.5087 11.6888C10.7819 12.0555 11.1606 12.3304 11.5913 12.4805C10.9688 13.029 10.2149 13.4478 9.35911 13.6771C8.13946 14.0038 6.90632 13.8971 5.82126 13.4533C6.15821 13.1562 6.4021 12.7652 6.51867 12.3282ZM9.17629 2.89409C11.1101 3.34433 12.739 4.81872 13.2889 6.87043C13.4219 7.3665 13.4811 7.8649 13.4774 8.35466C13.0924 8.13213 12.6422 8.01837 12.1741 8.05276L12.1711 8.05257C12.1539 7.77199 12.109 7.48889 12.0334 7.20684C11.6363 5.72533 10.5048 4.6372 9.13549 4.22844C9.25559 3.87667 9.29214 3.49087 9.22309 3.09892C9.2108 3.02922 9.19451 2.96108 9.17629 2.89409ZM4.7311 3.89107L4.78302 4.11879C4.87648 4.4488 5.04146 4.74263 5.25579 4.98896C3.98078 6.01355 3.35848 7.72904 3.8089 9.41059C3.81828 9.44559 3.82866 9.48025 3.83885 9.51479C3.38217 9.61268 2.98548 9.84137 2.68107 10.1556C2.63414 10.022 2.5897 9.88632 2.55244 9.74726C1.93301 7.43489 2.86717 5.07173 4.71504 3.76697L4.7311 3.89107Z\" fill=\"currentColor\"></path><path vector-effect=\"non-scaling-stroke\" d=\"M7.99136 5.28105C8.87501 5.28105 9.59136 4.56471 9.59136 3.68105C9.59136 2.7974 8.87501 2.08105 7.99136 2.08105C7.1077 2.08105 6.39136 2.7974 6.39136 3.68105C6.39136 4.56471 7.1077 5.28105 7.99136 5.28105Z\" stroke=\"currentColor\"></path><path vector-effect=\"non-scaling-stroke\" d=\"M3.94009 12.9417C4.82374 12.9417 5.54009 12.2254 5.54009 11.3417C5.54009 10.458 4.82374 9.7417 3.94009 9.7417C3.05643 9.7417 2.34009 10.458 2.34009 11.3417C2.34009 12.2254 3.05643 12.9417 3.94009 12.9417Z\" stroke=\"currentColor\"></path><path vector-effect=\"non-scaling-stroke\" d=\"M12.0851 12.9417C12.9688 12.9417 13.6851 12.2254 13.6851 11.3417C13.6851 10.458 12.9688 9.7417 12.0851 9.7417C11.2015 9.7417 10.4851 10.458 10.4851 11.3417C10.4851 12.2254 11.2015 12.9417 12.0851 12.9417Z\" stroke=\"currentColor\"></path></svg>",
@@ -901,6 +903,7 @@
     chipMode: document.getElementById('chip-mode'),
     chipContext: document.getElementById('chip-context'),
     chipCtxToggle: document.getElementById('chip-ctxtoggle'),
+    plus: document.getElementById('btn-plus'),
     attach: document.getElementById('btn-attach'),
     mic: document.getElementById('btn-mic'),
     fileImage: document.getElementById('file-image'),
@@ -978,6 +981,7 @@
     document.getElementById('sessions-back').innerHTML = icon('chevron-left');
     el.sheetClose.innerHTML = icon('close');
     el.sheetBack.innerHTML = icon('chevron-left');
+    el.plus.innerHTML = icon('plus');
     el.attach.innerHTML = icon('paperclip');
     el.mic.innerHTML = icon('microphone');
     el.recCancel.innerHTML = icon('close', 'sm');
@@ -1636,7 +1640,7 @@
 
   function sheetTitle() {
     if (!sheet) return '';
-    if (sheet.kind === 'menu') return '菜单';
+    if (sheet.kind === 'menu') return sheet.from === 'plus' ? '添加与指令' : '菜单';
     if (sheet.kind === 'model') return '选择模型';
     if (sheet.kind === 'models') {
       var c0 = state && state.controls;
@@ -1662,17 +1666,26 @@
 
   function menuHtml() {
     var c = state && state.controls;
+    var chatPreset = !!(state && state.session && state.session.preset && state.session.preset.id === 'chat');
+    var contextOff = !!(state && state.context && state.context.off === true);
     var html = '';
+    html += '<div class="sheet-section">添加</div>';
+    html += rowOpt('paperclip', '发送图片', '', ' data-act="attach-image"', false);
+    html += rowOpt('microphone', '录音', '发送语音消息；电脑端可改选音频文件', ' data-act="record-voice"', false);
+    html += '<div class="sheet-section">会话</div>';
     html += rowOpt('flat-list', '会话列表', '', ' data-act="sessions"', false);
+    html += rowOpt('new-chat', '新会话', '', ' data-act="new"', false);
+    html += '<div class="sheet-section">指令</div>';
     if (c) {
       html += rowOpt('data', '模型', c.model ? c.model.name : '', ' data-act="model"', false);
       html += rowOpt('think', '推理强度', c.effort ? c.effort.name : '', ' data-act="effort"', false);
       html += rowOpt(permissionKey(c.mode ? c.mode.value : null), '访问模式', c.mode ? c.mode.name : '', ' data-act="mode"', false);
     }
-    html += rowOpt('new-chat', '新会话', '', ' data-act="new"', false);
+    if (chatPreset) html += rowOpt('context-injection', contextOff ? '恢复上下文…' : '关闭上下文…', '', ' data-act="ctxtoggle"', false);
     html += rowOpt('stop', '停止当前轮次', '', ' data-act="stop"', false);
     html += rowOpt('info', '状态', '', ' data-act="status"', false);
     html += rowOpt('eye', '消息显示', '', ' data-act="delivery"', false);
+    html += rowOpt('info', '全部指令', '/help', ' data-act="help"', false);
     html += rowOpt('info', '关于', '', ' data-act="about"', false);
     return html;
   }
@@ -1966,6 +1979,10 @@
     var act = t.getAttribute('data-act');
     var id = t.getAttribute('data-id') || '';
     if (act === 'sessions') { closeSheet(); openSessions(); return; }
+    if (act === 'attach-image') { closeSheet(); pickImage(); return; }
+    if (act === 'record-voice') { closeSheet(); toggleRecording(); return; }
+    if (act === 'ctxtoggle') { openContextSheet(); return; }
+    if (act === 'help') { closeSheet(); sendCommand('help', ''); return; }
     if (act === 'new') { openNewSession(); return; }
     if (act === 'stop') { closeSheet(); sendCommand('stop', ''); return; }
     if (act === 'model') { openSheet({ kind: 'model' }); return; }
@@ -2347,6 +2364,7 @@
 
   function bind() {
     document.getElementById('btn-menu').addEventListener('click', function () { openSheet({ kind: 'menu' }); });
+    el.plus.addEventListener('click', function () { openSheet({ kind: 'menu', from: 'plus' }); });
     document.getElementById('btn-sessions').addEventListener('click', openSessions);
     document.getElementById('sessions-back').addEventListener('click', goChat);
 

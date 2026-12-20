@@ -2,6 +2,10 @@
 
 This is a fork of `@soffits/dsh-deltachat-bot` `v0.2.0` (MIT), repackaged as `dsh-deltachat` and named 紫鲸 / Purple Whale. Section `1.2.0` below lists the changes made in this fork (multi-chat shared sessions, the webxdc mini-app v2.x — image/voice upload, voice bubbles, session management, context switch and more); earlier sections are carried over from upstream.
 
+## 1.2.3
+
+- **Mini-app v2.12 — composer ＋ menu**: the input row now has a `＋` button in front of the image shortcut. It opens the「添加与指令」sheet: send a picture or record a voice message; open the session list, start a new session, switch model / reasoning effort / access mode, toggle context, stop the current turn, view status or delivery, run `/help`, or open About. It reuses the top-bar menu and bottom-sheet controls; the paperclip and microphone stay as one-tap shortcuts.
+
 ## 1.2.2
 
 - **Mini-app v2.11 — avatars**: the first bubble of each speaker's consecutive group now gets a 36px circular avatar; further bubbles from the same speaker do not repeat it. The bot uses the bundled purple-whale `icon.png`; in a 1:1 chat the user's avatar is their Delta Chat profile picture — `getBasicChatInfo().profileImage` is read, accepted when it is a supported image of at most 30 KB, and sent as a data URL in the snapshot's `user` field. Without a picture the app shows the name's first character. The bubble silhouette is drawn on a canvas with the approved A3 shape: its top edge has a semicircular notch (radius 22) with R6 fillets at both joins, the avatar's centre sits on the bubble's top edge (half outside, half inside) with a 4px gap, and the avatar is 4px from the screen edge; the user side is mirrored. Voice bubbles keep the plain bubble. Group chats do not get per-sender avatars yet — the snapshot still has no sender per message — so they fall back to the initial.
