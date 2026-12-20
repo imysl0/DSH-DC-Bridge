@@ -20,6 +20,8 @@ import { archivedSessionsInWorkspace, listWorkspaces, sessionsInWorkspace, sessi
 import { clip } from './text.js'
 import { usageLine } from './usage.js'
 import { voicePromptInfo } from './voice.js'
+import { readFile, stat } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
 
 /** Actions remembered for deduplication; older ids fall out first. */
 const SEEN_LIMIT = 200
@@ -38,6 +40,78 @@ const STATUS_TTL_MS = 10_000
 const SENDER_LINE = /^\[[^\n]*的消息(?:\([\d, ]+\))?\]\n/u
 /** Display names of DSH's shipped agent presets (the client locales' Chinese copy). */
 const PRESET_NAMES = { standard: '标准模式', chat: '聊天模式', ptc: 'PTC 模式', minimal: '极简模式', cordis: '创造模式' }
+/** Avatars travel inside every snapshot, so only modest originals are attached. */
+const AVATAR_MAX_BYTES = 30_000
+const AVATAR_CACHE_LIMIT = 20
+/** file path → `{ mtimeMs, size, dataUrl }` for the Delta Chat profile picture. */
+const avatarCache = new Map()
+
+/** @returns the image type of a few common avatar formats, or undefined. */
+function avatarMime(data) {
+  if (data.length >= 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) return 'image/jpeg'
+  if (data.length >= 8 && data[0] === 0x89 && data[1] === 0x50 && data[2] === 0x4e && data[3] === 0x47) return 'image/png'
+  if (data.length >= 6 && /^GIF8[79]a$/u.test(data.subarray(0, 6).toString('ascii'))) return 'image/gif'
+  if (data.length >= 12 && data.subarray(0, 4).toString('ascii') === 'RIFF' && data.subarray(8, 12).toString('ascii') === 'WEBP') return 'image/webp'
+  return undefined
+}
+
+/**
+ * Read a Delta Chat profile image as a data URL, keeping it small enough for
+ * the snapshot budget. A missing, unreadable or oversized file is just no
+ * avatar: the mini-app then shows the name's initial instead.
+ * @param {string | null | undefined} image - the RPC profileImage path.
+ * @returns {Promise<string | undefined>} a data:image/... URL or undefined.
+ */
+async function avatarDataUrl(image) {
+  if (typeof image !== 'string' || image.length === 0) return undefined
+  let path = image
+  if (/^file:\/\//iu.test(path)) {
+    try { path = fileURLToPath(path) } catch { return undefined }
+  }
+  try {
+    const info = await stat(path)
+    if (!info.isFile() || info.size === 0 || info.size > AVATAR_MAX_BYTES) {
+      avatarCache.delete(path)
+      return undefined
+    }
+    const cached = avatarCache.get(path)
+    if (cached !== undefined && cached.mtimeMs === info.mtimeMs && cached.size === info.size) return cached.dataUrl
+    const data = await readFile(path)
+    const mime = avatarMime(data)
+    if (mime === undefined) return undefined
+    const dataUrl = `data:${mime};base64,${data.toString('base64')}`
+    avatarCache.set(path, { mtimeMs: info.mtimeMs, size: info.size, dataUrl })
+    if (avatarCache.size > AVATAR_CACHE_LIMIT) avatarCache.delete(avatarCache.keys().next().value)
+    return dataUrl
+  } catch {
+    avatarCache.delete(path)
+    return undefined
+  }
+}
+
+/**
+ * The person on the other side of the chat: name for a fallback initial and,
+ * in a 1:1 chat, their Delta Chat profile picture. Group messages do not carry
+ * a per-message sender in the snapshot yet, so groups keep the initial only.
+ * @returns {Promise<{ name: string, avatar?: string } | undefined>}
+ */
+async function chatUser(requireRuntime, chatId, record) {
+  let chatInfo
+  try {
+    const { dc, accountId } = requireRuntime()
+    chatInfo = await dc.rpc.getBasicChatInfo(accountId, chatId)
+  } catch {
+    return undefined
+  }
+  if (chatInfo === null || typeof chatInfo !== 'object') return undefined
+  const name = String(record?.person || chatInfo.name || '').trim()
+  const user = { name }
+  if (chatInfo.chatType === 'Single') {
+    const avatar = await avatarDataUrl(chatInfo.profileImage)
+    if (avatar !== undefined) user.avatar = avatar
+  }
+  return user
+}
 
 /** @returns `{ id, name }` for an agent preset id, using the DSH roster's name when it has one. */
 function presetInfo(id, roster = []) {
@@ -311,6 +385,7 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     const roster = await presetRoster(ctx)
     const pendingPreset = presetInfo(record?.preset, roster)
     const facts = await statusFacts()
+    const user = await chatUser(requireRuntime, chatId, record)
     const asked = bridge.prompts?.pending?.(chatId, sessionId) ?? {}
     // Where the bot's answers are shown: both places (default), the app only
     // (the chat gets no reply text) or the chat only (no assistant bubbles).
@@ -328,6 +403,7 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
       seq: ++seq,
       epoch,
       chatId,
+      ...(user === undefined ? {} : { user }),
       generatedAt: Date.now(),
       session: sessionId === undefined
         ? null

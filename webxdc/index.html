@@ -672,6 +672,68 @@
   .about-body { padding: 18px 18px 22px; font-size: 13.5px; line-height: 1.8; color: var(--muted); }
   .about-body b { color: var(--text); }
   .about-body p { margin: 0 0 8px; }
+
+  /* ---------- 头像：A 版半圆缺口（圆角 R6） ---------- */
+  #chat-main { padding-top: 9px; }
+  .msg.pw-ga { margin-top: 22px; }
+  .msg.pw-ga .col { max-width: 100%; }
+  .msg.pw-ga .bubble { max-width: 87%; min-width: 110px; border-top-left-radius: 16px; border-top-right-radius: 16px; }
+  .msg.pw3-ga { position: relative; }
+  .pw3-sp { float: left; display: block; width: 23px; height: 13px; }
+  .msg.user .pw3-sp { float: right; }
+  .pw3-ava {
+    position: absolute; z-index: 3; width: 36px; height: 36px; border-radius: 50%;
+    object-fit: cover; background: #fff; display: block; pointer-events: none;
+  }
+  .pw3-initial {
+    display: flex; align-items: center; justify-content: center;
+    background: var(--primary); color: #fff; font-size: 17px; font-weight: 600; line-height: 1;
+  }
+
+  /* ---------- Markdown ---------- */
+  .md { white-space: normal; word-break: break-word; overflow-wrap: anywhere; }
+  .md > :first-child { margin-top: 0; }
+  .md > :last-child { margin-bottom: 0; }
+  .md-p { margin: 0 0 7px; }
+  .md-h { margin: 10px 0 4px; line-height: 1.3; font-weight: 700; }
+  .md-h1 { font-size: 1.3em; }
+  .md-h2 { font-size: 1.2em; }
+  .md-h3 { font-size: 1.1em; }
+  .md-h4, .md-h5, .md-h6 { font-size: 1em; }
+  .md-hr { border: 0; border-top: 1px solid rgba(128, 128, 128, 0.35); margin: 9px 0; }
+  .md-list { margin: 4px 0 7px; padding-left: 1.35em; }
+  .md-list li { margin: 2px 0; }
+  .md-list li > .md-p { margin: 0 0 4px; }
+  .md-list .md-list { margin: 3px 0 0; }
+  .md-task { list-style: none; margin-left: -1.35em; }
+  .md-check { display: inline-block; margin-right: 5px; }
+  .md-quote {
+    margin: 5px 0 7px; padding: 1px 0 1px 10px;
+    border-left: 3px solid rgba(128, 128, 128, 0.5);
+  }
+  .md-code-inline {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.88em; padding: 1px 5px; border-radius: 5px;
+    background: rgba(128, 128, 128, 0.18);
+  }
+  .md-pre {
+    margin: 7px 0; padding: 8px 10px; border-radius: 8px;
+    background: rgba(128, 128, 128, 0.16); border: 1px solid rgba(128, 128, 128, 0.18);
+    white-space: pre; overflow-x: auto; -webkit-overflow-scrolling: touch;
+    font-size: 12.5px; line-height: 1.5;
+  }
+  .md-pre code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    white-space: pre; word-break: normal; overflow-wrap: normal;
+  }
+  .md-table-wrap { margin: 6px 0 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .md-table { border-collapse: collapse; width: max-content; max-width: 100%; font-size: 0.92em; }
+  .md-table th, .md-table td {
+    border: 1px solid rgba(128, 128, 128, 0.32); padding: 4px 8px;
+    text-align: left; vertical-align: top;
+  }
+  .md-table th { font-weight: 600; background: rgba(128, 128, 128, 0.10); }
+  .md-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 </style>
 </head>
 <body>
@@ -748,6 +810,7 @@
 <!-- Delta Chat 在 webxdc:// 下提供这个虚拟文件：它调用 webxdc_internal.setup()，
      之后 window.webxdc 才会存在。没有这一行，任何平台都不会有 webxdc API。 -->
 <script src="webxdc.js"></script>
+<script src="markdown.js"></script>
 <script>
 (function () {
   'use strict';
@@ -755,7 +818,7 @@
   var STORAGE_KEY = 'dsh-xdc-state';
   var ACK_TIMEOUT_1 = 6000;
   var ACK_TIMEOUT_2 = 6000;
-  var VERSION = 'v2.10';
+  var VERSION = 'v2.11';
 
   /* DSH 图标的 SVG artwork（取自安装的 dsh-client-ui-primitives，SVG 内联）。 */
   var ICONS = {
@@ -866,6 +929,15 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+  /** Markdown answer → safe HTML, wrapped in the `.md` typography scope. */
+  function markdownHtml(text) {
+    var renderer = window.PurpleMarkdown;
+    if (!renderer || typeof renderer.render !== 'function') {
+      return '<div class="md">' + esc(text).replace(/\n/g, '<br>') + '</div>';
+    }
+    return '<div class="md">' + renderer.render(text) + '</div>';
   }
 
   /** DSH 的图标 artwork，内联成 SVG（带 .ic 类）。 */
@@ -1167,7 +1239,7 @@
       (voice.duration ? '<span class="voice-dur">' + esc(voice.duration) + '</span>' : '') + '</span>' +
       '<span class="voice-tag">' + (hasText ? '转写' : '未转写') + '</span>' +
       '</div>';
-    if (hasText) html += '<div class="voice-text">' + esc(text) + '</div>';
+    if (hasText) html += '<div class="voice-text">' + markdownHtml(text) + '</div>';
     var note = voiceNoteText(voice, hasText);
     if (note) html += '<div class="voice-note">' + esc(note) + '</div>';
     return html + '</div>';
@@ -1181,11 +1253,115 @@
     return '';
   }
 
+  /* ---------------- 头像：A 版半圆缺口 ----------------
+     气泡顶边向左让出一个 R22 的半圆缺口（与顶边/左边相接处各用 R6
+     圆角过渡）。头像圆心落在气泡顶边上：上半在外、下半嵌进缺口，
+     头像与缺口之间留 4px。文字用 23×13 的浮动占位绕开头像这一行。 */
+
+  /** Avatar markup for the first message of one speaker group. */
+  function avatarHtml(role) {
+    if (role === 'assistant') {
+      return '<img class="pw3-ava" src="icon.png" alt="" aria-hidden="true" draggable="false">';
+    }
+    var user = state && state.user;
+    if (user && typeof user.avatar === 'string' && user.avatar.indexOf('data:image/') === 0) {
+      return '<img class="pw3-ava" src="' + esc(user.avatar) + '" alt="" aria-hidden="true" draggable="false">';
+    }
+    var name = user && typeof user.name === 'string' ? user.name.trim() : '';
+    if (!name && state && state.session && state.session.title) name = shortSessionTitle(state.session.title);
+    var chars = typeof Array.from === 'function' ? Array.from(name) : name.split('');
+    var initial = chars.length > 0 ? chars[0] : '我';
+    return '<span class="pw3-ava pw3-initial" aria-hidden="true">' + esc(initial) + '</span>';
+  }
+
+  /** Give one group-start bubble its rounded notch and place its avatar. */
+  function paintAvatarBubble(msg, bubble, ava, dpr) {
+    var rect = bubble.getBoundingClientRect();
+    var w = rect.width;
+    var h = rect.height;
+    if (w < 54 || h < 20) return;
+    var mr = msg.getBoundingClientRect();
+    var isUser = msg.classList.contains('user');
+    var cx = isUser ? rect.right - 10 : rect.left + 10;
+    var cy = rect.top;
+    ava.style.left = (cx - mr.left - 18) + 'px';
+    ava.style.top = (cy - mr.top - 18) + 'px';
+    if (bubble.dataset.pwW === String(w) && bubble.dataset.pwH === String(h)) return;
+
+    var fill = bubble.dataset.pwFill;
+    var stroke = bubble.dataset.pwStroke;
+    if (!fill) {
+      var cs = window.getComputedStyle(bubble);
+      fill = cs.backgroundColor;
+      stroke = cs.borderTopColor;
+      bubble.dataset.pwFill = fill;
+      bubble.dataset.pwStroke = stroke;
+    }
+
+    var R = 22, F = 6, C = 10;
+    var root = Math.sqrt;
+    var a1 = C + root((R + F) * (R + F) - F * F);
+    var b2 = root((R + F) * (R + F) - (C - F) * (C - F));
+    var t2x = C + R / (R + F) * (a1 - C), t2y = R / (R + F) * F;
+    var t4x = C + R / (R + F) * (F - C), t4y = R / (R + F) * b2;
+    var angLeftEnd = Math.atan2(t4y - b2, t4x - F);
+    if (angLeftEnd < 0) angLeftEnd += 2 * Math.PI;
+    var angHoleStart = Math.atan2(t4y, t4x - C);
+    var angHoleEnd = Math.atan2(t2y, t2x - C);
+    var angTopStart = Math.atan2(t2y - F, t2x - a1);
+
+    var canvas = document.createElement('canvas');
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.scale(dpr, dpr);
+    if (isUser) { ctx.translate(w, 0); ctx.scale(-1, 1); }
+    ctx.beginPath();
+    ctx.moveTo(a1, 0);
+    ctx.lineTo(w - 16, 0);
+    ctx.arc(w - 16, 16, 16, -Math.PI / 2, 0, false);
+    ctx.lineTo(w, h - 16);
+    ctx.arc(w - 16, h - 16, 16, 0, Math.PI / 2, false);
+    ctx.lineTo(6, h);
+    ctx.arc(6, h - 6, 6, Math.PI / 2, Math.PI, false);
+    ctx.lineTo(0, b2);
+    ctx.arc(F, b2, F, Math.PI, angLeftEnd, false);
+    ctx.arc(C, 0, R, angHoleStart, angHoleEnd, true);
+    ctx.arc(a1, F, F, angTopStart, -Math.PI / 2, false);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = stroke;
+    ctx.stroke();
+    bubble.style.backgroundColor = 'transparent';
+    bubble.style.borderColor = 'transparent';
+    bubble.style.backgroundImage = 'url("' + canvas.toDataURL('image/png') + '")';
+    bubble.style.backgroundSize = '100% 100%';
+    bubble.style.backgroundRepeat = 'no-repeat';
+    bubble.dataset.pwW = String(w);
+    bubble.dataset.pwH = String(h);
+  }
+
+  /** Redraw every group-start bubble after a render or a viewport resize. */
+  function paintAvatarBubbles() {
+    var dpr = window.devicePixelRatio || 1;
+    var items = el.messages.querySelectorAll('.msg.pw3-ga');
+    for (var i = 0; i < items.length; i++) {
+      var msg = items[i];
+      var bubble = msg.querySelector('.bubble');
+      var ava = msg.querySelector('.pw3-ava');
+      if (bubble && ava) paintAvatarBubble(msg, bubble, ava, dpr);
+    }
+  }
+
   function renderMessages() {
     var list = collectMessages();
     var stick = stickBottom;
     var keep = el.chatMain.scrollTop;
     var html = '';
+    var lastRole = null;
 
     for (var i = 0; i < list.length; i++) {
       var m = list[i] || {};
@@ -1194,12 +1370,20 @@
 
       if (role === 'notice') {
         html += '<div class="msg notice"><div class="bubble">' + esc(text) + '</div></div>';
+        lastRole = null;
         continue;
       }
 
-      var bubble = (role === 'user' && m.voice && typeof m.voice === 'object')
+      // A voice bubble has its own layout; it keeps the plain bubble and resets
+      // the group, so the next text message gets the avatar again.
+      var isVoice = role === 'user' && m.voice && typeof m.voice === 'object';
+      var groupStart = role !== lastRole && !isVoice;
+      lastRole = isVoice ? null : role;
+      var avatar = groupStart ? avatarHtml(role) : '';
+      var groupClass = groupStart ? ' pw-ga pw3-ga' : '';
+      var bubble = isVoice
         ? voiceBubbleHtml(m.voice, text)
-        : '<div class="bubble">' + esc(text) + '</div>';
+        : '<div class="bubble">' + (groupStart ? '<span class="pw3-sp"></span>' : '') + markdownHtml(text) + '</div>';
       var srcClass = '';
       if (role === 'user') {
         if (m.origin === 'web') srcClass = ' src-web';
@@ -1211,9 +1395,9 @@
         else if (m.local === 'retry') meta = '<div class="meta">⏳ 重发中…</div>';
         else if (m.local === 'acked') meta = '<div class="meta">✓ 已送达</div>';
         else if (m.local === 'failed') meta = '<div class="meta"><span class="fail" data-fail="' + esc(m.localId) + '">⚠ 未送达 · 点击重发</span></div>';
-        html += '<div class="msg user' + srcClass + '"><div class="col">' + bubble + meta + '</div></div>';
+        html += '<div class="msg user' + srcClass + groupClass + '"><div class="col">' + bubble + meta + '</div>' + avatar + '</div>';
       } else {
-        html += '<div class="msg ' + role + srcClass + '">' + bubble + '</div>';
+        html += '<div class="msg ' + role + srcClass + groupClass + '">' + bubble + avatar + '</div>';
       }
     }
 
@@ -1222,6 +1406,7 @@
         '<div class="ua">运行时：' + esc(navigator.userAgent) + '</div></div>';
     }
     el.messages.innerHTML = html;
+    paintAvatarBubbles();
 
     if (stick) {
       scrollToBottomInstant();
@@ -2241,6 +2426,7 @@
     el.newMsg.addEventListener('click', jumpBottom);
     el.chatMain.addEventListener('scroll', onChatScroll, { passive: true });
     window.addEventListener('resize', autoGrow);
+    window.addEventListener('resize', paintAvatarBubbles);
 
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'visible') {

@@ -1,15 +1,16 @@
-# Build dsh-deltachat.xdc from webxdc/index.html + webxdc/manifest.toml + webxdc/icon.png
-# Entry names must be flat, forward-slash names: index.html, manifest.toml, icon.png
+# Build dsh-deltachat.xdc from webxdc/index.html + webxdc/markdown.js + webxdc/manifest.toml + webxdc/icon.png
+# Entry names must be flat, forward-slash names: index.html, markdown.js, manifest.toml, icon.png
 $ErrorActionPreference = 'Stop'
 
 $srcDir = $PSScriptRoot
 $repoRoot = Split-Path -Parent $srcDir
 $indexFile = Join-Path $srcDir 'index.html'
+$markdownFile = Join-Path $srcDir 'markdown.js'
 $manifestFile = Join-Path $srcDir 'manifest.toml'
 $iconFile = Join-Path $srcDir 'icon.png'
 $outFile = Join-Path $repoRoot 'dsh-deltachat.xdc'
 
-foreach ($f in @($indexFile, $manifestFile, $iconFile)) {
+foreach ($f in @($indexFile, $markdownFile, $manifestFile, $iconFile)) {
   if (-not (Test-Path -LiteralPath $f)) { throw "Missing source file: $f" }
 }
 
@@ -24,6 +25,7 @@ try {
   try {
     $items = @(
       @{ File = $indexFile;    Name = 'index.html' },
+      @{ File = $markdownFile; Name = 'markdown.js' },
       @{ File = $manifestFile; Name = 'manifest.toml' },
       @{ File = $iconFile;      Name = 'icon.png' }
     )
@@ -54,12 +56,12 @@ try {
   }
 } finally { $archive.Dispose() }
 
-$expected = @('index.html', 'manifest.toml', 'icon.png')
-$ok = ($names.Count -eq 3)
+$expected = @('index.html', 'markdown.js', 'manifest.toml', 'icon.png')
+$ok = ($names.Count -eq 4)
 foreach ($n in $names) { if ($expected -notcontains $n) { $ok = $false } }
 
 if ($ok) {
-  Write-Host 'SELF-CHECK: PASS (exactly index.html + manifest.toml + icon.png, no path separators)'
+  Write-Host 'SELF-CHECK: PASS (exactly index.html + markdown.js + manifest.toml + icon.png, no path separators)'
   exit 0
 } else {
   Write-Host 'SELF-CHECK: FAIL'

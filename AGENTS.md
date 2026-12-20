@@ -9,7 +9,7 @@
 - `src/commands.js`: chat commands. `src/prompts.js`: agent questions and tool approvals answered from a chat.
 - `src/inbound.js`: one Delta Chat message → prompt text and attachments. `src/text.js`: answers, Markdown → plain text, splitting.
 - `src/identity.js`: key fingerprints and the sender line. `src/state.js`: `state.json`. `src/spool.js`: the request spool shared with `bin/dsh-deltachat.js`.
-- `src/webxdc.js`: the mini-app bridge — app actions over webxdc status updates, whole state snapshots, push coalescing. `webxdc/` holds the app sources (`index.html`, `manifest.toml`) and `build.ps1`, which packs `dsh-deltachat.xdc` at the repository root; `/app` sends it.
+- `src/webxdc.js`: the mini-app bridge — app actions over webxdc status updates, whole state snapshots, push coalescing. `webxdc/` holds the app sources (`index.html`, `markdown.js`, `manifest.toml`, `icon.png`) and `build.ps1`, which packs `dsh-deltachat.xdc` at the repository root; `/app` sends it.
 - `src/models.js` and `src/voice.js` come from soffits/dsh-telegram-bot; keep them in step with it.
 - `tools.js`: the `deltachat-bot-tools` row (`deltachat_send`).
 

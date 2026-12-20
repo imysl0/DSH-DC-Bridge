@@ -4,6 +4,9 @@ import { createWebxdc } from '../src/webxdc.js'
 import { createTurns } from '../src/turns.js'
 import { viewTypeOf } from '../src/core.js'
 import { parseCommand, COMMANDS } from '../src/commands.js'
+import { mkdtemp, writeFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 /** Build the module with mocked dependencies and captured side effects. */
 function setup({ events = [], records = [], surfaces = {}, usageTurns, agentPreset } = {}) {
@@ -500,4 +503,37 @@ test('context injections are not shown as user messages', async () => {
   await t.flush()
   const snapshot = JSON.parse(t.sent[0].json).payload
   assert.deepEqual(snapshot.messages.map((m) => m.text), ['a real prompt'])
+})
+
+test('a 1:1 snapshot carries the contact profile picture for the avatar', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-xdc-avatar-'))
+  const file = join(dir, 'avatar.jpg')
+  await writeFile(file, Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]))
+  try {
+    const t = setup()
+    const read = { payload: undefined, serial: 1 }
+    lastRpc = read
+    t.rpc.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial: read.serial, payload: read.payload }])
+    t.rpc.getBasicChatInfo = async () => ({ chatId: 11, name: '世林', chatType: 'Single', profileImage: file })
+    t.module.start(t.dc, 7)
+    await t.module.onInstance({ chatId: 11, id: 555 })
+    await t.flush()
+    const snapshot = JSON.parse(t.sent[0].json).payload
+    assert.equal(snapshot.user.name, '世林')
+    assert.match(snapshot.user.avatar, /^data:image\/jpeg;base64,/)
+
+    const group = setup()
+    const groupRead = { payload: undefined, serial: 1 }
+    lastRpc = groupRead
+    group.rpc.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial: groupRead.serial, payload: groupRead.payload }])
+    group.rpc.getBasicChatInfo = async () => ({ chatId: 11, name: '群聊', chatType: 'Group', profileImage: file })
+    group.module.start(group.dc, 7)
+    await group.module.onInstance({ chatId: 11, id: 555 })
+    await group.flush()
+    const grouped = JSON.parse(group.sent[0].json).payload
+    assert.equal(grouped.user.name, '群聊')
+    assert.equal(grouped.user.avatar, undefined, 'a group photo is not one member’s avatar')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })
