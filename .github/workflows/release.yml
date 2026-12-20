@@ -43,7 +43,7 @@ jobs:
       - name: 运行测试
         env:
           NODE_ENV: test
-        run: node --import ./test/home.js --test --test-force-exit test/*.test.js
+        run: node --import ./test/home.js --test --test-force-exit --test-concurrency=1 test/*.test.js
 
       - name: 构建 webxdc 小程序（dsh-deltachat.xdc）
         run: node scripts/build-xdc.mjs

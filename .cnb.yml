@@ -9,7 +9,7 @@
 #
 # 离线包必须按平台分：@deltachat/stdio-rpc-server 的原生核心按平台分发
 # （win32-x64 / linux-x64 是不同 npm 包，2.69.0），node_modules 里的二进制不能混用。
-# webxdc 小程序是纯前端 zip（index.html + manifest.toml + icon.png），平台无关，单独作为一个 .xdc 附件。
+# webxdc 小程序是纯前端 zip（index.html + realtime.js + markdown.js + manifest.toml + icon.png），平台无关，单独作为一个 .xdc 附件。
 $:
   tag_push:
     - name: 发布 紫鲸 Purple Whale
@@ -32,7 +32,7 @@ $:
         - name: 运行测试
           script: |
             set -e
-            NODE_ENV=test node --import ./test/home.js --test --test-force-exit test/*.test.js
+            NODE_ENV=test node --import ./test/home.js --test --test-force-exit --test-concurrency=1 test/*.test.js
 
         - name: 构建 webxdc 小程序（dsh-deltachat.xdc）
           script: |

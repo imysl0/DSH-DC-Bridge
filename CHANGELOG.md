@@ -2,6 +2,11 @@
 
 This is a fork of `@soffits/dsh-deltachat-bot` `v0.2.0` (MIT), repackaged as `dsh-deltachat` and named 紫鲸 / Purple Whale. Section `1.2.0` below lists the changes made in this fork (multi-chat shared sessions, the webxdc mini-app v2.x — image/voice upload, voice bubbles, session management, context switch and more); earlier sections are carried over from upstream.
 
+## 1.8.0
+
+- **Mini-app v2.21 — opt-in live thinking over webxdc realtime**: Settings has a device-local **Live thinking (P2P, experimental)** switch, off by default. After the app joins the webxdc realtime channel and an application-level `hello` / `ready` handshake succeeds, DSH's `agent/assistant-stream` reasoning deltas appear live in a collapsing panel beside the existing "Thinking…" line. Frames are coalesced for about 120 ms and carry an `attemptId` plus a per-attempt sequence number; a gap stops the partial view. Missing API, handshake timeout, missed heartbeat, backgrounded page, switched session or turn end falls back to the existing update snapshots. The bot enables the channel only for one-to-one chats and enforces a `ping` / `pong` heartbeat. **Reasoning text is never written to `state.json`, snapshots or chat messages, and it is dropped at turn end**; the switch is saved only in the device's mini-app `localStorage`. The English and Chinese UI copy and docs are updated.
+- **Realtime protocol and tests**: `src/realtime.js` owns the bot-side hello/ready, ping/pong, per-session reasoning coalescing and cleanup; `webxdc/realtime.js` owns the mini-app channel lifecycle, feature detection, timeout and fallback. The webxdc bundle now includes `realtime.js`. New tests cover both protocol sides, group rejection, expiry, ephemeral snapshots, the UI reducer and both languages. Tests: 130 pass.
+
 ## 1.7.1
 
 - **Mini-app v2.20 — session-statistics icon**: the compact session activity button now shows DSH's own gauge-outline icon next to the output speed. Collapsed, it still shows only the icon and the speed (for example `88 tok/s`), with no text label or turn count; tapping it opens the same Session statistics sheet. Tests: 121 pass.

@@ -46,7 +46,10 @@
 
 ## 小程序（webxdc）
 
-- 通信只用 update 通道（`sendWebxdcStatusUpdate` / `WebxdcStatusUpdate` 事件）：它就是聊天里端到端加密的普通消息，离线可存、重开可回放；realtime 通道只送达在线端且无送达保证，而 webxdc 沙箱按规范**禁止**应用直接联网，HTTP 方案根本不存在。
+- 可靠通信仍只用 update 通道（`sendWebxdcStatusUpdate` / `WebxdcStatusUpdate` 事件）：它就是聊天里端到端加密的普通消息，离线可存、重开可回放。另加一条**默认关闭的可选实时思考流**：只在 1:1 聊天里，小程序调用 `joinRealtimeChannel()` 并完成应用层 `hello/ready` + `ping/pong` 握手后，bot 才把 DSH 的 `agent/assistant-stream` 里的 `reasoning-delta` 经 `sendWebxdcRealtimeData` 发过去；握手超时、心跳丢失或 API 不存在就回退到原来的 update 快照。realtime 是临时的、会丢的，不用于动作、快照或最终回答；webxdc 沙箱按规范**禁止**应用直接联网，HTTP 方案根本不存在。
+- 实时思考内容**绝不进入 `state.json`、快照或聊天消息**：bot 只在当前 attempt 的内存缓冲里合并 120ms 的 reasoning 文本（带 `attemptId` 和 `seq`），`turn/end` 立即丢缓冲并发 `clear`；小程序也只放页面内存，断线、切会话、页面隐藏或本轮结束即清空。P2P 设置存在小程序所在设备的 `localStorage`，默认关闭，不随快照同步到其他设备。
+- P2P 通道是“聊天内所有打开的小程序副本”共享的，不是 bot 与单个设备的私密单播；所以 bot 端用 `getBasicChatInfo().chatType === 'Single'` 强制只对 1:1 聊天建连。多设备同时打开同一 1:1 聊天的小程序时都能看到同一份实时思考；这符合“只给聊天参与者看”的边界，也意味着不能用它发送比普通聊天消息更敏感的内容。
+- 实时思考不引入 Yjs / y-webxdc 等协作库：只有 bot 一个发送方、文本流按顺序追加，`attemptId` + 每 attempt 的 `seq` 就足够发现丢帧和重试重置，维护一份 CRDT 反而会把临时内容变成需要持久化的共享状态。DSH 的 `agent/assistant-stream` 与 webxdc 自带的 `joinRealtimeChannel()` 已经覆盖了所需的两个接口。
 - 机器人推全量状态快照而不是增量：应用按 `seq` 丢弃乱序包，丢一条 update 无害，机器人不必为每个客户端维护游标；快照自限 90 KB（core 单条 status update 软限 100 KB），超限先丢最旧消息。
 - 动作带唯一 `id`，机器人按 id 去重（200 条环形）并在快照的 `acked` 里回执，应用据此安全重发（6 秒同 id 重发、再 6 秒标红换 id）——用幂等换送达，而不是给 update 加确认协议。
 - 快照推送合并（静默 1 秒后推、最小间隔 4 秒）：每条 status update 是一封独立的加密邮件，逐事件直推会把聊天刷成邮件流。

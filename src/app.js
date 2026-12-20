@@ -1141,6 +1141,11 @@ export function createBridge(ctx, config, core) {
     } catch (error) {
       reportError('session-event', error)
     }
+    try {
+      webxdc?.onSessionEvent?.(session, event)
+    } catch (error) {
+      reportError('webxdc session-event', error)
+    }
     // Titles change after the title service folded this event.
     const boundChats = store?.chatsOfSession(session?.id) ?? []
     if (boundChats.length === 0) return

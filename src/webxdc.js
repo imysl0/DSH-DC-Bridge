@@ -20,6 +20,7 @@ import { archivedSessionsInWorkspace, listWorkspaces, sessionsInWorkspace, sessi
 import { clip } from './text.js'
 import { formatMoney, usageLine } from './usage.js'
 import { voicePromptInfo } from './voice.js'
+import { createRealtimeBridge } from './realtime.js'
 import { readFile, stat } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
@@ -322,7 +323,7 @@ async function pluginBundleView(pluginManager) {
  *   `minGapMs` tune the push coalescing (tests pass small values).
  * @returns `{ start, stop, onInstance, schedulePush, pushNow }`.
  */
-export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge, describe, getBusyMessages = () => 'steer', dispatchText, dispatchUpload, newSession, adminSession, setContext, info, warn, reportError, messageOf, quietMs = PUSH_QUIET_MS, minGapMs = PUSH_MIN_GAP_MS }) {
+export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge, describe, getBusyMessages = () => 'steer', dispatchText, dispatchUpload, newSession, adminSession, setContext, info, warn, reportError, messageOf, quietMs = PUSH_QUIET_MS, minGapMs = PUSH_MIN_GAP_MS, realtimeIntervalMs }) {
   /** chat id → instance message id, restored from the store at start. */
   const instances = new Map()
   /** Action ids already executed, in arrival order. */
@@ -382,6 +383,49 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     for (const [chatId, id] of instances) if (id === msgId) return chatId
     return undefined
   }
+
+  /**
+   * @returns the chat of an instance, discovering and registering the
+   *   bot-sent app from its first event; undefined when the message is not a
+   *   webxdc instance.
+   */
+  async function discoverInstance(msgId) {
+    const known = chatOfInstance(msgId)
+    if (known !== undefined) return known
+    try {
+      const runtime = requireRuntime()
+      const instance = await runtime.dc.rpc.getMessage(runtime.accountId, msgId)
+      if (instance?.viewType !== 'Webxdc') return undefined
+      const chatId = Number(instance.chatId)
+      if (!Number.isSafeInteger(chatId)) return undefined
+      instances.set(chatId, instance.id)
+      await getStore().noteWebxdcInstance(chatId, instance.id)
+      info(`chat ${chatId} has the mini-app (message ${instance.id}, found from its first event)`)
+      return chatId
+    } catch (error) {
+      reportError('webxdc discover', error)
+      return undefined
+    }
+  }
+
+  const realtime = createRealtimeBridge({
+    ctx,
+    requireRuntime,
+    resolveInstance: discoverInstance,
+    instanceForChat: (chatId) => instances.get(chatId),
+    sessionIdForChat: (chatId) => getStore()?.chat(chatId)?.sessionId,
+    chatsForSession: (sessionId) => getStore()?.chatsOfSession(sessionId) ?? [],
+    isEligibleChat: async (chatId) => {
+      const runtime = requireRuntime()
+      const chat = await runtime.dc.rpc.getBasicChatInfo(runtime.accountId, chatId)
+      // A webxdc realtime channel reaches every open peer in the chat. The
+      // reasoning view is only for the owner's one-to-one chat.
+      return chat?.chatType === 'Single'
+    },
+    reportError,
+    warn,
+    streamIntervalMs: realtimeIntervalMs,
+  })
 
   // ----------------------------------------------------------------- snapshot
 
@@ -900,24 +944,11 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
       return
     }
     if (account !== runtime.accountId) return
-    let chatId = chatOfInstance(event.msgId)
-    if (chatId === undefined) {
-      // The instance may never have arrived as an incoming message: the bot
-      // sent the app itself, or it predates a restart. The first update
-      // carries its message id, so register it from there.
-      try {
-        const instance = await runtime.dc.rpc.getMessage(runtime.accountId, event.msgId)
-        if (instance?.viewType !== 'Webxdc') return
-        chatId = Number(instance.chatId)
-        if (!Number.isSafeInteger(chatId)) return
-        instances.set(chatId, instance.id)
-        await getStore().noteWebxdcInstance(chatId, instance.id)
-        info(`chat ${chatId} has the mini-app (message ${instance.id}, found on its first update)`)
-      } catch (error) {
-        reportError('webxdc discover', error)
-        return
-      }
-    }
+    // The instance may never have arrived as an incoming message: the bot
+    // sent the app itself, or it predates a restart. The first update carries
+    // its message id, so register it from there.
+    const chatId = await discoverInstance(event.msgId)
+    if (chatId === undefined) return
     let payload
     try {
       const json = await runtime.dc.rpc.getWebxdcStatusUpdates(runtime.accountId, event.msgId, Math.max(0, event.statusUpdateSerial - 1))
@@ -959,6 +990,7 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     const chatId = Number(msg.chatId)
     if (!Number.isSafeInteger(chatId)) return
     const changed = instances.get(chatId) !== msg.id
+    if (changed && instances.has(chatId)) realtime.forgetMessage(instances.get(chatId))
     instances.set(chatId, msg.id)
     if (changed) {
       try {
@@ -975,6 +1007,7 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
   function onInstanceDeleted(event) {
     const chatId = chatOfInstance(event.msgId)
     if (chatId === undefined) return
+    realtime.forgetMessage(event.msgId)
     instances.delete(chatId)
     getStore()?.forgetWebxdc?.(chatId)?.catch?.(() => {})
     info(`chat ${chatId} lost its mini-app`)
@@ -1000,11 +1033,13 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     dc.on('WebxdcInstanceDeleted', (account, event) => {
       if (account === accountId) onInstanceDeleted(event)
     })
+    realtime.start(dc, accountId)
   }
 
   /** Stop listening and drop timers; instances stay in the store. */
   function stop() {
     started = false
+    realtime.stop()
     for (const timer of timers.values()) clearTimeout(timer)
     timers.clear()
     instances.clear()
@@ -1015,5 +1050,5 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     statusCache = { at: 0, facts: undefined }
   }
 
-  return { start, stop, onInstance, schedulePush, pushNow, note }
+  return { start, stop, onInstance, onSessionEvent: realtime.onSessionEvent, schedulePush, pushNow, note }
 }

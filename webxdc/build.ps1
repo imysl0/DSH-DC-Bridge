@@ -1,16 +1,17 @@
-# Build dsh-deltachat.xdc from webxdc/index.html + webxdc/markdown.js + webxdc/manifest.toml + webxdc/icon.png
-# Entry names must be flat, forward-slash names: index.html, markdown.js, manifest.toml, icon.png
+# Build dsh-deltachat.xdc from webxdc/index.html + webxdc/realtime.js + webxdc/markdown.js + webxdc/manifest.toml + webxdc/icon.png
+# Entry names must be flat, forward-slash names: index.html, realtime.js, markdown.js, manifest.toml, icon.png
 $ErrorActionPreference = 'Stop'
 
 $srcDir = $PSScriptRoot
 $repoRoot = Split-Path -Parent $srcDir
 $indexFile = Join-Path $srcDir 'index.html'
+$realtimeFile = Join-Path $srcDir 'realtime.js'
 $markdownFile = Join-Path $srcDir 'markdown.js'
 $manifestFile = Join-Path $srcDir 'manifest.toml'
 $iconFile = Join-Path $srcDir 'icon.png'
 $outFile = Join-Path $repoRoot 'dsh-deltachat.xdc'
 
-foreach ($f in @($indexFile, $markdownFile, $manifestFile, $iconFile)) {
+foreach ($f in @($indexFile, $realtimeFile, $markdownFile, $manifestFile, $iconFile)) {
   if (-not (Test-Path -LiteralPath $f)) { throw "Missing source file: $f" }
 }
 
@@ -25,6 +26,7 @@ try {
   try {
     $items = @(
       @{ File = $indexFile;    Name = 'index.html' },
+      @{ File = $realtimeFile; Name = 'realtime.js' },
       @{ File = $markdownFile; Name = 'markdown.js' },
       @{ File = $manifestFile; Name = 'manifest.toml' },
       @{ File = $iconFile;      Name = 'icon.png' }
@@ -56,12 +58,12 @@ try {
   }
 } finally { $archive.Dispose() }
 
-$expected = @('index.html', 'markdown.js', 'manifest.toml', 'icon.png')
-$ok = ($names.Count -eq 4)
+$expected = @('index.html', 'realtime.js', 'markdown.js', 'manifest.toml', 'icon.png')
+$ok = ($names.Count -eq 5)
 foreach ($n in $names) { if ($expected -notcontains $n) { $ok = $false } }
 
 if ($ok) {
-  Write-Host 'SELF-CHECK: PASS (exactly index.html + markdown.js + manifest.toml + icon.png, no path separators)'
+  Write-Host 'SELF-CHECK: PASS (exactly index.html + realtime.js + markdown.js + manifest.toml + icon.png, no path separators)'
   exit 0
 } else {
   Write-Host 'SELF-CHECK: FAIL'

@@ -4,13 +4,16 @@ import { createWebxdc } from '../src/webxdc.js'
 import { createTurns } from '../src/turns.js'
 import { viewTypeOf } from '../src/core.js'
 import { parseCommand, COMMANDS } from '../src/commands.js'
+import { REALTIME_SCOPE } from '../src/realtime.js'
 import { mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 /** Build the module with mocked dependencies and captured side effects. */
-function setup({ events = [], records = [], surfaces = {}, usageTurns, agentPreset, services = {}, busyMessages } = {}) {
+function setup({ events = [], records = [], surfaces = {}, usageTurns, agentPreset, services = {}, busyMessages, realtimeIntervalMs } = {}) {
   const sent = []
+  const realtimeSent = []
+  const realtimeAdvertisements = []
   const dispatched = []
   const uploaded = []
   const sessionsStarted = []
@@ -35,6 +38,11 @@ function setup({ events = [], records = [], surfaces = {}, usageTurns, agentPres
   }
   const rpc = {
     sendWebxdcStatusUpdate: async (accountId, msgId, json, descr) => { sent.push({ accountId, msgId, json, descr }) },
+    sendWebxdcRealtimeData: async (accountId, msgId, data) => {
+      realtimeSent.push({ accountId, msgId, frame: JSON.parse(new TextDecoder().decode(Uint8Array.from(data))) })
+    },
+    sendWebxdcRealtimeAdvertisement: async (accountId, msgId) => { realtimeAdvertisements.push({ accountId, msgId }) },
+    leaveWebxdcRealtime: async () => {},
     getWebxdcStatusUpdates: async () => JSON.stringify([{ serial: 1, payload: undefined }]),
     getBasicChatInfo: async () => ({ chatId: 11, name: 'Tester', chatType: 'Single' }),
     getMessage: async (accountId, msgId) => ({ id: msgId, chatId: 11, viewType: 'Webxdc' }),
@@ -44,6 +52,10 @@ function setup({ events = [], records = [], surfaces = {}, usageTurns, agentPres
     rpc,
   }
   const ctx = {
+    on(name, handler) {
+      if (name === 'agent/assistant-stream') streamHandler = handler
+      return () => { streamHandler = undefined }
+    },
     get(name) {
       if (Object.prototype.hasOwnProperty.call(services, name)) return services[name]
       if (name === 'sessionQuery') {
@@ -65,6 +77,7 @@ function setup({ events = [], records = [], surfaces = {}, usageTurns, agentPres
       return undefined
     },
   }
+  let streamHandler
   const bridge = {
     notice: async (chatId, text) => { realNotices.push({ chatId, text }) },
     prompts: { pending: () => ({ approvals: 0, question: false }) },
@@ -90,9 +103,10 @@ function setup({ events = [], records = [], surfaces = {}, usageTurns, agentPres
     messageOf: (error) => error?.message ?? String(error),
     quietMs: 5,
     minGapMs: 0,
+    realtimeIntervalMs,
   })
   const flush = () => new Promise((resolve) => { setTimeout(resolve, 15) })
-  return { module, sent, dispatched, uploaded, sessionsStarted, adminCalls, contextCalls, realNotices, errors, dc, rpc, dcHandlers, store, flush }
+  return { module, sent, realtimeSent, realtimeAdvertisements, dispatched, uploaded, sessionsStarted, adminCalls, contextCalls, realNotices, errors, dc, rpc, dcHandlers, store, flush, stream: (frame) => streamHandler({ agent: { session: { id: 'session-1' } }, frame }) }
 }
 
 /** Feed one app action through the registered core event. */
@@ -104,6 +118,14 @@ function action(handlers, payload, { msgId = 555, serial = 1, accountId = 7 } = 
 
 let lastRpc
 function rpcOfHandlers() { return lastRpc }
+
+async function waitFor(check, timeoutMs = 2_000) {
+  const deadline = Date.now() + timeoutMs
+  while (!check()) {
+    if (Date.now() > deadline) throw new Error('timed out waiting for a snapshot')
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+}
 
 test('a webxdc message becomes the chat instance and its first state goes out', async () => {
   const t = setup()
@@ -519,7 +541,7 @@ test('a 1:1 snapshot carries the contact profile picture for the avatar', async 
     t.rpc.getBasicChatInfo = async () => ({ chatId: 11, name: '世林', chatType: 'Single', profileImage: file })
     t.module.start(t.dc, 7)
     await t.module.onInstance({ chatId: 11, id: 555 })
-    await t.flush()
+    await waitFor(() => t.sent.length > 0)
     const snapshot = JSON.parse(t.sent[0].json).payload
     assert.equal(snapshot.user.name, '世林')
     assert.match(snapshot.user.avatar, /^data:image\/jpeg;base64,/)
@@ -815,4 +837,41 @@ test('plan action falls back to /plan through the commands service', async () =>
   const snapshot = JSON.parse(t.sent[t.sent.length - 1].json).payload
   assert.ok(snapshot.capabilities.plan)
   assert.ok(snapshot.notices.some((text) => text.includes('Plan mode selected')))
+})
+
+test('realtime reasoning is opt-in, handshaked, ephemeral, and never enters a snapshot', async () => {
+  const t = setup({ realtimeIntervalMs: 10 })
+  const read = { payload: undefined, serial: 1 }
+  lastRpc = read
+  t.rpc.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial: read.serial, payload: read.payload }])
+  t.module.start(t.dc, 7)
+  await t.module.onInstance({ chatId: 11, id: 555 })
+  await t.flush()
+
+  // The app's join produces an advertisement; the bot answers to establish
+  // its side, then the app's hello gets a ready.
+  t.dcHandlers.get('WebxdcRealtimeAdvertisementReceived')(7, { msgId: 555 })
+  await t.flush()
+  assert.equal(t.realtimeAdvertisements.length, 1)
+  const frameBytes = (frame) => Array.from(new TextEncoder().encode(JSON.stringify({ v: 1, scope: REALTIME_SCOPE, ...frame })))
+  t.dcHandlers.get('WebxdcRealtimeData')(7, { msgId: 555, data: frameBytes({ rt: 'hello', nonce: 'app-1' }) })
+  await t.flush()
+  assert.equal(t.realtimeSent.at(-1).frame.rt, 'ready')
+  assert.equal(t.realtimeSent.at(-1).frame.nonce, 'app-1')
+
+  t.stream({ type: 'start', attemptId: 'a1', revision: 1, turn: 1, step: 1 })
+  t.stream({ type: 'chunk', attemptId: 'a1', revision: 2, index: 0, time: 1, chunk: { type: 'reasoning-delta', index: 0, text: 'private-thought' } })
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  const think = t.realtimeSent.filter((entry) => entry.frame.rt === 'think').map((entry) => entry.frame)
+  assert.deepEqual(think.map((frame) => frame.op), ['start', 'delta'])
+  assert.equal(think[1].text, 'private-thought')
+
+  // A normal snapshot still contains only the durable conversation, not the
+  // realtime buffer.
+  t.module.pushNow(11)
+  await t.flush()
+  assert.ok(!t.sent.some((entry) => entry.json.includes('private-thought')))
+
+  t.module.onSessionEvent({ id: 'session-1' }, { type: 'turn/end' })
+  assert.equal(t.realtimeSent.at(-1).frame.op, 'clear')
 })

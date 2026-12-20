@@ -323,13 +323,57 @@
   /* ---------- 思考中 ---------- */
   #thinking {
     flex: none;
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    padding: 6px 14px;
+    padding: 4px 10px;
     font-size: 13px;
     color: var(--muted);
     background: var(--bg);
+  }
+  #thinking-toggle {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    width: 100%;
+    min-height: 28px;
+    border: 0;
+    border-radius: 9px;
+    padding: 4px 4px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: default;
+  }
+  #thinking.can-open #thinking-toggle { cursor: pointer; }
+  #thinking.can-open #thinking-toggle:active { background: var(--chip-bg); }
+  #thinking-label { flex: none; }
+  #thinking-badge {
+    flex: none;
+    padding: 1px 6px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--primary);
+    font-size: 10.5px;
+    line-height: 1.5;
+  }
+  #thinking-chevron { margin-left: auto; display: inline-flex; color: var(--muted); transition: transform .15s ease; }
+  #thinking-chevron .ic { width: 14px; height: 14px; }
+  #thinking-toggle[aria-expanded="true"] #thinking-chevron { transform: rotate(180deg); }
+  #thinking-body {
+    max-height: 190px;
+    overflow-y: auto;
+    margin: 3px 3px 5px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--panel);
+    color: var(--text);
+  }
+  #thinking-note { margin-bottom: 5px; color: var(--muted); font-size: 11px; }
+  #thinking-text {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
   .pulse {
     width: 8px;
@@ -936,7 +980,18 @@
   </div>
 
   <section id="todos-dock" hidden></section>
-  <div id="thinking" hidden><span class="pulse"></span>思考中…</div>
+  <section id="thinking" hidden>
+    <button id="thinking-toggle" type="button" aria-expanded="false" aria-controls="thinking-body">
+      <span class="pulse"></span>
+      <span id="thinking-label">思考中…</span>
+      <span id="thinking-badge" hidden>实时 · P2P</span>
+      <span id="thinking-chevron" hidden></span>
+    </button>
+    <div id="thinking-body" hidden>
+      <div id="thinking-note" hidden>仅显示实时连接后的片段，不保存。</div>
+      <pre id="thinking-text"></pre>
+    </div>
+  </section>
 
   <footer id="composer">
     <div id="recbar" hidden>
@@ -1009,6 +1064,7 @@
 <!-- Delta Chat 在 webxdc:// 下提供这个虚拟文件：它调用 webxdc_internal.setup()，
      之后 window.webxdc 才会存在。没有这一行，任何平台都不会有 webxdc API。 -->
 <script src="webxdc.js"></script>
+<script src="realtime.js"></script>
 <script src="markdown.js"></script>
 <script>
 (function () {
@@ -1017,7 +1073,7 @@
   var STORAGE_KEY = 'dsh-xdc-state';
   var ACK_TIMEOUT_1 = 6000;
   var ACK_TIMEOUT_2 = 6000;
-  var VERSION = 'v2.20';
+  var VERSION = 'v2.21';
   var APP_LANG = 'zh';
   /* English UI strings; keys are the Chinese source literals. */
   var I18N_EN = {
@@ -1359,7 +1415,19 @@
     "还没有会话统计。": "No session statistics yet.",
     "关闭面板": "Close",
     "秒": "s",
-    "分": "m"
+    "分": "m",
+    "实时 · P2P": "Live · P2P",
+    "仅显示实时连接后的片段，不保存。": "Only the part received after the live connection appeared; not saved.",
+    "实时思考 · 实验性": "Live thinking · Experimental",
+    "实时思考（P2P，实验性）": "Live thinking (P2P, experimental)",
+    "默认关闭。开启后仅在 P2P 握手成功时显示思考内容；失败会自动回退到常规状态同步。": "Off by default. When enabled, thinking appears only after a P2P handshake succeeds; otherwise the app falls back to the regular state updates.",
+    "正在尝试 P2P 实时连接…": "Trying a live P2P connection…",
+    "P2P 实时连接已建立；思考内容只留在本次页面。": "Live P2P connection established; thinking stays in this page only.",
+    "P2P 连接不可用，已回退到常规状态同步。": "P2P is unavailable; using regular state updates instead.",
+    "当前客户端不支持 webxdc 实时通道。": "This client does not support the webxdc realtime channel.",
+    "小程序切到后台时暂停实时连接；回到前台会重试。": "Live connection pauses while the app is in the background and retries when it returns.",
+    "P2P 只用于实时思考流；会话状态、命令和回答仍走 update 通道。": "P2P is only for the live thinking stream; session state, commands and answers still use update messages.",
+    "实时思考中断，等待下一段内容。": "Live thinking was interrupted; waiting for the next segment."
   };
 
   /** The Delta Chat webview exposes its UI language as navigator.language. */
@@ -1470,6 +1538,11 @@
   var todoAutoExpanded = false;
   var todoUserToggled = false;
   var todoSeen = '';
+  var RT_STORAGE_KEY = 'dsh-xdc-realtime';
+  var realtime = null;       /* webxdc realtime controller; never persisted */
+  var realtimeEnabled = false;
+  var liveThinking = null;   /* only the current page's live reasoning */
+  var thinkingOpen = false;
 
   var el = {
     titleText: document.getElementById('title-text'),
@@ -1484,6 +1557,13 @@
     newMsg: document.getElementById('new-msg'),
     todosDock: document.getElementById('todos-dock'),
     thinking: document.getElementById('thinking'),
+    thinkingToggle: document.getElementById('thinking-toggle'),
+    thinkingLabel: document.getElementById('thinking-label'),
+    thinkingBadge: document.getElementById('thinking-badge'),
+    thinkingChevron: document.getElementById('thinking-chevron'),
+    thinkingBody: document.getElementById('thinking-body'),
+    thinkingText: document.getElementById('thinking-text'),
+    thinkingNote: document.getElementById('thinking-note'),
     input: document.getElementById('input'),
     staged: document.getElementById('staged'),
     send: document.getElementById('btn-send'),
@@ -1631,8 +1711,6 @@
     if (stitle) stitle.textContent = T('会话');
     var recNote = document.querySelector('#recbar .rec-note');
     if (recNote) recNote.textContent = T('正在录音… 再点麦克风发送');
-    var thinking = document.getElementById('thinking');
-    if (thinking) thinking.innerHTML = '<span class="pulse"></span>' + T('思考中…');
     if (el.dockLive) el.dockLive.innerHTML = '<span class="dock-live-dot"></span>' + T('运行中');
     if (!sheet) el.sheetTitle.textContent = T('菜单');
   }
@@ -1651,6 +1729,7 @@
     el.mic.innerHTML = icon('microphone');
     el.recCancel.innerHTML = icon('close', 'sm');
     el.presetIcon.innerHTML = icon('agent-preset');
+    el.thinkingChevron.innerHTML = icon('chevron-down', 'sm');
     el.newMsg.innerHTML = icon('chevron-down', 'sm') + T('新消息');
     el.drawerPlugins.innerHTML = icon('agent-preset') + T('<span>插件</span>');
     el.drawerSettings.innerHTML = T('<span aria-hidden="true" style="display:inline-flex;width:18px;justify-content:center;font-size:16px">⚙</span><span>设置</span>');
@@ -1715,6 +1794,7 @@
         lastError = T('监听失败: ') + (e && e.message ? e.message : String(e));
       }
     }
+    if (realtimeEnabled && realtime) realtime.retry();
     try { renderStatus(); } catch (err) { /* 状态栏尚未就绪 */ }
     return true;
   }
@@ -1804,6 +1884,111 @@
     }
   }
 
+  /* ---------------- 可选实时通道：只显示，不保存 ---------------- */
+
+  function loadRealtimePref() {
+    try { realtimeEnabled = window.localStorage.getItem(RT_STORAGE_KEY) === '1'; }
+    catch (e) { realtimeEnabled = false; }
+  }
+
+  function saveRealtimePref() {
+    try {
+      if (realtimeEnabled) window.localStorage.setItem(RT_STORAGE_KEY, '1');
+      else window.localStorage.removeItem(RT_STORAGE_KEY);
+    } catch (e) { /* 存储不可用也不影响本次开关 */ }
+  }
+
+  function liveThinkingForSession() {
+    if (!liveThinking || !state || !state.session || state.session.id !== liveThinking.sessionId) return null;
+    return liveThinking;
+  }
+
+  function hasLiveThinkingText() {
+    var live = liveThinkingForSession();
+    return !!(live && !live.broken && live.text.length > 0);
+  }
+
+  /** Drop page-memory reasoning when the chosen session, connection or turn changes. */
+  function prepareLiveThinking(nextState, previousState) {
+    if (!nextState || !nextState.session) {
+      liveThinking = null;
+      return;
+    }
+    if (liveThinking && liveThinking.sessionId !== nextState.session.id) liveThinking = null;
+    if (!liveThinking) return;
+    var generatedAt = typeof nextState.generatedAt === 'number' ? nextState.generatedAt : 0;
+    var latestAt = typeof liveThinking.serverAt === 'number' ? liveThinking.serverAt : 0;
+    if (nextState.session.busy === false && generatedAt >= latestAt) liveThinking = null;
+  }
+
+  function onRealtimePhase(phase, reason) {
+    if (phase !== 'connected') liveThinking = null;
+    renderThinking();
+    if (sheet && sheet.kind === 'settings') renderSheet();
+  }
+
+  function onRealtimeThinking(frame) {
+    if (!state || !state.session || frame.sessionId !== state.session.id) return;
+    if (frame.op === 'clear') {
+      liveThinking = null;
+      renderThinking();
+      return;
+    }
+    if (frame.op === 'start') {
+      liveThinking = {
+        sessionId: frame.sessionId,
+        attemptId: String(frame.attemptId || ''),
+        turn: frame.turn,
+        step: frame.step,
+        text: '',
+        expectedSeq: typeof frame.seq === 'number' ? frame.seq : 0,
+        serverAt: typeof frame.at === 'number' ? frame.at : Date.now(),
+        broken: false,
+        partial: false
+      };
+      renderThinking();
+      return;
+    }
+    if (frame.op === 'delta') {
+      if (typeof frame.text !== 'string' || frame.text.length === 0) return;
+      var incomingSeq = typeof frame.seq === 'number' ? frame.seq : null;
+      if (!liveThinking || liveThinking.sessionId !== frame.sessionId || liveThinking.attemptId !== frame.attemptId) {
+        liveThinking = {
+          sessionId: frame.sessionId,
+          attemptId: String(frame.attemptId || ''),
+          turn: frame.turn,
+          step: frame.step,
+          text: '',
+          expectedSeq: incomingSeq === null ? 0 : incomingSeq,
+          serverAt: typeof frame.at === 'number' ? frame.at : Date.now(),
+          broken: false,
+          partial: incomingSeq !== null && incomingSeq > 0
+        };
+      }
+      if (liveThinking.broken) return;
+      if (incomingSeq !== null) {
+        if (incomingSeq < liveThinking.expectedSeq) return;
+        if (incomingSeq > liveThinking.expectedSeq) {
+          liveThinking.broken = true;
+          liveThinking.text = '';
+          liveThinking.serverAt = typeof frame.at === 'number' ? frame.at : liveThinking.serverAt;
+          renderThinking();
+          return;
+        }
+        liveThinking.expectedSeq = incomingSeq + 1;
+      }
+      liveThinking.text += frame.text;
+      if (typeof frame.at === 'number') liveThinking.serverAt = frame.at;
+      renderThinking();
+      return;
+    }
+    if (frame.op === 'end' && liveThinking && liveThinking.attemptId === frame.attemptId) {
+      if (typeof frame.at === 'number') liveThinking.serverAt = frame.at;
+      if (frame.outcome === 'abandoned') liveThinking = null;
+      renderThinking();
+    }
+  }
+
   function onUpdate(update) {
     recvCount++;
     var p = update ? update.payload : null;
@@ -1823,13 +2008,19 @@
       return;
     }
     if (p.seq <= processedSeq) return;
+    var previousState = state;
     processedSeq = p.seq;
     state = p;
+    prepareLiveThinking(p, previousState);
     saveCache();
     prunePending();
     ackPending(p.acked);
     ackStaged(p.acked);
     renderAll();
+    if (realtimeEnabled && realtime && p.session && p.session.busy) {
+      var wasBusy = !!(previousState && previousState.session && previousState.session.busy);
+      if (!wasBusy) realtime.retry();
+    }
   }
 
   /* ---------------- 乐观发送 ---------------- */
@@ -2173,7 +2364,45 @@
   }
 
   function renderThinking() {
-    el.thinking.hidden = !(state && state.session && state.session.busy);
+    var busy = !!(state && state.session && state.session.busy);
+    var live = liveThinkingForSession();
+    if (live && !busy) {
+      var generatedAt = typeof state.generatedAt === 'number' ? state.generatedAt : 0;
+      if (generatedAt >= (live.serverAt || 0)) {
+        liveThinking = null;
+        live = null;
+      } else {
+        /* The first realtime chunk can arrive before the quiet-period state push
+           that says the turn is busy. It is newer than the snapshot we have. */
+        busy = true;
+      }
+    }
+    var visible = !!(busy || live);
+    el.thinking.hidden = !visible;
+    if (!visible) {
+      el.thinking.classList.remove('can-open');
+      el.thinkingToggle.setAttribute('aria-expanded', 'false');
+      el.thinkingBody.hidden = true;
+      el.thinkingChevron.hidden = true;
+      el.thinkingBadge.hidden = true;
+      el.thinkingText.textContent = '';
+      el.thinkingNote.hidden = true;
+      return;
+    }
+    var phase = realtime ? realtime.getPhase() : 'disabled';
+    var hasText = !!(live && !live.broken && live.text.length > 0);
+    el.thinkingLabel.textContent = live && live.broken ? T('实时思考中断，等待下一段内容。') : T('思考中…');
+    el.thinkingBadge.hidden = !(realtimeEnabled && phase === 'connected');
+    el.thinkingBadge.textContent = T('实时 · P2P');
+    el.thinking.classList.toggle('can-open', hasText);
+    el.thinkingChevron.hidden = !hasText;
+    var open = !!(hasText && thinkingOpen);
+    el.thinkingToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    el.thinkingText.textContent = hasText ? live.text : '';
+    el.thinkingBody.hidden = !open;
+    el.thinkingNote.hidden = !open;
+    el.thinkingNote.textContent = T('仅显示实时连接后的片段，不保存。');
+    if (open) el.thinkingBody.scrollTop = el.thinkingBody.scrollHeight;
   }
 
   function applyThemeFromState() {
@@ -2635,6 +2864,17 @@
     return rowOpt('', label, sub, ' data-act="language" data-id="' + value + '"', cur === value);
   }
 
+  function realtimeStatusText() {
+    var phase = realtime ? realtime.getPhase() : 'disabled';
+    if (!realtimeEnabled) return T('默认关闭。开启后仅在 P2P 握手成功时显示思考内容；失败会自动回退到常规状态同步。');
+    if (phase === 'connecting') return T('正在尝试 P2P 实时连接…');
+    if (phase === 'connected') return T('P2P 实时连接已建立；思考内容只留在本次页面。');
+    if (phase === 'unsupported') return T('当前客户端不支持 webxdc 实时通道。');
+    if (phase === 'fallback') return T('P2P 连接不可用，已回退到常规状态同步。');
+    if (phase === 'waiting') return T('小程序切到后台时暂停实时连接；回到前台会重试。');
+    return T('正在尝试 P2P 实时连接…');
+  }
+
   function settingsHtml() {
     return T('<div class="sheet-section">语言</div>') +
       languageRowHtml('auto', T('跟随 Delta Chat 的语言'), T('使用 Delta Chat 的界面语言；无法判断时使用中文')) +
@@ -2645,7 +2885,10 @@
       themeRowHtml('light', T('浅色'), T('当前的亮色界面')) +
       themeRowHtml('beige', T('护眼米色'), T('暖米色底、深色字，低刺激')) +
       themeRowHtml('dark', T('深色'), T('当前的深色界面')) +
-      T('<div class="sheet-note">选择后会立即应用到整个小程序，并在这条聊天里记住。</div>');
+      T('<div class="sheet-note">选择后会立即应用到整个小程序，并在这条聊天里记住。</div>') +
+      '<div class="sheet-section">' + T('实时思考 · 实验性') + '</div>' +
+      rowOpt('think', T('实时思考（P2P，实验性）'), realtimeStatusText(), ' data-act="realtime-toggle"', realtimeEnabled) +
+      '<div class="sheet-note">' + T('P2P 只用于实时思考流；会话状态、命令和回答仍走 update 通道。') + '</div>';
   }
 
   function pluginsHtml() {
@@ -3114,6 +3357,14 @@
     if (!t) return;
     var act = t.getAttribute('data-act');
     var id = t.getAttribute('data-id') || '';
+    if (act === 'realtime-toggle') {
+      realtimeEnabled = !realtimeEnabled;
+      saveRealtimePref();
+      liveThinking = null;
+      if (realtime) realtime.setEnabled(realtimeEnabled);
+      renderAll();
+      return;
+    }
     if (act === 'sessions') { closeSheet(); openSessions(); return; }
     if (act === 'attach-image') { closeSheet(); pickImage(); return; }
     if (act === 'record-voice') { closeSheet(); toggleRecording(); return; }
@@ -3704,6 +3955,11 @@
       if (!state || !state.stats) return;
       openSheet({ kind: 'session-stats' });
     });
+    el.thinkingToggle.addEventListener('click', function () {
+      if (!hasLiveThinkingText()) return;
+      thinkingOpen = !thinkingOpen;
+      renderThinking();
+    });
 
     el.sessionsBody.addEventListener('click', function (e) {
       var t = e.target;
@@ -3811,6 +4067,7 @@
     });
 
     document.addEventListener('visibilitychange', function () {
+      if (realtime) realtime.setVisible(document.visibilityState !== 'hidden');
       if (document.visibilityState === 'visible') {
         helloTries = 0;
         kick();
@@ -3822,6 +4079,10 @@
   /* ---------------- 启动 ---------------- */
 
   loadCache();
+  loadRealtimePref();
+  realtime = window.DSHRealtime.create({ onChange: onRealtimePhase, onThinking: onRealtimeThinking });
+  realtime.setVisible(document.visibilityState !== 'hidden');
+  realtime.setEnabled(realtimeEnabled);
   applyLanguageFromState();
   bind();
   paintChrome();
