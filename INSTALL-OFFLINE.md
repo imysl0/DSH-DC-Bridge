@@ -10,9 +10,16 @@ This is the **offline bundle**: the Delta Chat core binary and every dependency 
 
 ## 版本选择 / Which archive
 
-本次离线包是 **Windows x64** 版（文件名形如 `dsh-deltachat-1.1.0-offline-win-x64.zip`），内置 `@deltachat/stdio-rpc-server-win32-x64` 核心。
+Release 里有两个平台的离线包（文件名里的 `<version>` 是 `package.json` 的版本，如 `1.2.0`）：
 
-> macOS / Linux 需要带各自平台核心的 universal 包，不能直接用这个 Windows x64 包。
+| 平台 | 文件 | 内置核心 |
+|---|---|---|
+| Windows x64 | `dsh-deltachat-<version>-offline-win-x64.zip` | `@deltachat/stdio-rpc-server-win32-x64` |
+| Linux x64 | `dsh-deltachat-<version>-offline-linux-x64.zip` | `@deltachat/stdio-rpc-server-linux-x64` |
+
+还有单独的小程序文件 `dsh-deltachat-<version>.xdc`（平台无关，两个离线包里也各带一份）。
+
+> 两个平台的离线包不能混用：内置的 Delta Chat 原生核心是平台相关的。
 > 版本说明：Delta Chat 核心 `2.69.0` 没有发布 `win32-arm64`，Windows ARM 机器请用 x64 版（系统会以 x64 模拟运行）。
 
 ---

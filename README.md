@@ -245,6 +245,24 @@ npm run e2e       # 真实中继：一个机器人和两个一次性账号，结
 
 每次 `npm run e2e` 都会在公共中继上创建新账号；只在消息处理或核心变更时跑，不要反复跑。可用 `E2E_BOT_RELAYS` 和 `E2E_TESTER_RELAY` 选择其他中继。
 
+### 发布（CNB 流水线）
+
+推送 `v<version>` tag 会自动跑 [.cnb.yml](.cnb.yml) 的 `tag_push` 流水线：校验 tag 与 `package.json` 的 `version` 一致（`v1.2.0` ↔ `1.2.0`）→ 跑全部测试 → `node scripts/build-xdc.mjs` 构建 webxdc 小程序 → 分别打包 Windows x64 / Linux x64 离线包 → `git:release` 创建 Release → `cnbcool/attachments` 把产物挂成 Release 附件。
+
+```sh
+git tag v1.2.0
+git push origin v1.2.0
+```
+
+| Release 附件 | 说明 |
+|---|---|
+| `dsh-deltachat-<version>-offline-win-x64.zip` | Windows x64 离线包，内置 `@deltachat/stdio-rpc-server-win32-x64` 核心 |
+| `dsh-deltachat-<version>-offline-linux-x64.zip` | Linux x64 离线包，内置 `...linux-x64` 核心 |
+| `dsh-deltachat-<version>.xdc` | webxdc 小程序，**平台无关**的单独文件（两个离线包里也各带一份） |
+| `SHA256SUMS.txt` | 上述文件的 SHA-256 |
+
+**离线包必须区分平台**：`@deltachat/stdio-rpc-server` 的 Delta Chat 原生核心按 `os-arch` 分 npm 包（win32-x64 / linux-x64），`node_modules` 里的二进制不能混用；插件 JS 和 `.xdc` 本身不分平台。小程序可以单独下载 `.xdc` 发送/打开，不必重装插件。
+
 ## 许可
 
 MIT。Delta Chat 的核心包使用 MPL-2.0。

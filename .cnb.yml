@@ -1,0 +1,64 @@
+# CNB 流水线：推送 `v*` tag 时自动测试、打包并发布 紫鲸 / Purple Whale。
+#
+# 触发：git push origin v1.2.0   （tag 必须等于 package.json 的 version，形如 v<version>）
+# 产物：dist/dsh-deltachat-<version>-offline-win-x64.zip
+#       dist/dsh-deltachat-<version>-offline-linux-x64.zip
+#       dist/dsh-deltachat-<version>.xdc      （小程序，平台无关）
+#       dist/SHA256SUMS.txt
+# 发布：git:release 创建仓库 Release，再用 cnbcool/attachments 把产物上传为 Release 附件。
+#
+# 离线包必须按平台分：@deltachat/stdio-rpc-server 的原生核心按平台分发
+# （win32-x64 / linux-x64 是不同 npm 包，2.69.0），node_modules 里的二进制不能混用。
+# webxdc 小程序是纯前端 zip（index.html + manifest.toml + icon.png），平台无关，单独作为一个 .xdc 附件。
+$:
+  tag_push:
+    - name: 发布 紫鲸 Purple Whale
+      docker:
+        image: node:22
+      stages:
+        - name: 校验 tag 与 package.json 版本
+          script: |
+            set -e
+            echo "tag: $CNB_BRANCH"
+            node -e "const v=require('./package.json').version, t=process.env.CNB_BRANCH; if (t !== 'v'+v) { console.error('tag '+t+' 与 package.json version '+v+' 不一致（应为 v'+v+'）'); process.exit(1) }"
+
+        - name: 运行测试
+          script: |
+            set -e
+            NODE_ENV=test node --import ./test/home.js --test --test-force-exit test/*.test.js
+
+        - name: 构建 webxdc 小程序（dsh-deltachat.xdc）
+          script: |
+            set -e
+            node scripts/build-xdc.mjs
+
+        - name: 打包 Windows x64 离线版
+          script: |
+            set -e
+            node scripts/package-offline.mjs win32-x64
+
+        - name: 打包 Linux x64 离线版
+          script: |
+            set -e
+            node scripts/package-offline.mjs linux-x64
+
+        - name: 生成 SHA256 校验和
+          script: |
+            set -e
+            node scripts/release-checksums.mjs
+
+        - name: 创建仓库 Release
+          type: git:release
+          options:
+            title: 紫鲸 Purple Whale $CNB_BRANCH
+            descriptionFromFile: dist/RELEASE_NOTES.md
+            latest: true
+
+        - name: 上传 Release 附件
+          image: cnbcool/attachments:latest
+          settings:
+            attachments:
+              - ./dist/dsh-deltachat-*-offline-win-x64.zip
+              - ./dist/dsh-deltachat-*-offline-linux-x64.zip
+              - ./dist/dsh-deltachat-*.xdc
+              - ./dist/SHA256SUMS.txt

@@ -4,6 +4,12 @@
   "description": "Purple Whale (紫鲸) — Delta Chat bot for DeepSeek Harness (offline bundle): end-to-end encrypted chatmail bot, one DSH session per chat, commands, files, voice messages, webxdc mini-app, graphical settings page. The Delta Chat core binary and all dependencies are vendored in node_modules; installing needs no network.",
   "type": "module",
   "main": "./index.js",
+  "scripts": {
+    "test": "node --import ./test/home.js --test --test-force-exit",
+    "build:xdc": "node scripts/build-xdc.mjs",
+    "package:win32-x64": "node scripts/package-offline.mjs win32-x64",
+    "package:linux-x64": "node scripts/package-offline.mjs linux-x64"
+  },
   "bin": {
     "dsh-deltachat": "./bin/dsh-deltachat.js"
   },

@@ -245,6 +245,24 @@ npm run e2e       # real relays: a bot and two throwaway accounts, all deleted a
 
 Each `npm run e2e` run creates fresh accounts on public relays; run it when message handling or the core changes, not over and over. Set `E2E_BOT_RELAYS` and `E2E_TESTER_RELAY` to choose other relays.
 
+### Releases (CNB pipeline)
+
+Pushing a `v<version>` tag runs the `tag_push` pipeline in [.cnb.yml](.cnb.yml): check that the tag matches `package.json` `version` (`v1.2.0` ↔ `1.2.0`) → run all tests → `node scripts/build-xdc.mjs` builds the webxdc mini-app → package the Windows x64 and Linux x64 offline bundles → `git:release` creates the Release → `cnbcool/attachments` uploads the assets.
+
+```sh
+git tag v1.2.0
+git push origin v1.2.0
+```
+
+| Release asset | What it is |
+|---|---|
+| `dsh-deltachat-<version>-offline-win-x64.zip` | Windows x64 offline bundle with the `@deltachat/stdio-rpc-server-win32-x64` core |
+| `dsh-deltachat-<version>-offline-linux-x64.zip` | Linux x64 offline bundle with the `...linux-x64` core |
+| `dsh-deltachat-<version>.xdc` | the webxdc mini-app, **platform independent**, also included in both offline zips |
+| `SHA256SUMS.txt` | SHA-256 checksums |
+
+**Offline bundles must be per platform**: the Delta Chat native core ships as per-`os-arch` npm packages (win32-x64 / linux-x64) and the binaries in `node_modules` cannot be mixed. The plugin's JavaScript and the `.xdc` are platform independent; the mini-app can be downloaded as a standalone `.xdc` without reinstalling the plugin.
+
 ## License
 
 MIT. The core packages from Delta Chat use MPL-2.0.
