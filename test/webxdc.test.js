@@ -346,6 +346,43 @@ test('a snapshot stays under the status-update size limit', async () => {
   assert.ok(t.sent[0].json.length <= 90_000, `json is ${t.sent[0].json.length} bytes`)
 })
 
+test('a large Timeline is shrunk before chat history is shed', async () => {
+  const big = 'x'.repeat(70_000)
+  const tasks = Array.from({ length: 60 }, (_, index) => ({
+    id: `task-${index}`, parent: null, title: `Task ${index}`, description: 'description '.repeat(20),
+    status: 'active', done: [1, 2], timeShare: 1, remaining: 1000, mode: 'serial',
+    note: 'note '.repeat(60), details: 'details '.repeat(200), priority: null, createdAt: 1, updatedAt: 2,
+  }))
+  const t = setup({
+    events: [
+      { seq: 1, type: 'user/message', data: { content: [{ type: 'text', text: big }], source: { kind: 'user' } } },
+    ],
+    services: {
+      sessionProjections: {
+        getProjections: () => ({
+          values: {
+            timeline: {
+              activeTreeId: 'tree-1',
+              trees: [{ id: 'tree-1', title: 'Large tree', description: '', createdAt: 1, tasks }],
+              reports: [], annotations: [],
+            },
+          },
+        }),
+      },
+    },
+  })
+  const read = { payload: undefined, serial: 1 }
+  lastRpc = read
+  t.rpc.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial: read.serial, payload: read.payload }])
+  t.module.start(t.dc, 7)
+  await t.module.onInstance({ chatId: 11, id: 555 })
+  await t.flush()
+  assert.ok(t.sent[0].json.length <= 90_000, `json is ${t.sent[0].json.length} chars`)
+  const snapshot = JSON.parse(t.sent[0].json).payload
+  assert.ok(snapshot.messages.some((message) => message.role === 'user' && message.text === big), 'the chat message survives')
+  assert.ok(snapshot.taskTimeline === null || snapshot.taskTimeline.truncated === true || snapshot.taskTimeline.trees[0].tasks.length < 60)
+})
+
 test('the mini-app file is sent as a webxdc instance, not a plain file', () => {
   assert.equal(viewTypeOf('C:/apps/dsh-deltachat.xdc'), 'Webxdc')
   assert.ok(COMMANDS.some(([name]) => name === 'app'))
@@ -613,6 +650,76 @@ test('a snapshot carries plan, goal, todos, timeline and the busy-message mode',
   assert.equal(snapshot.settings.busyMessages, 'queue')
   assert.equal(snapshot.capabilities.plan, true)
   assert.equal(snapshot.capabilities.plugins, false)
+})
+
+test('a snapshot carries the compact DSH Timeline and its edits reach the Timeline service', async () => {
+  const edits = []
+  const timeline = {
+    async edit(input) {
+      edits.push(input)
+      if (input.action === 'control') {
+        return {
+          action: 'control',
+          annotation: {
+            id: 'note-1', target: input.target, text: input.text, reply: null, createdAt: 1,
+            control: { action: input.intent, delivery: 'sending', outcome: null },
+          },
+          dispatch: true,
+          context: { treeTitle: '发布', taskTitle: '写文档', target: input.target },
+        }
+      }
+      return { action: input.action }
+    },
+  }
+  const t = setup({
+    services: {
+      timeline,
+      sessionProjections: {
+        getProjections: () => ({
+          values: {
+            timeline: {
+              activeTreeId: 'tree-1',
+              trees: [{
+                id: 'tree-1', title: '发布', description: 'd', createdAt: 1, lastTaskUpdate: 2,
+                tasks: [
+                  { id: 'task-1', parent: null, title: '写文档', description: '', status: 'active', done: [1, 3], timeShare: 1, remaining: 100, mode: 'serial', note: '正在写', details: '', priority: 'P1', createdAt: 1, updatedAt: 2 },
+                ],
+              }],
+              reports: [],
+              annotations: [],
+            },
+          },
+        }),
+      },
+    },
+  })
+  const read = { payload: undefined, serial: 1 }
+  lastRpc = read
+  t.rpc.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial: read.serial, payload: read.payload }])
+  t.module.start(t.dc, 7)
+  await t.module.onInstance({ chatId: 11, id: 555 })
+  await t.flush()
+  let snapshot = JSON.parse(t.sent[t.sent.length - 1].json).payload
+  assert.equal(snapshot.taskTimeline.active, true)
+  assert.equal(snapshot.taskTimeline.activeTreeId, 'tree-1')
+  assert.equal(snapshot.taskTimeline.trees[0].title, '发布')
+  assert.equal(snapshot.taskTimeline.trees[0].tasks[0].progress, 1 / 3)
+  assert.deepEqual(snapshot.timeline, [], 'the existing turn-outline field stays intact')
+
+  action(t.dcHandlers, { v: 1, id: 'timeline-1', type: 'timeline', op: 'control', treeId: 'tree-1', taskId: 'task-1', intent: 'pause' })
+  await t.flush()
+  assert.equal(edits[0].action, 'control')
+  assert.equal(edits[0].target.task, 'task-1')
+  assert.equal(edits[1].action, 'delivery')
+  assert.equal(edits[1].delivery, 'accepted')
+  assert.equal(t.dispatched.length, 1)
+  assert.match(t.dispatched[0].text, /时间线 · 工作控制/)
+  assert.match(t.dispatched[0].text, /写文档/)
+
+  action(t.dcHandlers, { v: 1, id: 'timeline-2', type: 'timeline', op: 'priority', treeId: 'tree-1', taskId: 'task-1', priority: 'P0' })
+  await t.flush()
+  assert.equal(edits.at(-1).action, 'priority')
+  assert.equal(edits.at(-1).priority, 'P0')
 })
 
 test('the theme setting is validated, stored and echoed in the snapshot', async () => {

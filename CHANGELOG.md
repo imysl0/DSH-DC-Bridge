@@ -2,6 +2,10 @@
 
 This is a fork of `@soffits/dsh-deltachat-bot` `v0.2.0` (MIT), repackaged as `dsh-deltachat` and named 紫鲸 / Purple Whale. Section `1.2.0` below lists the changes made in this fork (multi-chat shared sessions, the webxdc mini-app v2.x — image/voice upload, voice bubbles, session management, context switch and more); earlier sections are carried over from upstream.
 
+## 1.9.0
+
+- **Mini-app v2.24 — adaptive DSH Timeline and todos with read/write controls**: the mini-app detects the experimental DSH Timeline projection automatically. When a task tree exists, the composer dock and the Timeline sheet switch from DSH todos to the task tree; otherwise todos and the existing turn outline remain. Snapshots carry a compact Timeline view (weighted task progress, task notes/details, timed report summaries and annotations), trimmed to 32 KB; if the whole snapshot is still too large, optional Timeline detail is shrunk before any chat message is dropped. The sheet supports switching task trees, opening task details, pause/resume requests for a task or whole tree, P0–P3 priority changes (with inherited priority shown), tree/task/report discussions, and confirmed removal of a task tree. Actions go through DSH's own `timeline` service; task controls and comments submit the same follow-up prompt to the agent as the official Timeline client and record delivery state. Read-only reports list progress, open questions and suggested user actions; recent discussions show replies and pending status. Tests: 148 pass.
+
 ## 1.8.2
 
 - **Mini-app v2.23 — chronologically ordered notices**: waiting/stop/tool notices used to be painted after every message, so "⏹ 已停止。" stayed glued to the newest position even after later messages arrived. Snapshot messages now carry their DSH event timestamp and notices carry the bot timestamp (`noticeTimes`); the mini-app merges the two streams by time. Snapshots without timestamps keep the old fallback order. Tests: 135 pass.

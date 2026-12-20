@@ -953,6 +953,93 @@
   .theme-row .so-check { color: var(--primary); display: inline-flex; }
   #sheet.tall { max-height: 88%; }
   .todo-head[aria-expanded="true"] .todo-chev { transform: rotate(180deg); }
+
+  /* ---------- DSH Timeline / 自适应任务条 ---------- */
+  .tl-dock-tree { flex: 1; }
+  .tl-dock-pct { flex: none; color: var(--text); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tl-dock-meter { height: 3px; overflow: hidden; background: var(--chip-bg); }
+  .tl-dock-meter i { display: block; height: 100%; background: var(--primary); transition: width .2s ease; }
+  .tl-dock-meter[data-status="done"] i { background: var(--ok); }
+  .tl-dock-meter[data-status="paused"] i { background: var(--accent); }
+  .tl-dock-meter[data-status="blocked"] i { background: var(--danger); }
+
+  .tl-tree-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 10px 12px 0; }
+  .tl-tree-tab { flex: none; max-width: 72vw; padding: 5px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--chip-bg); color: var(--muted); font-family: inherit; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+  .tl-tree-tab.current { border-color: var(--primary); color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, transparent); }
+
+  .tl-panel { padding: 11px 14px 12px; }
+  .tl-tree-title-row { display: flex; align-items: flex-start; gap: 7px; }
+  .tl-tree-title { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+  .tl-active-tag { flex: none; margin-top: 2px; padding: 1px 6px; border: 1px solid var(--primary); border-radius: 999px; color: var(--primary); font-size: 10px; }
+  .tl-tree-desc { margin-top: 4px; color: var(--muted); font-size: 11.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .tl-progress-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .tl-progress { flex: 1; min-width: 40px; height: 6px; border-radius: 999px; overflow: hidden; background: var(--chip-bg); }
+  .tl-progress > i { display: block; height: 100%; border-radius: inherit; background: var(--primary); }
+  .tl-progress[data-status="done"] > i { background: var(--ok); }
+  .tl-progress[data-status="paused"] > i { background: var(--accent); }
+  .tl-progress[data-status="blocked"] > i { background: var(--danger); }
+  .tl-status-text, .tl-pct { flex: none; color: var(--muted); font-size: 11px; white-space: nowrap; }
+  .tl-pct { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tl-meta-line { margin-top: 5px; color: var(--muted); font-size: 10.5px; line-height: 1.4; }
+  .tl-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+  .tl-btn { min-height: 30px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--chip-bg); color: var(--text); font-family: inherit; font-size: 12px; cursor: pointer; }
+  .tl-btn.primary { border-color: transparent; background: var(--primary); color: #fff; }
+  .tl-btn.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); }
+  .tl-btn:disabled { opacity: .45; cursor: default; }
+  .tl-control-line { margin-top: 6px; color: var(--accent); font-size: 10.5px; line-height: 1.4; }
+
+  .tl-task-list { padding: 2px 0 8px; }
+  .tl-task { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 9px 10px; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--text); font-family: inherit; text-align: left; cursor: pointer; }
+  .tl-task:active { background: var(--chip-bg); }
+  .tl-task-status { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; margin-top: 1px; border: 1.5px solid var(--muted); border-radius: 50%; color: var(--muted); font-size: 10px; line-height: 1; }
+  .tl-task[data-status="active"] .tl-task-status { border-color: var(--primary); color: var(--primary); }
+  .tl-task[data-status="paused"] .tl-task-status { border-color: var(--accent); color: var(--accent); }
+  .tl-task[data-status="blocked"] .tl-task-status { border-color: var(--danger); color: var(--danger); }
+  .tl-task[data-status="done"] .tl-task-status { border-color: var(--ok); background: var(--ok); color: #fff; }
+  .tl-task[data-status="done"] .tl-task-title { color: var(--muted); }
+  .tl-task-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .tl-task-title { font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
+  .tl-task-meta { color: var(--muted); font-size: 10.5px; line-height: 1.4; }
+  .tl-task-note { color: var(--muted); font-size: 10.5px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .tl-task-arrow { flex: none; margin-top: 2px; color: var(--muted); font-size: 18px; line-height: 1.1; }
+  .tl-priority { display: inline-block; padding: 0 5px; border: 1px solid var(--border); border-radius: 5px; color: var(--muted); font-size: 10px; line-height: 1.5; vertical-align: baseline; }
+  .tl-priority.inherited { border-style: dashed; }
+  .tl-priority[data-priority="P0"] { border-color: var(--danger); color: var(--danger); }
+  .tl-priority[data-priority="P1"] { border-color: var(--accent); color: var(--accent); }
+  .tl-extra { padding: 4px 0; border-top: 1px solid var(--border); }
+  .tl-extra > summary { padding: 6px 14px; color: var(--muted); font-size: 12px; cursor: pointer; }
+  .tl-todo-list { padding: 0 14px 8px; max-height: none; }
+
+  .tl-report { padding: 0 14px; border-bottom: 1px solid var(--border); }
+  .tl-report > summary { display: flex; align-items: baseline; gap: 8px; padding: 9px 0; color: var(--muted); font-size: 11px; cursor: pointer; }
+  .tl-report-when { color: var(--text); font-size: 11.5px; }
+  .tl-report-level { margin-left: auto; white-space: nowrap; }
+  .tl-report-group { margin: 4px 0 9px; }
+  .tl-report-label { margin-bottom: 2px; color: var(--muted); font-size: 10.5px; font-weight: 600; }
+  .tl-report-line { color: var(--text); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+  .tl-report .tl-actions { margin: 7px 0 10px; }
+
+  .tl-note-item { padding: 9px 14px; border-bottom: 1px solid var(--border); }
+  .tl-note-meta { color: var(--muted); font-size: 10.5px; }
+  .tl-note-text { margin-top: 3px; color: var(--text); font-size: 12px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .tl-note-reply { margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: var(--chip-bg); color: var(--text); font-size: 11.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .tl-reply-who { color: var(--primary); font-weight: 600; }
+  .tl-note-open { margin-top: 4px; color: var(--accent); font-size: 10.5px; }
+
+  .tl-detail { padding: 12px 14px 18px; }
+  .tl-detail-head { display: flex; align-items: flex-start; gap: 8px; }
+  .tl-detail-title { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+  .tl-detail-tree { margin-top: 3px; color: var(--muted); font-size: 11px; }
+  .tl-detail-label { margin-top: 12px; color: var(--muted); font-size: 11px; font-weight: 600; }
+  .tl-detail-text { margin-top: 4px; color: var(--text); font-size: 12.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .tl-detail-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 7px; color: var(--muted); font-size: 11.5px; }
+  .tl-detail-row b { color: var(--text); font-weight: 600; text-align: right; }
+  .tl-details { margin-top: 10px; color: var(--muted); font-size: 12px; }
+  .tl-details > summary { cursor: pointer; }
+
+  .tl-annotate-target { margin: 0 14px 8px; padding: 7px 9px; border: 1px solid var(--border); border-radius: 9px; background: var(--chip-bg); color: var(--muted); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+  .tl-textarea { display: block; box-sizing: border-box; width: calc(100% - 28px); min-height: 110px; margin: 0 14px 10px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); font-family: inherit; font-size: 14px; line-height: 1.5; resize: vertical; }
+  .tl-textarea:focus { outline: 2px solid color-mix(in srgb, var(--primary) 45%, transparent); outline-offset: 1px; }
 </style>
 </head>
 <body>
@@ -1073,7 +1160,7 @@
   var STORAGE_KEY = 'dsh-xdc-state';
   var ACK_TIMEOUT_1 = 6000;
   var ACK_TIMEOUT_2 = 6000;
-  var VERSION = 'v2.23';
+  var VERSION = 'v2.24';
   var APP_LANG = 'zh';
   /* English UI strings; keys are the Chinese source literals. */
   var I18N_EN = {
@@ -1427,7 +1514,90 @@
     "当前客户端不支持 webxdc 实时通道。": "This client does not support the webxdc realtime channel.",
     "小程序切到后台时暂停实时连接；回到前台会重试。": "Live connection pauses while the app is in the background and retries when it returns.",
     "P2P 只用于实时思考流；会话状态、命令和回答仍走 update 通道。": "P2P is only for the live thinking stream; session state, commands and answers still use update messages.",
-    "实时思考中断，等待下一段内容。": "Live thinking was interrupted; waiting for the next segment."
+    "实时思考中断，等待下一段内容。": "Live thinking was interrupted; waiting for the next segment.",
+    "紧急": "Urgent",
+    "高": "High",
+    "中": "Medium",
+    "低": "Low",
+    "无": "None",
+    "继承": "Inherited",
+    "待开始": "Pending",
+    "已阻塞": "Blocked",
+    "已移出计划": "Retired",
+    "进度": "Progress",
+    "选择任务树": "Choose task tree",
+    "未命名任务树": "Untitled task tree",
+    "未命名任务": "Untitled task",
+    "<div class=\"sheet-empty\">这棵任务树还没有任务。</div>": "<div class=\"sheet-empty\">This task tree has no tasks yet.</div>",
+    "暂停": "Pause",
+    "继续": "Resume",
+    "计划已更新": "Plan updated",
+    "已回复，状态未变": "Replied; status unchanged",
+    "任务已不在计划中": "The task is no longer in the plan",
+    "已被新请求替代": "Superseded by a newer request",
+    "任务已完成": "Task complete",
+    "等待确认": "Waiting for confirmation",
+    "未确认送达": "Delivery unconfirmed",
+    "<div class=\"sheet-section\">待办</div>": "<div class=\"sheet-section\">To-do</div>",
+    "<div class=\"sheet-note\">待办由智能体维护；打开 DSH 时间线插件后，这里会自动切换到任务树。</div>": "<div class=\"sheet-note\">The to-do list is maintained by the agent. With the DSH Timeline plugin enabled, this view switches to its task tree automatically.</div>",
+    "<div class=\"sheet-section\">报告</div>": "<div class=\"sheet-section\">Reports</div>",
+    "层级": "Level",
+    "无活动": "No activity",
+    "进展": "Progress",
+    "待定事项": "Open questions",
+    "你可以做的事": "What you can do",
+    "讨论": "Discuss",
+    "你": "You",
+    "报告": "Report",
+    "请求暂停": "Request pause",
+    "请求继续": "Request resume",
+    "智能体": "Agent",
+    "待回复": "Awaiting reply",
+    "当前": "Current",
+    "任务数：": "Tasks: ",
+    "更新于 ": "Updated ",
+    "请求暂停此任务树": "Request pause for this task tree",
+    "请求继续此任务树": "Request resume for this task tree",
+    "已请求暂停此任务树": "Pause requested for this task tree",
+    "已请求继续此任务树": "Resume requested for this task tree",
+    "已请求暂停": "Pause requested",
+    "已请求继续": "Resume requested",
+    "<div class=\"sheet-note\">任务较多，这里只显示了一部分任务。</div>": "<div class=\"sheet-note\">There are many tasks; only part of the tree is shown here.</div>",
+    "<div class=\"sheet-section\">最近讨论</div>": "<div class=\"sheet-section\">Recent discussions</div>",
+    "<div class=\"sheet-empty\">这个任务已不在当前时间线中。</div>": "<div class=\"sheet-empty\">This task is no longer in the current timeline.</div>",
+    "任务树：": "Task tree: ",
+    "优先级": "Priority",
+    "剩余时间": "Time remaining",
+    "分钟": "min",
+    "说明": "Description",
+    "最近进展": "Latest update",
+    "任务详情": "Task details",
+    "<div class=\"sheet-section\">讨论</div>": "<div class=\"sheet-section\">Discussion</div>",
+    "<div class=\"sheet-note\">优先级会让智能体调整工作顺序；P0 会立即通知正在运行的智能体。</div>": "<div class=\"sheet-note\">Priority tells the agent what to work on first. P0 notifies a running agent immediately.</div>",
+    "任务：": "Task: ",
+    "任务": "Task",
+    "任务树": "Task tree",
+    "<div class=\"sheet-note\">讨论会保存为时间线批注，并作为一条消息发送给智能体。</div>": "<div class=\"sheet-note\">The note is saved on the timeline and also sent to the agent as a message.</div>",
+    "描述问题、提出疑问，或请求添加工作…": "Describe a problem, ask a question, or request more work…",
+    "<div class=\"sheet-actions\"><button class=\"primary-btn\" type=\"button\" data-act=\"tl-annotate-save\">发送给智能体</button></div>": "<div class=\"sheet-actions\"><button class=\"primary-btn\" type=\"button\" data-act=\"tl-annotate-save\">Send to agent</button></div>",
+    "<span class=\"todo-title\">时间线</span>": "<span class=\"todo-title\">Timeline</span>",
+    "<div class=\"sheet-empty\">还没有对话轮次记录。发出第一条消息后，这里会按轮显示提示和回答的摘要。</div>": "<div class=\"sheet-empty\">No turn records yet. Send your first message to see turn-by-turn summaries of prompts and replies here.</div>",
+    "<div class=\"sheet-section\">对话轮次</div>": "<div class=\"sheet-section\">Conversation turns</div>",
+    "<div class=\"sheet-note\">为控制大小，部分时间线内容已省略。</div>": "<div class=\"sheet-note\">Some timeline details were omitted to keep the payload small.</div>",
+    "待办": "To-do",
+    "<div class=\"sheet-note\">DSH 时间线已启用，但还没有任务树。</div>": "<div class=\"sheet-note\">DSH Timeline is enabled, but there is no task tree yet.</div>",
+    "<div class=\"sheet-empty\">还没有待办或任务树。智能体在处理多步任务时会在这里显示任务。</div>": "<div class=\"sheet-empty\">No to-dos or task tree yet. Tasks appear here while the agent handles multi-step work.</div>",
+    "正在保存优先级…": "Saving priority…",
+    "请输入讨论内容": "Enter a comment",
+    "讨论内容最多 4000 个字符": "Comments can be up to 4,000 characters",
+    "讨论已发送给智能体": "Comment sent to the agent",
+    "任务树、进展与报告": "Task tree, progress and reports",
+    "待办与对话轮次": "To-dos and turn outline",
+    "移除": "Remove",
+    "移除任务树": "Remove task tree",
+    "正在移除任务树…": "Removing task tree…",
+    "<div class=\"sheet-actions\"><button class=\"primary-btn danger\" type=\"button\" data-act=\"tl-remove-confirm\">移除任务树</button></div>": "<div class=\"sheet-actions\"><button class=\"primary-btn danger\" type=\"button\" data-act=\"tl-remove-confirm\">Remove task tree</button></div>",
+    "<div class=\"sheet-note\">会移除该任务树及其讨论；对话和报告会保留，智能体会收到移除通知。</div>": "<div class=\"sheet-note\">This removes the task tree and its discussions. The conversation and reports stay, and the agent is notified.</div>"
   };
 
   /** The Delta Chat webview exposes its UI language as navigator.language. */
@@ -1538,6 +1708,7 @@
   var todoAutoExpanded = false;
   var todoUserToggled = false;
   var todoSeen = '';
+  var timelineTreeId = '';    /* locally selected DSH Timeline tree (not persisted) */
   var RT_STORAGE_KEY = 'dsh-xdc-realtime';
   var realtime = null;       /* webxdc realtime controller; never persisted */
   var realtimeEnabled = false;
@@ -2511,7 +2682,411 @@
     return parts.join(' · ');
   }
 
+  /* ---------------- DSH Timeline / 待办自适应 ---------------- */
+
+  function taskTimelineView() {
+    var tl = state && state.taskTimeline;
+    return tl && tl.active === true && Array.isArray(tl.trees) ? tl : null;
+  }
+
+  function taskTimelineTree() {
+    var tl = taskTimelineView();
+    if (!tl || tl.trees.length === 0) return null;
+    var i;
+    if (timelineTreeId) for (i = 0; i < tl.trees.length; i++) if (tl.trees[i].id === timelineTreeId) return tl.trees[i];
+    if (tl.activeTreeId) for (i = 0; i < tl.trees.length; i++) if (tl.trees[i].id === tl.activeTreeId) { timelineTreeId = tl.trees[i].id; return tl.trees[i]; }
+    timelineTreeId = tl.trees[0].id;
+    return tl.trees[0];
+  }
+
+  function taskTimelineMode() {
+    return taskTimelineTree() ? 'timeline' : 'todos';
+  }
+
+  function openTimelineSheet() {
+    var tl = taskTimelineView();
+    if (tl && tl.trees.length > 0) {
+      var known = false;
+      for (var i = 0; i < tl.trees.length; i++) if (tl.trees[i].id === timelineTreeId) known = true;
+      if (!known) {
+        timelineTreeId = tl.trees[0].id;
+        if (tl.activeTreeId) for (var j = 0; j < tl.trees.length; j++) if (tl.trees[j].id === tl.activeTreeId) timelineTreeId = tl.trees[j].id;
+      }
+    }
+    openSheet({ kind: 'timeline' });
+  }
+
+  function timelinePercent(value) {
+    var n = Number(value);
+    if (!isFinite(n)) n = 0;
+    return Math.round(Math.max(0, Math.min(1, n)) * 100);
+  }
+
+  function timelineWhen(value) {
+    if (typeof value !== 'number' || !isFinite(value)) return '';
+    try { return new Date(value).toLocaleString(); } catch (e) { return ''; }
+  }
+
+  function timelineRemaining(value) {
+    if (typeof value !== 'number' || !isFinite(value) || value < 0) return '';
+    return '≈ ' + Math.max(1, Math.round(value / 60000)) + ' ' + T('分钟');
+  }
+
+  function timelineStatusLabel(status) {
+    var labels = {
+      pending: '待开始', active: '进行中', paused: '已暂停',
+      blocked: '已阻塞', done: '已完成', retired: '已移出计划',
+    };
+    return T(labels[status] || '待开始');
+  }
+
+  function timelineStatusGlyph(status) {
+    if (status === 'done') return '✓';
+    if (status === 'active') return '●';
+    if (status === 'paused') return 'Ⅱ';
+    if (status === 'blocked') return '!';
+    if (status === 'retired') return '–';
+    return '○';
+  }
+
+  function timelinePriorityLabel(priority) {
+    if (priority === 'P0') return 'P0 · ' + T('紧急');
+    if (priority === 'P1') return 'P1 · ' + T('高');
+    if (priority === 'P2') return 'P2 · ' + T('中');
+    if (priority === 'P3') return 'P3 · ' + T('低');
+    return T('无');
+  }
+
+  function timelinePriorityMap(tree) {
+    var tasks = tree && Array.isArray(tree.tasks) ? tree.tasks : [];
+    var byId = Object.create(null);
+    var map = Object.create(null);
+    var visiting = Object.create(null);
+    var i;
+    for (i = 0; i < tasks.length; i++) if (tasks[i] && tasks[i].id) byId[tasks[i].id] = tasks[i];
+    function resolve(task) {
+      if (!task || !task.id) return null;
+      if (Object.prototype.hasOwnProperty.call(map, task.id)) return map[task.id];
+      if (visiting[task.id]) return null;
+      visiting[task.id] = true;
+      var value = task.priority || null;
+      if (!value && task.parent && byId[task.parent]) value = resolve(byId[task.parent]);
+      delete visiting[task.id];
+      map[task.id] = value;
+      return value;
+    }
+    for (i = 0; i < tasks.length; i++) resolve(tasks[i]);
+    return map;
+  }
+
+  function timelineProgressHtml(progress, status, label) {
+    var pct = timelinePercent(progress);
+    return '<div class="tl-progress" data-status="' + esc(status || 'pending') + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '" aria-label="' + esc(label || T('进度')) + '"><i style="width:' + pct + '%"></i></div>';
+  }
+
+  function timelineTreeTabsHtml(tl, current) {
+    if (!tl || tl.trees.length <= 1) return '';
+    var html = '<div class="tl-tree-tabs" role="tablist" aria-label="' + esc(T('选择任务树')) + '">';
+    for (var i = 0; i < tl.trees.length; i++) {
+      var tree = tl.trees[i] || {};
+      var selected = current && tree.id === current.id;
+      html += '<button class="tl-tree-tab' + (selected ? ' current' : '') + '" type="button" role="tab" aria-selected="' + (selected ? 'true' : 'false') + '" data-act="tl-tree" data-id="' + esc(tree.id) + '">' + esc(tree.title || T('未命名任务树')) + '</button>';
+    }
+    return html + '</div>';
+  }
+
+  function timelineOrderedTasks(tree) {
+    var tasks = tree && Array.isArray(tree.tasks) ? tree.tasks : [];
+    var byId = Object.create(null);
+    var children = Object.create(null);
+    var roots = [];
+    var i;
+    for (i = 0; i < tasks.length; i++) if (tasks[i] && tasks[i].id) byId[tasks[i].id] = tasks[i];
+    for (i = 0; i < tasks.length; i++) {
+      var task = tasks[i];
+      if (!task || !task.id) continue;
+      if (task.parent && byId[task.parent]) {
+        var parentKey = 'p:' + task.parent;
+        if (!children[parentKey]) children[parentKey] = [];
+        children[parentKey].push(task);
+      } else {
+        roots.push(task);
+      }
+    }
+    var rows = [];
+    var seen = Object.create(null);
+    function visit(list, depth) {
+      for (var n = 0; n < list.length; n++) {
+        var item = list[n];
+        if (!item || seen[item.id]) continue;
+        seen[item.id] = true;
+        rows.push({ task: item, depth: depth });
+        visit(children['p:' + item.id] || [], depth + 1);
+      }
+    }
+    visit(roots, 0);
+    return rows;
+  }
+
+  function timelineTaskRowsHtml(tree) {
+    var tasks = tree && Array.isArray(tree.tasks) ? tree.tasks : [];
+    if (tasks.length === 0) return T('<div class="sheet-empty">这棵任务树还没有任务。</div>');
+    var rows = timelineOrderedTasks(tree);
+    var priorities = timelinePriorityMap(tree);
+    var html = '<div class="tl-task-list">';
+    for (var i = 0; i < rows.length; i++) {
+      var task = rows[i].task;
+      var effectivePriority = priorities[task.id] || task.priority || null;
+      var priority = effectivePriority
+        ? '<span class="tl-priority' + (!task.priority ? ' inherited' : '') + '" data-priority="' + esc(effectivePriority) + '" title="' + esc(!task.priority ? T('继承') : T('优先级')) + '">' + esc(effectivePriority) + '</span>'
+        : '';
+      html += '<button class="tl-task" type="button" data-act="tl-task" data-tree="' + esc(tree.id) + '" data-id="' + esc(task.id) + '" data-status="' + esc(task.status) + '" style="padding-left:' + (10 + rows[i].depth * 14) + 'px">' +
+        '<span class="tl-task-status" aria-hidden="true">' + timelineStatusGlyph(task.status) + '</span>' +
+        '<span class="tl-task-main"><span class="tl-task-title">' + esc(task.title || T('未命名任务')) + '</span>' +
+        '<span class="tl-task-meta">' + esc(timelineStatusLabel(task.status)) + ' · ' + timelinePercent(task.progress) + '%' + (priority ? ' ' + priority : '') + '</span>' +
+        (task.note ? '<span class="tl-task-note">' + esc(task.note) + '</span>' : '') +
+        '</span><span class="tl-task-arrow" aria-hidden="true">›</span></button>';
+    }
+    return html + '</div>';
+  }
+
+  function timelineControlFor(tl, kind, treeId, taskId) {
+    var annotations = tl && Array.isArray(tl.annotations) ? tl.annotations : [];
+    for (var i = annotations.length - 1; i >= 0; i--) {
+      var item = annotations[i];
+      var target = item && item.target;
+      if (!item || !item.control || !target) continue;
+      if (kind === 'tree' && target.kind === 'tree' && target.tree === treeId) return item;
+      if (kind === 'task' && target.kind === 'task' && target.tree === treeId && target.task === taskId) return item;
+    }
+    return null;
+  }
+
+  function timelineControlText(control) {
+    if (!control) return '';
+    var action = control.action === 'pause' ? T('暂停') : T('继续');
+    if (control.outcome) {
+      var outcome = control.outcome.status;
+      var label = outcome === 'applied' ? T('计划已更新')
+        : outcome === 'completed' ? T('任务已完成')
+          : outcome === 'unavailable' ? T('任务已不在计划中')
+            : outcome === 'answered' ? T('已回复，状态未变')
+              : outcome === 'superseded' ? T('已被新请求替代') : T('等待确认');
+      return action + ' · ' + label;
+    }
+    if (control.delivery === 'unknown') return action + ' · ' + T('未确认送达');
+    return action + ' · ' + T('等待确认');
+  }
+
+  function timelineControlHtml(tl, kind, treeId, taskId) {
+    var item = timelineControlFor(tl, kind, treeId, taskId);
+    if (!item) return '';
+    return '<div class="tl-control-line">' + esc(timelineControlText(item.control)) + '</div>';
+  }
+
+  function timelineTodoItemsHtml(list) {
+    var html = '<ul class="todo-list tl-todo-list">';
+    for (var i = 0; i < list.length; i++) {
+      var item = list[i] || {};
+      var status = item.status === 'completed' || item.status === 'in_progress' ? item.status : 'pending';
+      html += '<li class="todo-item" data-status="' + status + '"><span class="todo-dot" aria-hidden="true">' + (status === 'completed' ? '✓' : '') + '</span><span class="todo-text">' + esc(item.content) + '</span></li>';
+    }
+    return html + '</ul>';
+  }
+
+  function timelineTodoSectionHtml() {
+    var list = Array.isArray(state && state.todos) ? state.todos : [];
+    if (list.length === 0) return '';
+    return T('<div class="sheet-section">待办</div>') + timelineTodoItemsHtml(list) +
+      T('<div class="sheet-note">待办由智能体维护；打开 DSH 时间线插件后，这里会自动切换到任务树。</div>');
+  }
+
+  function reportSummaryPartHtml(label, lines) {
+    if (!Array.isArray(lines) || lines.length === 0) return '';
+    var html = '<div class="tl-report-group"><div class="tl-report-label">' + esc(label) + '</div>';
+    for (var i = 0; i < lines.length; i++) html += '<div class="tl-report-line">' + esc(lines[i]) + '</div>';
+    return html + '</div>';
+  }
+
+  function timelineReportsHtml(tl) {
+    var reports = tl && Array.isArray(tl.reports) ? tl.reports : [];
+    if (reports.length === 0) return '';
+    var html = T('<div class="sheet-section">报告</div>');
+    for (var i = 0; i < reports.length; i++) {
+      var report = reports[i] || {};
+      var when = timelineWhen(report.start);
+      var end = timelineWhen(report.end);
+      html += '<details class="tl-report"><summary><span class="tl-report-when">' + esc(when) + (end && end !== when ? ' – ' + esc(end) : '') + '</span>' +
+        '<span class="tl-report-level">' + esc(T('层级')) + ' ' + esc(Number(report.level) + 1) + (report.source === 'no-activity' ? ' · ' + esc(T('无活动')) : '') + '</span></summary>';
+      var summary = report.summary || {};
+      html += reportSummaryPartHtml(T('进展'), summary.progress);
+      html += reportSummaryPartHtml(T('待定事项'), summary.uncertainties);
+      html += reportSummaryPartHtml(T('你可以做的事'), summary.userActions);
+      html += '<div class="tl-actions"><button class="tl-btn" type="button" data-act="tl-annotate-report" data-id="' + esc(report.id) + '">' + esc(T('讨论')) + '</button></div></details>';
+    }
+    return html;
+  }
+
+  function timelineAnnotationHtml(item) {
+    var when = timelineWhen(item.createdAt);
+    var html = '<div class="tl-note-item">' +
+      '<div class="tl-note-meta">' + esc(T('你')) + (when ? ' · ' + esc(when) : '') + (item.target && item.target.kind === 'report' ? ' · ' + esc(T('报告')) : '') + '</div>' +
+      '<div class="tl-note-text">' + esc(item.control ? (item.control.action === 'pause' ? T('请求暂停') : T('请求继续')) : item.text) + '</div>';
+    if (item.control) html += '<div class="tl-control-line">' + esc(timelineControlText(item.control)) + '</div>';
+    if (item.reply) html += '<div class="tl-note-reply"><span class="tl-reply-who">' + esc(T('智能体')) + '</span> ' + esc(item.reply.text) + '</div>';
+    else html += '<div class="tl-note-open">' + esc(T('待回复')) + '</div>';
+    return html + '</div>';
+  }
+
+  function timelineAnnotationsHtml(list) {
+    if (!Array.isArray(list) || list.length === 0) return '';
+    var html = '';
+    for (var i = 0; i < list.length; i++) html += timelineAnnotationHtml(list[i]);
+    return html;
+  }
+
+  function timelineTaskAnnotations(tl, treeId, taskId) {
+    var annotations = tl && Array.isArray(tl.annotations) ? tl.annotations : [];
+    var out = [];
+    for (var i = 0; i < annotations.length; i++) {
+      var target = annotations[i] && annotations[i].target;
+      if (!target) continue;
+      if (taskId && target.kind === 'task' && target.tree === treeId && target.task === taskId) out.push(annotations[i]);
+      else if (!taskId && (target.kind === 'tree' && target.tree === treeId || target.kind === 'task' && target.tree === treeId)) out.push(annotations[i]);
+    }
+    return out.slice(-8).reverse();
+  }
+
+  function timelineTaskTreeHtml(tl, tree) {
+    var taskCount = typeof tree.taskCount === 'number' ? tree.taskCount : (tree.tasks || []).length;
+    var availability = taskCount > 0 && tree.status !== 'done';
+    var intent = tree.status === 'active' ? 'pause' : 'resume';
+    var html = '<div class="tl-panel">' +
+      '<div class="tl-tree-title-row"><span class="tl-tree-title">' + esc(tree.title || T('未命名任务树')) + '</span>' +
+      (tree.id === tl.activeTreeId ? '<span class="tl-active-tag">' + esc(T('当前')) + '</span>' : '') + '</div>';
+    if (tree.description) html += '<div class="tl-tree-desc">' + esc(tree.description) + '</div>';
+    html += '<div class="tl-progress-row">' + timelineProgressHtml(tree.progress, tree.status) +
+      '<span class="tl-pct">' + timelinePercent(tree.progress) + '%</span><span class="tl-status-text">' + esc(timelineStatusLabel(tree.status)) + '</span></div>' +
+      '<div class="tl-meta-line">' + esc(T('任务数：')) + esc(taskCount) + (tree.lastTaskUpdate ? ' · ' + esc(T('更新于 ')) + esc(timelineWhen(tree.lastTaskUpdate)) : '') + '</div>';
+    html += '<div class="tl-actions">';
+    if (availability) html += '<button class="tl-btn primary" type="button" data-act="tl-control-tree" data-intent="' + intent + '">' + esc(intent === 'pause' ? T('请求暂停此任务树') : T('请求继续此任务树')) + '</button>';
+    html += '<button class="tl-btn" type="button" data-act="tl-annotate-tree">' + esc(T('讨论')) + '</button>';
+    html += '<button class="tl-btn danger" type="button" data-act="tl-remove-open">' + esc(T('移除')) + '</button>';
+    html += '</div>' + timelineControlHtml(tl, 'tree', tree.id, null) + '</div>';
+    html += timelineTaskRowsHtml(tree);
+    if (tree.truncatedTasks) html += T('<div class="sheet-note">任务较多，这里只显示了一部分任务。</div>');
+    return html;
+  }
+
+  function timelineRecentAnnotationsHtml(tl) {
+    var annotations = tl && Array.isArray(tl.annotations) ? tl.annotations : [];
+    if (annotations.length === 0) return '';
+    var list = annotations.slice(-8).reverse();
+    return T('<div class="sheet-section">最近讨论</div>') + timelineAnnotationsHtml(list);
+  }
+
+  function timelineTaskDetailHtml() {
+    var tl = taskTimelineView();
+    var tree = null;
+    var task = null;
+    if (tl) {
+      var i;
+      for (i = 0; i < tl.trees.length; i++) if (tl.trees[i].id === sheet.treeId) tree = tl.trees[i];
+      if (tree && Array.isArray(tree.tasks)) for (i = 0; i < tree.tasks.length; i++) if (tree.tasks[i].id === sheet.taskId) task = tree.tasks[i];
+    }
+    if (!tree || !task) return T('<div class="sheet-empty">这个任务已不在当前时间线中。</div>');
+    var availability = task.status !== 'done' && task.status !== 'retired';
+    var intent = task.status === 'active' ? 'pause' : 'resume';
+    var html = '<div class="tl-detail">' +
+      '<div class="tl-detail-head"><span class="tl-detail-title">' + esc(task.title || T('未命名任务')) + '</span>' +
+      '<span class="tl-status-text">' + esc(timelineStatusLabel(task.status)) + '</span></div>' +
+      '<div class="tl-detail-tree">' + esc(T('任务树：')) + esc(tree.title || tree.id) + '</div>' +
+      '<div class="tl-progress-row">' + timelineProgressHtml(task.progress, task.status) + '<span class="tl-pct">' + timelinePercent(task.progress) + '%</span></div>';
+    var effectivePriority = timelinePriorityMap(tree)[task.id] || task.priority || null;
+    if (effectivePriority) html += '<div class="tl-detail-row"><span>' + esc(T('优先级')) + '</span><b>' + esc(timelinePriorityLabel(effectivePriority)) + (!task.priority ? ' · ' + esc(T('继承')) : '') + '</b></div>';
+    if (task.remaining !== null && task.remaining !== undefined) html += '<div class="tl-detail-row"><span>' + esc(T('剩余时间')) + '</span><b>' + esc(timelineRemaining(task.remaining)) + '</b></div>';
+    if (task.description) html += '<div class="tl-detail-label">' + esc(T('说明')) + '</div><div class="tl-detail-text">' + esc(task.description) + '</div>';
+    if (task.note) html += '<div class="tl-detail-label">' + esc(T('最近进展')) + '</div><div class="tl-detail-text">' + esc(task.note) + '</div>';
+    if (task.details) html += '<details class="tl-details"><summary>' + esc(T('任务详情')) + '</summary><div class="tl-detail-text">' + esc(task.details) + '</div></details>';
+    html += '<div class="tl-actions">';
+    if (availability) html += '<button class="tl-btn primary" type="button" data-act="tl-control-task" data-intent="' + intent + '">' + esc(intent === 'pause' ? T('请求暂停') : T('请求继续')) + '</button>';
+    if (task.status !== 'retired') html += '<button class="tl-btn" type="button" data-act="tl-priority-open">' + esc(T('优先级')) + '</button>';
+    if (task.status !== 'retired') html += '<button class="tl-btn" type="button" data-act="tl-annotate-task">' + esc(T('讨论')) + '</button>';
+    html += '</div>' + timelineControlHtml(tl, 'task', sheet.treeId, sheet.taskId);
+    var notes = timelineTaskAnnotations(tl, sheet.treeId, sheet.taskId);
+    if (notes.length > 0) html += T('<div class="sheet-section">讨论</div>') + timelineAnnotationsHtml(notes);
+    return html + '</div>';
+  }
+
+  function timelinePriorityHtml() {
+    var tl = taskTimelineView();
+    var tree = null;
+    var task = null;
+    if (tl) {
+      for (var i = 0; i < tl.trees.length; i++) if (tl.trees[i].id === sheet.treeId) tree = tl.trees[i];
+      if (tree) for (var j = 0; j < tree.tasks.length; j++) if (tree.tasks[j].id === sheet.taskId) task = tree.tasks[j];
+    }
+    if (!task) return T('<div class="sheet-empty">这个任务已不在当前时间线中。</div>');
+    var values = [null, 'P0', 'P1', 'P2', 'P3'];
+    var parentPriority = task.parent ? timelinePriorityMap(tree)[task.parent] || null : null;
+    var html = T('<div class="sheet-note">优先级会让智能体调整工作顺序；P0 会立即通知正在运行的智能体。</div>');
+    for (var n = 0; n < values.length; n++) {
+      var value = values[n];
+      var label = value === null
+        ? (parentPriority ? T('继承') + ': ' + parentPriority : T('无'))
+        : timelinePriorityLabel(value);
+      html += rowOpt('', label, '', ' data-act="tl-pick-priority" data-id="' + (value === null ? '' : value) + '"', (task.priority || null) === value);
+    }
+    return html;
+  }
+
+  function timelineAnnotateTargetLabel() {
+    var tl = taskTimelineView();
+    if (sheet.reportId) return T('报告');
+    if (sheet.taskId) {
+      if (tl) for (var i = 0; i < tl.trees.length; i++) if (tl.trees[i].id === sheet.treeId) {
+        for (var j = 0; j < tl.trees[i].tasks.length; j++) if (tl.trees[i].tasks[j].id === sheet.taskId) return T('任务：') + (tl.trees[i].tasks[j].title || sheet.taskId);
+      }
+      return T('任务');
+    }
+    return T('任务树');
+  }
+
+  function timelineAnnotateHtml() {
+    return T('<div class="sheet-note">讨论会保存为时间线批注，并作为一条消息发送给智能体。</div>') +
+      '<div class="tl-annotate-target">' + esc(timelineAnnotateTargetLabel()) + '</div>' +
+      '<textarea id="timeline-annotation-text" class="tl-textarea" maxlength="4000" placeholder="' + esc(T('描述问题、提出疑问，或请求添加工作…')) + '"></textarea>' +
+      T('<div class="sheet-actions"><button class="primary-btn" type="button" data-act="tl-annotate-save">发送给智能体</button></div>');
+  }
+
+  function timelineRemoveHtml() {
+    var tl = taskTimelineView();
+    var tree = null;
+    if (tl) for (var i = 0; i < tl.trees.length; i++) if (tl.trees[i].id === sheet.treeId) tree = tl.trees[i];
+    if (!tree) return T('<div class="sheet-empty">这个任务已不在当前时间线中。</div>');
+    return '<div class="tl-detail"><div class="tl-detail-title">' + esc(tree.title || T('未命名任务树')) + '</div>' +
+      T('<div class="sheet-note">会移除该任务树及其讨论；对话和报告会保留，智能体会收到移除通知。</div>') +
+      T('<div class="sheet-actions"><button class="primary-btn danger" type="button" data-act="tl-remove-confirm">移除任务树</button></div>') + '</div>';
+  }
+
+  function renderTimelineDock() {
+    var tl = taskTimelineView();
+    var tree = taskTimelineTree();
+    if (!tl || !tree) return false;
+    var pct = timelinePercent(tree.progress);
+    el.todosDock.innerHTML = '<button class="todo-head tl-dock-head" type="button" data-todo-toggle aria-expanded="false" title="' + esc(tree.title || T('时间线')) + '">' +
+      '<span class="todo-lead">' + icon('think') + '</span>' +
+      T('<span class="todo-title">时间线</span>') +
+      '<span class="todo-sum tl-dock-tree">' + esc(tree.title || T('未命名任务树')) + '</span>' +
+      '<span class="tl-dock-pct">' + pct + '%</span>' +
+      '<span class="todo-chev">' + icon('chevron-down', 'sm') + '</span></button>' +
+      '<div class="tl-dock-meter" data-status="' + esc(tree.status) + '"><i style="width:' + pct + '%"></i></div>';
+    el.todosDock.hidden = false;
+    return true;
+  }
+
   function renderTodos() {
+    if (renderTimelineDock()) return;
     var list = Array.isArray(state && state.todos) ? state.todos : [];
     if (list.length === 0) {
       el.todosDock.hidden = true;
@@ -2536,12 +3111,7 @@
       '<span class="todo-chev">' + icon('chevron-down', 'sm') + '</span>' +
       '</button>';
     if (!todoExpanded && current) html += T('<div class="todo-current">正在做：') + esc(current.content) + '</div>';
-    if (todoExpanded) {
-      html += '<ul class="todo-list">' + list.map(function (item) {
-        var status = item.status === 'completed' || item.status === 'in_progress' ? item.status : 'pending';
-        return '<li class="todo-item" data-status="' + status + '"><span class="todo-dot" aria-hidden="true">' + (status === 'completed' ? '✓' : '') + '</span><span class="todo-text">' + esc(item.content) + '</span></li>';
-      }).join('') + '</ul>';
-    }
+    if (todoExpanded) html += timelineTodoItemsHtml(list);
     el.todosDock.innerHTML = html;
     el.todosDock.hidden = false;
   }
@@ -2838,6 +3408,10 @@
     if (sheet.kind === 'menu') return sheet.from === 'plus' ? T('添加与指令') : T('菜单');
     if (sheet.kind === 'more') return T('菜单');
     if (sheet.kind === 'timeline') return T('时间线');
+    if (sheet.kind === 'timeline-task') return T('任务详情');
+    if (sheet.kind === 'timeline-priority') return T('优先级');
+    if (sheet.kind === 'timeline-annotate') return T('讨论');
+    if (sheet.kind === 'timeline-remove') return T('移除任务树');
     if (sheet.kind === 'settings') return T('设置');
     if (sheet.kind === 'plugins') return T('插件');
     if (sheet.kind === 'goal') return T('目标');
@@ -2909,18 +3483,18 @@
   function moreMenuHtml() {
     var html = '';
     html += rowOpt('flat-list', T('对话'), T('回到聊天'), ' data-act="go-chat"', false);
-    html += rowOpt('think', T('时间线'), T('查看当前会话的轮次提纲'), ' data-act="timeline"', false);
+    html += rowOpt('think', T('时间线'), T(taskTimelineTree() ? '任务树、进展与报告' : '待办与对话轮次'), ' data-act="timeline"', false);
     html += rowOpt('info', T('状态'), '', ' data-act="status"', false);
     html += rowOpt('eye', T('消息显示'), '', ' data-act="delivery"', false);
     html += rowOpt('info', T('关于'), '', ' data-act="about"', false);
     return html;
   }
 
-  function timelineHtml() {
+  function timelineTurnsHtml() {
     var list = Array.isArray(state && state.timeline) ? state.timeline : [];
-    if (list.length === 0) return T('<div class="sheet-empty">还没有时间线记录。发出第一条消息后，这里会按轮显示提示和回答的摘要。</div>');
+    if (list.length === 0) return T('<div class="sheet-empty">还没有对话轮次记录。发出第一条消息后，这里会按轮显示提示和回答的摘要。</div>');
     var stats = state && state.stats;
-    var html = T('<div class="sheet-note">当前会话按轮摘要（最新在上）') +
+    var html = T('<div class="sheet-section">对话轮次</div>') + T('<div class="sheet-note">当前会话按轮摘要（最新在上）') +
       (stats && typeof stats.turns === 'number' ? ' · ' + stats.turns + T(' 轮 ') + (stats.steps || 0) + T(' 步') : '') + '</div>';
     var rows = list.slice().reverse();
     for (var i = 0; i < rows.length; i++) {
@@ -2931,6 +3505,30 @@
         '<div class="timeline-response">' + esc(entry.response || T('尚无回答')) + '</div>' +
         '</div>';
     }
+    return html;
+  }
+
+  function timelineHtml() {
+    var tl = taskTimelineView();
+    var trees = tl && Array.isArray(tl.trees) ? tl.trees : [];
+    var todos = Array.isArray(state && state.todos) ? state.todos : [];
+    var html = '';
+    if (trees.length > 0) {
+      var tree = taskTimelineTree();
+      html += timelineTreeTabsHtml(tl, tree);
+      html += timelineTaskTreeHtml(tl, tree);
+      if (tl.truncated) html += T('<div class="sheet-note">为控制大小，部分时间线内容已省略。</div>');
+      html += timelineReportsHtml(tl);
+      html += timelineRecentAnnotationsHtml(tl);
+      if (todos.length > 0) {
+        html += '<details class="tl-extra"><summary>' + esc(T('待办')) + '</summary>' + timelineTodoItemsHtml(todos) + '</details>';
+      }
+    } else {
+      if (tl && tl.active) html += T('<div class="sheet-note">DSH 时间线已启用，但还没有任务树。</div>');
+      html += timelineTodoSectionHtml();
+      if (!html) html += T('<div class="sheet-empty">还没有待办或任务树。智能体在处理多步任务时会在这里显示任务。</div>');
+    }
+    html += timelineTurnsHtml();
     return html;
   }
 
@@ -3370,13 +3968,18 @@
   function renderSheet() {
     if (!sheet) return;
     el.sheetTitle.textContent = sheetTitle();
-    el.sheetBack.style.visibility = sheet.kind === 'models' ? 'visible' : 'hidden';
-    el.sheet.classList.toggle('tall', sheet.kind === 'plugins' || sheet.kind === 'settings' || sheet.kind === 'timeline' || sheet.kind === 'goal');
+    if (sheet.kind === 'timeline-annotate' && document.activeElement && document.activeElement.id === 'timeline-annotation-text') return;
+    el.sheetBack.style.visibility = sheet.kind === 'models' || sheet.back ? 'visible' : 'hidden';
+    el.sheet.classList.toggle('tall', sheet.kind === 'plugins' || sheet.kind === 'settings' || sheet.kind === 'timeline' || sheet.kind === 'timeline-task' || sheet.kind === 'goal');
     el.sheet.classList.toggle('metric', sheet.kind === 'context-usage' || sheet.kind === 'token-usage' || sheet.kind === 'session-stats');
     var keep = el.sheetBody.scrollTop;
     if (sheet.kind === 'menu') el.sheetBody.innerHTML = menuHtml();
     else if (sheet.kind === 'more') el.sheetBody.innerHTML = moreMenuHtml();
     else if (sheet.kind === 'timeline') el.sheetBody.innerHTML = timelineHtml();
+    else if (sheet.kind === 'timeline-task') el.sheetBody.innerHTML = timelineTaskDetailHtml();
+    else if (sheet.kind === 'timeline-priority') el.sheetBody.innerHTML = timelinePriorityHtml();
+    else if (sheet.kind === 'timeline-annotate') el.sheetBody.innerHTML = timelineAnnotateHtml();
+    else if (sheet.kind === 'timeline-remove') el.sheetBody.innerHTML = timelineRemoveHtml();
     else if (sheet.kind === 'settings') el.sheetBody.innerHTML = settingsHtml();
     else if (sheet.kind === 'plugins') el.sheetBody.innerHTML = pluginsHtml();
     else if (sheet.kind === 'goal') el.sheetBody.innerHTML = goalHtml();
@@ -3489,7 +4092,92 @@
     if (act === 'ctx-restore') { post({ v: 1, id: uuid(), type: 'context', off: false, restore: id }); closeSheet(); showToast(T('上下文已恢复')); return; }
     if (act === 'mic-pick-audio') { closeSheet(); if (el.fileAudio) el.fileAudio.click(); return; }
     if (act === 'go-chat') { closeSheet(); jumpBottom(); return; }
-    if (act === 'timeline') { openSheet({ kind: 'timeline' }); return; }
+    if (act === 'timeline') { openTimelineSheet(); return; }
+    if (act === 'tl-tree') { timelineTreeId = id; if (sheet) renderSheet(); return; }
+    if (act === 'tl-task') {
+      openSheet({ kind: 'timeline-task', treeId: t.getAttribute('data-tree') || timelineTreeId, taskId: id, back: { kind: 'timeline' } });
+      return;
+    }
+    if (act === 'tl-control-tree') {
+      var controlTree = taskTimelineTree();
+      if (!controlTree) return;
+      var treeIntent = t.getAttribute('data-intent') === 'pause' ? 'pause' : 'resume';
+      post({ v: 1, id: uuid(), type: 'timeline', op: 'control', treeId: controlTree.id, intent: treeIntent });
+      showToast(T(treeIntent === 'pause' ? '已请求暂停此任务树' : '已请求继续此任务树'));
+      return;
+    }
+    if (act === 'tl-control-task') {
+      if (!sheet) return;
+      var taskIntent = t.getAttribute('data-intent') === 'pause' ? 'pause' : 'resume';
+      post({ v: 1, id: uuid(), type: 'timeline', op: 'control', treeId: sheet.treeId, taskId: sheet.taskId, intent: taskIntent });
+      showToast(T(taskIntent === 'pause' ? '已请求暂停' : '已请求继续'));
+      return;
+    }
+    if (act === 'tl-priority-open') {
+      if (!sheet) return;
+      openSheet({
+        kind: 'timeline-priority', treeId: sheet.treeId, taskId: sheet.taskId,
+        back: { kind: 'timeline-task', treeId: sheet.treeId, taskId: sheet.taskId, back: { kind: 'timeline' } },
+      });
+      return;
+    }
+    if (act === 'tl-pick-priority') {
+      if (!sheet) return;
+      var priority = id === '' ? null : id;
+      var priorityBack = sheet.back || { kind: 'timeline' };
+      post({ v: 1, id: uuid(), type: 'timeline', op: 'priority', treeId: sheet.treeId, taskId: sheet.taskId, priority: priority });
+      openSheet(priorityBack);
+      showToast(T('正在保存优先级…'));
+      return;
+    }
+    if (act === 'tl-annotate-tree') {
+      var annotateTree = taskTimelineTree();
+      if (!annotateTree) return;
+      openSheet({ kind: 'timeline-annotate', treeId: annotateTree.id, back: { kind: 'timeline' } });
+      return;
+    }
+    if (act === 'tl-annotate-task') {
+      if (!sheet) return;
+      openSheet({
+        kind: 'timeline-annotate', treeId: sheet.treeId, taskId: sheet.taskId,
+        back: { kind: 'timeline-task', treeId: sheet.treeId, taskId: sheet.taskId, back: { kind: 'timeline' } },
+      });
+      return;
+    }
+    if (act === 'tl-annotate-report') {
+      openSheet({ kind: 'timeline-annotate', reportId: id, back: { kind: 'timeline' } });
+      return;
+    }
+    if (act === 'tl-annotate-save') {
+      if (!sheet) return;
+      var annotationBox = document.getElementById('timeline-annotation-text');
+      var annotationText = annotationBox ? String(annotationBox.value || '').trim() : '';
+      if (!annotationText) { showToast(T('请输入讨论内容')); return; }
+      if (annotationText.length > 4000) { showToast(T('讨论内容最多 4000 个字符')); return; }
+      var annotationPayload = { v: 1, id: uuid(), type: 'timeline', op: 'annotate', text: annotationText };
+      if (sheet.reportId) annotationPayload.reportId = sheet.reportId;
+      else if (sheet.taskId) { annotationPayload.treeId = sheet.treeId; annotationPayload.taskId = sheet.taskId; }
+      else annotationPayload.treeId = sheet.treeId;
+      var annotationBack = sheet.back || { kind: 'timeline' };
+      post(annotationPayload);
+      openSheet(annotationBack);
+      showToast(T('讨论已发送给智能体'));
+      return;
+    }
+    if (act === 'tl-remove-open') {
+      var removeTree = taskTimelineTree();
+      if (!removeTree) return;
+      openSheet({ kind: 'timeline-remove', treeId: removeTree.id, back: { kind: 'timeline' } });
+      return;
+    }
+    if (act === 'tl-remove-confirm') {
+      if (!sheet) return;
+      var removeBack = sheet.back || { kind: 'timeline' };
+      post({ v: 1, id: uuid(), type: 'timeline', op: 'remove', treeId: sheet.treeId });
+      openSheet(removeBack);
+      showToast(T('正在移除任务树…'));
+      return;
+    }
     if (act === 'theme') {
       if (!['light', 'beige', 'dark'].includes(id)) return;
       post({ v: 1, id: uuid(), type: 'setting', key: 'theme', value: id });
@@ -4011,7 +4699,11 @@
 
     el.sheetMask.addEventListener('click', closeSheet);
     el.sheetClose.addEventListener('click', closeSheet);
-    el.sheetBack.addEventListener('click', function () { openSheet({ kind: 'model' }); });
+    el.sheetBack.addEventListener('click', function () {
+      if (sheet && sheet.kind === 'models') { openSheet({ kind: 'model' }); return; }
+      if (sheet && sheet.back) { openSheet(sheet.back); return; }
+      openSheet({ kind: 'model' });
+    });
     el.sheetBody.addEventListener('click', onSheetClick);
 
     var chips = document.querySelectorAll('[data-chip]');
@@ -4128,6 +4820,7 @@
     el.todosDock.addEventListener('click', function (e) {
       var t = e.target && e.target.closest ? e.target.closest('[data-todo-toggle]') : null;
       if (!t) return;
+      if (taskTimelineMode() === 'timeline') { openTimelineSheet(); return; }
       todoExpanded = !todoExpanded;
       todoUserToggled = true;
       renderTodos();

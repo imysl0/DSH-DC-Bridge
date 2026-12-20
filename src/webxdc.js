@@ -21,6 +21,7 @@ import { clip } from './text.js'
 import { formatMoney, usageLine } from './usage.js'
 import { voicePromptInfo } from './voice.js'
 import { createRealtimeBridge } from './realtime.js'
+import { compactTimelineView, runTimelineAction, shrinkTaskTimelineForSnapshot } from './timeline.js'
 import { readFile, stat } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
@@ -205,9 +206,9 @@ function localizedText(value) {
   return value.zh ?? value['zh-CN'] ?? value.en ?? Object.values(value).find((entry) => typeof entry === 'string') ?? ''
 }
 
-/** Current plan/goal/todo/timeline and usage facts, all optional when a service is absent. */
+/** Current plan/goal/todo/turn-outline/Timeline and usage facts, all optional when a service is absent. */
 function liveSessionSignals(ctx, agent) {
-  const result = { todos: [], timeline: [], plan: null, goal: null, contextPressure: null, contextBreakdown: null, tokenUsage: null, tokenCost: null }
+  const result = { todos: [], timeline: [], taskTimeline: null, plan: null, goal: null, contextPressure: null, contextBreakdown: null, tokenUsage: null, tokenCost: null }
   if (agent === undefined) return result
   try {
     const planMode = ctx.get('planMode')
@@ -227,7 +228,7 @@ function liveSessionSignals(ctx, agent) {
   try {
     const projections = ctx.get('sessionProjections')
     const snapshot = projections?.getProjections?.(agent.session, [
-      'todos', 'turnOutline', 'sessionStats', 'plan', 'contextPressure', 'contextBreakdown', 'tokenUsage', 'tokenCost',
+      'todos', 'turnOutline', 'timeline', 'sessionStats', 'plan', 'contextPressure', 'contextBreakdown', 'tokenUsage', 'tokenCost',
     ])
     const values = snapshot?.values ?? {}
     if (result.plan === null && values.plan !== null && typeof values.plan === 'object' && typeof values.plan.active === 'boolean') {
@@ -251,6 +252,9 @@ function liveSessionSignals(ctx, agent) {
       prompt: clip(entry.prompt ?? '', 120),
       response: clip(entry.response ?? '', 260),
     }))
+    if (values.timeline !== null && typeof values.timeline === 'object') {
+      result.taskTimeline = compactTimelineView(values.timeline) ?? null
+    }
     const numberField = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined)
     if (values.sessionStats !== null && typeof values.sessionStats === 'object') {
       const stats = {}
@@ -292,6 +296,10 @@ function liveSessionSignals(ctx, agent) {
       }
     }
   } catch { /* projections are optional */ }
+  if (result.taskTimeline === null && ctx.get('timeline') !== undefined) {
+    // The Timeline plugin can be enabled before its first task tree exists.
+    result.taskTimeline = { active: true, trees: [], reports: [], annotations: [] }
+  }
   return result
 }
 
@@ -662,6 +670,7 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
       goal: signals.goal,
       todos: signals.todos,
       timeline: signals.timeline,
+      taskTimeline: signals.taskTimeline,
       ...(signals.stats === undefined ? {} : { stats: signals.stats }),
       ...(signals.contextPressure === null ? {} : { contextPressure: signals.contextPressure }),
       ...(signals.contextBreakdown === null ? {} : { contextBreakdown: signals.contextBreakdown }),
@@ -694,6 +703,16 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     }
     // The core wants a `StatusUpdateItem`: the snapshot is its `payload`.
     let json = JSON.stringify({ payload: snapshot })
+    // Timeline detail is less important than the conversation: shrink it before
+    // shedding any messages. The final fallback removes the optional Timeline.
+    while (json.length > SNAPSHOT_MAX_BYTES && snapshot.taskTimeline) {
+      if (!shrinkTaskTimelineForSnapshot(snapshot.taskTimeline)) {
+        snapshot.taskTimeline = null
+        json = JSON.stringify({ payload: snapshot })
+        break
+      }
+      json = JSON.stringify({ payload: snapshot })
+    }
     // Stay under the core's status-update size limit by shedding oldest messages.
     while (json.length > SNAPSHOT_MAX_BYTES && snapshot.messages.length > 0) {
       snapshot.messages.splice(0, Math.max(1, Math.ceil(snapshot.messages.length / 4)))
@@ -933,6 +952,12 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
         pluginViews.set(chatId, { ...previous, error: messageOf(error) })
         throw error
       }
+    }
+    if (payload.type === 'timeline') {
+      const record = getStore().chat(chatId)
+      const outcome = await runTimelineAction({ ctx, chatId, sessionId: record?.sessionId, payload, dispatchText })
+      if (outcome?.notified === false) note(chatId, '时间线讨论已保存，但没能确认是否已发送给智能体。')
+      return
     }
     throw new Error(`未知操作 ${payload.type}`)
   }
