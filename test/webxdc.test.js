@@ -551,7 +551,11 @@ test('a snapshot carries plan, goal, todos, timeline and the busy-message mode',
           values: {
             todos: [{ content: '写代码', status: 'in_progress' }, { content: '发版', status: 'pending' }],
             turnOutline: [{ turn: 1, seq: 4, prompt: '你好', response: '世界' }],
-            sessionStats: { turns: 1, steps: 2 },
+            sessionStats: {
+              turns: 141, steps: 2924, llmMs: 45000000, toolMs: 10000000,
+              ttftMs: 18000000, ttftSteps: 2924, decodeMs: 27000000, decodeTokens: 2400000,
+              extra: 'not copied',
+            },
             contextPressure: { pressureTokens: 210000, projectedTokens: 228000, contextWindow: 1000000 },
             contextBreakdown: { systemTokens: 5900, toolsTokens: 10600, messageTokens: 158000 },
             tokenUsage: { uncachedInputTokens: 12689784, outputTokens: 2103418, cacheReadTokens: 831416832, cacheWriteTokens: 0 },
@@ -573,7 +577,10 @@ test('a snapshot carries plan, goal, todos, timeline and the busy-message mode',
   assert.equal(snapshot.goal.activation, 'armed')
   assert.deepEqual(snapshot.todos, [{ content: '写代码', status: 'in_progress' }, { content: '发版', status: 'pending' }])
   assert.deepEqual(snapshot.timeline, [{ turn: 1, seq: 4, prompt: '你好', response: '世界' }])
-  assert.deepEqual(snapshot.stats, { turns: 1, steps: 2 })
+  assert.deepEqual(snapshot.stats, {
+    turns: 141, steps: 2924, llmMs: 45000000, toolMs: 10000000,
+    ttftMs: 18000000, ttftSteps: 2924, decodeMs: 27000000, decodeTokens: 2400000,
+  }, 'session timing fields ride the snapshot and unknown fields are dropped')
   assert.deepEqual(snapshot.contextPressure, { pressureTokens: 210000, projectedTokens: 228000, contextWindow: 1000000 })
   assert.deepEqual(snapshot.contextBreakdown, { systemTokens: 5900, toolsTokens: 10600, messageTokens: 158000 })
   assert.deepEqual(snapshot.tokenUsage, { uncachedInputTokens: 12689784, outputTokens: 2103418, cacheReadTokens: 831416832, cacheWriteTokens: 0 })

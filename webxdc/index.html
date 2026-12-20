@@ -966,6 +966,7 @@
     <div id="composer-dock">
       <span id="dock-live" hidden><span class="dock-live-dot"></span>运行中</span>
       <span id="dock-stats">
+        <button class="dock-stat" id="dock-activity" type="button" aria-label="会话统计" title="会话统计" aria-haspopup="dialog" hidden><span id="dock-activity-text"></span></button>
         <button class="dock-stat" id="dock-usage" type="button" aria-label="Token 用量" title="Token 用量" aria-haspopup="dialog" hidden><span id="dock-usage-ico"></span><span id="dock-usage-text"></span></button>
         <span id="dock-cost" hidden></span>
         <button class="dock-stat" id="dock-context" type="button" aria-label="上下文已用" title="上下文已用" aria-haspopup="dialog" hidden><span id="dock-context-ico"></span><span id="dock-context-pct"></span></button>
@@ -1016,7 +1017,7 @@
   var STORAGE_KEY = 'dsh-xdc-state';
   var ACK_TIMEOUT_1 = 6000;
   var ACK_TIMEOUT_2 = 6000;
-  var VERSION = 'v2.18';
+  var VERSION = 'v2.19';
   var APP_LANG = 'zh';
   /* English UI strings; keys are the Chinese source literals. */
   var I18N_EN = {
@@ -1349,7 +1350,16 @@
     "取消录音": "Cancel recording",
     "关闭左栏": "Close sidebar",
     "返回": "Back",
-    "关闭图片": "Close image"
+    "关闭图片": "Close image",
+    "会话统计": "Session statistics",
+    "模型用时": "LLM time",
+    "工具调用用时": "Tool time",
+    "首 token 平均（TTFT）": "Avg time to first token (TTFT)",
+    "输出速度（TPS）": "Tokens per second (TPS)",
+    "还没有会话统计。": "No session statistics yet.",
+    "关闭面板": "Close",
+    "秒": "s",
+    "分": "m"
   };
 
   /** The Delta Chat webview exposes its UI language as navigator.language. */
@@ -1483,6 +1493,8 @@
     drawerSettings: document.getElementById('drawer-settings'),
     dockLive: document.getElementById('dock-live'),
     dockStats: document.getElementById('dock-stats'),
+    dockActivity: document.getElementById('dock-activity'),
+    dockActivityText: document.getElementById('dock-activity-text'),
     dockUsage: document.getElementById('dock-usage'),
     dockUsageIco: document.getElementById('dock-usage-ico'),
     dockUsageText: document.getElementById('dock-usage-text'),
@@ -1604,9 +1616,10 @@
     label('btn-send', '发送');
     label('dock-usage', 'Token 用量');
     label('dock-context', '上下文已用');
+    label('dock-activity', '会话统计');
     label('sessions-back', '关闭左栏');
     label('sheet-back', '返回');
-    label('sheet-close', '关闭');
+    label('sheet-close', '关闭面板');
     label('img-view-close', '关闭图片');
     var view = document.getElementById('sessions-view');
     if (view) view.setAttribute('aria-label', T('会话与导航'));
@@ -2242,6 +2255,14 @@
       el.dockUsage.title = T('Token 用量');
       el.dockUsage.setAttribute('aria-label', T('Token 用量：') + usageText);
     }
+    var speedText = sessionSpeedText(state && state.stats);
+    el.dockActivity.hidden = speedText === null;
+    if (speedText !== null) {
+      el.dockActivityText.textContent = speedText;
+      var statsLabel = T('会话统计') + ' · ' + speedText;
+      el.dockActivity.title = statsLabel;
+      el.dockActivity.setAttribute('aria-label', statsLabel);
+    }
     var cost = state && state.tokenCost;
     var hasCost = !!(cost && typeof cost.text === 'string' && cost.text.length > 0);
     el.dockCost.hidden = !hasCost;
@@ -2298,6 +2319,34 @@
 
   function fmtExactTokens(n) {
     return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+
+  /** DSH's compact duration format: seconds below a minute, otherwise m/s. */
+  function formatStatsDuration(ms) {
+    if (typeof ms !== 'number' || !isFinite(ms) || ms < 0) return '?';
+    var seconds = ms / 1000;
+    if (seconds < 60) return String(Math.round(seconds * 10) / 10) + T('秒');
+    var whole = Math.round(seconds);
+    return Math.floor(whole / 60) + T('分') + (whole % 60) + T('秒');
+  }
+
+  /** DSH's TPS rounding: one decimal below 10, otherwise a whole number. */
+  function formatStatsSpeed(tps) {
+    var clamped = typeof tps === 'number' && isFinite(tps) ? Math.max(0, tps) : 0;
+    return (clamped >= 10 ? String(Math.round(clamped)) : String(Math.round(clamped * 10) / 10)) + ' tok/s';
+  }
+
+  /** Output speed over decode time, or null when no decode timing is available. */
+  function sessionSpeedText(stats) {
+    if (!stats || typeof stats.decodeMs !== 'number' || !(stats.decodeMs > 0)) return null;
+    var tokens = typeof stats.decodeTokens === 'number' && isFinite(stats.decodeTokens) ? stats.decodeTokens : 0;
+    return formatStatsSpeed(tokens / (stats.decodeMs / 1000));
+  }
+
+  function sessionCountsText(stats) {
+    var turns = stats && typeof stats.turns === 'number' ? stats.turns : 0;
+    var steps = stats && typeof stats.steps === 'number' ? stats.steps : 0;
+    return turns + T(' 轮 ') + steps + T(' 步');
   }
 
   function contextShort(context) {
@@ -2484,6 +2533,7 @@
     if (sheet.kind === 'plugin-confirm') return sheet.op === 'install' ? T('安装插件') : (sheet.enabled ? T('启用插件') : T('停用插件'));
     if (sheet.kind === 'context-usage') return T('上下文已用');
     if (sheet.kind === 'token-usage') return T('Token 用量');
+    if (sheet.kind === 'session-stats') return T('会话统计');
     if (sheet.kind === 'model') return T('选择模型');
     if (sheet.kind === 'models') {
       var c0 = state && state.controls;
@@ -2789,6 +2839,33 @@
       '<div class="metric-rows">' + rows + '</div></div>';
   }
 
+  function sessionStatsHtml() {
+    var stats = state && state.stats;
+    if (!stats || typeof stats !== 'object' || typeof stats.turns !== 'number' || typeof stats.steps !== 'number') {
+      return '<div class="metric-panel"><div class="sheet-empty">' + T('还没有会话统计。') + '</div></div>';
+    }
+    var rows = '';
+    if (typeof stats.llmMs === 'number' && stats.llmMs > 0) {
+      rows += '<div class="metric-row"><span class="k">' + T('模型用时') + '</span><span class="v">' + esc(formatStatsDuration(stats.llmMs)) + '</span></div>';
+    }
+    if (typeof stats.toolMs === 'number' && stats.toolMs > 0) {
+      rows += '<div class="metric-row"><span class="k">' + T('工具调用用时') + '</span><span class="v">' + esc(formatStatsDuration(stats.toolMs)) + '</span></div>';
+    }
+    if (typeof stats.ttftMs === 'number' && typeof stats.ttftSteps === 'number' && stats.ttftSteps > 0) {
+      rows += '<div class="metric-row"><span class="k">' + T('首 token 平均（TTFT）') + '</span><span class="v">' + esc(formatStatsDuration(stats.ttftMs / stats.ttftSteps)) + '</span></div>';
+    }
+    var speed = sessionSpeedText(stats);
+    if (speed !== null) {
+      rows += '<div class="metric-row"><span class="k">' + T('输出速度（TPS）') + '</span><span class="v">' + esc(speed) + '</span></div>';
+    }
+    var counts = sessionCountsText(stats);
+    return '<div class="metric-panel">' +
+      T('<button class="metric-close" type="button" data-act="close" aria-label="关闭">×</button>') +
+      '<div class="metric-usage-title"><span class="metric-name">' + T('会话统计') + '</span><span class="metric-figures">' + esc(counts) + '</span></div>' +
+      (rows ? '<div class="metric-rows">' + rows + '</div>' : '<div class="sheet-empty">' + T('还没有会话统计。') + '</div>') +
+      '</div>';
+  }
+
   function fmtUptime(seconds) {
     if (typeof seconds !== 'number' || !isFinite(seconds) || seconds < 0) return '?';
     var m = Math.floor(seconds / 60);
@@ -2969,7 +3046,7 @@
     el.sheetTitle.textContent = sheetTitle();
     el.sheetBack.style.visibility = sheet.kind === 'models' ? 'visible' : 'hidden';
     el.sheet.classList.toggle('tall', sheet.kind === 'plugins' || sheet.kind === 'settings' || sheet.kind === 'timeline' || sheet.kind === 'goal');
-    el.sheet.classList.toggle('metric', sheet.kind === 'context-usage' || sheet.kind === 'token-usage');
+    el.sheet.classList.toggle('metric', sheet.kind === 'context-usage' || sheet.kind === 'token-usage' || sheet.kind === 'session-stats');
     var keep = el.sheetBody.scrollTop;
     if (sheet.kind === 'menu') el.sheetBody.innerHTML = menuHtml();
     else if (sheet.kind === 'more') el.sheetBody.innerHTML = moreMenuHtml();
@@ -2986,6 +3063,7 @@
     else if (sheet.kind === 'context') el.sheetBody.innerHTML = contextHtml();
     else if (sheet.kind === 'context-usage') el.sheetBody.innerHTML = contextUsageHtml();
     else if (sheet.kind === 'token-usage') el.sheetBody.innerHTML = tokenUsageHtml();
+    else if (sheet.kind === 'session-stats') el.sheetBody.innerHTML = sessionStatsHtml();
     else if (sheet.kind === 'status') el.sheetBody.innerHTML = statusHtml();
     else if (sheet.kind === 'delivery') el.sheetBody.innerHTML = deliveryHtml();
     else if (sheet.kind === 'about') el.sheetBody.innerHTML = aboutHtml();
@@ -3618,6 +3696,10 @@
     el.dockUsage.addEventListener('click', function () {
       if (!state || !tokenUsageSummary()) return;
       openSheet({ kind: 'token-usage' });
+    });
+    el.dockActivity.addEventListener('click', function () {
+      if (!state || !state.stats) return;
+      openSheet({ kind: 'session-stats' });
     });
 
     el.sessionsBody.addEventListener('click', function (e) {

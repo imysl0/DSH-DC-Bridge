@@ -250,8 +250,15 @@ function liveSessionSignals(ctx, agent) {
       prompt: clip(entry.prompt ?? '', 120),
       response: clip(entry.response ?? '', 260),
     }))
-    if (values.sessionStats !== null && typeof values.sessionStats === 'object') result.stats = values.sessionStats
     const numberField = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined)
+    if (values.sessionStats !== null && typeof values.sessionStats === 'object') {
+      const stats = {}
+      for (const key of ['turns', 'steps', 'llmMs', 'toolMs', 'ttftMs', 'ttftSteps', 'decodeMs', 'decodeTokens']) {
+        const value = numberField(values.sessionStats[key])
+        if (value !== undefined) stats[key] = value
+      }
+      if (Object.keys(stats).length > 0) result.stats = stats
+    }
     if (values.contextPressure !== null && typeof values.contextPressure === 'object') {
       const pressure = {}
       for (const key of ['pressureTokens', 'projectedTokens', 'contextWindow']) {

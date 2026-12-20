@@ -2,6 +2,10 @@
 
 This is a fork of `@soffits/dsh-deltachat-bot` `v0.2.0` (MIT), repackaged as `dsh-deltachat` and named 紫鲸 / Purple Whale. Section `1.2.0` below lists the changes made in this fork (multi-chat shared sessions, the webxdc mini-app v2.x — image/voice upload, voice bubbles, session management, context switch and more); earlier sections are carried over from upstream.
 
+## 1.7.0
+
+- **Mini-app v2.19 — session speed and statistics**: the bottom dock now shows a compact session activity button that, before opening, contains **only the output speed** (for example `88 tok/s`) to save space. Tapping it opens **Session statistics** with turns / steps, LLM time, tool time, average time to first token (TTFT), and output speed (TPS). The calculations, rounding and duration formatting match DSH's own session statistics (`stats.counts`, `stats.dialog.*`, `message.tokensPerSecond`); the snapshot now forwards just the numeric `sessionStats` fields (`turns`, `steps`, `llmMs`, `toolMs`, `ttftMs`, `ttftSteps`, `decodeMs`, `decodeTokens`). Labels are translated in both mini-app languages. README adds matching demo screenshots. Tests: 121 pass.
+
 ## 1.6.0
 
 - **Mini-app v2.18 — Chinese and English UI**: every mini-app string now goes through a translation table. The UI follows Delta Chat's language by default (`navigator.language`; unsupported or unknown languages fall back to Chinese), and the mini-app's **Settings** sheet offers **Follow Delta Chat / Simplified Chinese / English**. The choice applies immediately and is stored per chat in `webxdcPrefs.language`; the snapshot exposes it as `settings.language`. The language setting joins the existing theme options.
