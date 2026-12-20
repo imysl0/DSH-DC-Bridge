@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { readFile } from 'node:fs/promises'
+import vm from 'node:vm'
+
+const html = await readFile(new URL('../webxdc/index.html', import.meta.url), 'utf8')
+const start = html.indexOf('  function mergeNoticeItems(')
+const end = html.indexOf('  function collectMessages() {', start)
+assert.ok(start > 0 && end > start, 'the notice/message ordering helper exists')
+const helper = html.slice(start, end)
+
+function merge(messages, notices, noticeTimes) {
+  const sandbox = {}
+  vm.createContext(sandbox)
+  vm.runInContext(helper + '\nthis.mergeNoticeItems = mergeNoticeItems', sandbox)
+  return sandbox.mergeNoticeItems(messages, notices, noticeTimes)
+}
+
+test('notices are merged into message order by their bot timestamps', () => {
+  const messages = [
+    { role: 'user', text: 'question', at: 100 },
+    { role: 'assistant', text: 'answer', at: 300 },
+  ]
+  const merged = JSON.parse(JSON.stringify(merge(messages, ['⏹ 已停止。', 'pong'], [200, 400])))
+  assert.deepEqual(merged.map((item) => `${item.role}:${item.text}`), [
+    'user:question',
+    'notice:⏹ 已停止。',
+    'assistant:answer',
+    'notice:pong',
+  ])
+  assert.equal(messages.length, 2, 'the durable message objects are not mutated')
+  assert.equal(Object.hasOwn(messages[0], '__order'), false)
+})
+
+test('notices move above messages that arrive after them', () => {
+  const merged = JSON.parse(JSON.stringify(merge(
+    [{ role: 'user', text: 'after the stop', at: 900 }],
+    ['⏹ 已停止。'],
+    [500],
+  )))
+  assert.deepEqual(merged.map((item) => item.role), ['notice', 'user'])
+})
+
+test('snapshots without timestamps keep the old messages-then-notices fallback', () => {
+  const messages = [{ role: 'user', text: 'old snapshot' }]
+  const merged = JSON.parse(JSON.stringify(merge(messages, ['notice'], [])))
+  assert.deepEqual(merged.map((item) => item.role), ['user', 'notice'])
+})

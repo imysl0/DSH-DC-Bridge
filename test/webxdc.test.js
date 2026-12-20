@@ -875,3 +875,25 @@ test('realtime reasoning is opt-in, handshaked, ephemeral, and never enters a sn
   t.module.onSessionEvent({ id: 'session-1' }, { type: 'turn/end' })
   assert.equal(t.realtimeSent.at(-1).frame.op, 'clear')
 })
+
+test('snapshot messages and notices carry timestamps for chronological ordering', async () => {
+  const t = setup({
+    events: [{ seq: 1, time: 1_234, type: 'user/message', data: { content: [{ type: 'text', text: 'timed' }], source: { kind: 'user', rpcId: 'deltachat:11:42' } } }],
+  })
+  const read = { payload: undefined, serial: 1 }
+  lastRpc = read
+  t.rpc.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial: read.serial, payload: read.payload }])
+  t.module.start(t.dc, 7)
+  await t.module.onInstance({ chatId: 11, id: 555 })
+  await t.flush()
+
+  let snapshot = JSON.parse(t.sent.at(-1).json).payload
+  assert.equal(snapshot.messages[0].at, 1_234)
+  t.module.note(11, '⏹ 已停止。')
+  t.module.pushNow(11)
+  await t.flush()
+  snapshot = JSON.parse(t.sent.at(-1).json).payload
+  assert.equal(snapshot.notices.at(-1), '⏹ 已停止。')
+  assert.equal(typeof snapshot.noticeTimes.at(-1), 'number')
+  assert.equal(snapshot.noticeTimes.length, snapshot.notices.length)
+})

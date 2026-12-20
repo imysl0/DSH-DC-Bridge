@@ -27,7 +27,7 @@ dsh plugin --profile "$DSH_PROFILE" add /absolute/path/to/dsh-deltachat
 **Option 2: install from a tarball**
 
 ```sh
-dsh plugin --profile "$DSH_PROFILE" add ./dsh-deltachat-1.8.1.tgz
+dsh plugin --profile "$DSH_PROFILE" add ./dsh-deltachat-1.8.2.tgz
 ```
 
 The dependencies installed during setup (`@deltachat/*`, `@deepseek-ai/schemastery`) are installed automatically by DSH's plugin manager; no manual `npm install` is needed.

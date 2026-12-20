@@ -474,7 +474,7 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
           const shown = origin === 'chat' ? text.replace(SENDER_LINE, '') : text
           const voice = voicePromptInfo(shown)
           if (voice === undefined) {
-            collected.push({ id: event.seq, role: 'user', text: shown, ...(images.length === 0 ? {} : { _images: images }), ...(aid === undefined ? {} : { aid }), ...(origin === undefined ? {} : { origin }) })
+            collected.push({ id: event.seq, role: 'user', text: shown, at: event.time, ...(images.length === 0 ? {} : { _images: images }), ...(aid === undefined ? {} : { aid }), ...(origin === undefined ? {} : { origin }) })
             continue
           }
           // A voice message is shown as a voice bubble: the prompt header is
@@ -488,6 +488,7 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
             id: event.seq,
             role: 'user',
             text: typeof voice.transcript === 'string' ? voice.transcript : '',
+            at: event.time,
             voice: voiceFacts,
             ...(images.length === 0 ? {} : { _images: images }),
             ...(aid === undefined ? {} : { aid }),
@@ -502,7 +503,7 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
         if (text.length > 0 || images.length > 0) {
           const trailer = usageLine(ctx, session, event.data?.turn)
           if (trailer !== undefined) text = `${text}\n\n${trailer}`
-          collected.push({ id: event.seq, role: 'assistant', text, ...(images.length === 0 ? {} : { _images: images }) })
+          collected.push({ id: event.seq, role: 'assistant', text, at: event.time, ...(images.length === 0 ? {} : { _images: images }) })
         }
       }
     }
@@ -671,6 +672,7 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
       presets: roster,
       ...(pendingPreset === undefined ? {} : { pendingPreset }),
       notices: (notices.get(chatId) ?? []).map((entry) => entry.text),
+      noticeTimes: (notices.get(chatId) ?? []).map((entry) => entry.at),
       acked: acked.get(chatId) ?? [],
       settings: {
         delivery, busyMessages,

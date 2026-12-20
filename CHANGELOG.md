@@ -2,6 +2,10 @@
 
 This is a fork of `@soffits/dsh-deltachat-bot` `v0.2.0` (MIT), repackaged as `dsh-deltachat` and named 紫鲸 / Purple Whale. Section `1.2.0` below lists the changes made in this fork (multi-chat shared sessions, the webxdc mini-app v2.x — image/voice upload, voice bubbles, session management, context switch and more); earlier sections are carried over from upstream.
 
+## 1.8.2
+
+- **Mini-app v2.23 — chronologically ordered notices**: waiting/stop/tool notices used to be painted after every message, so "⏹ 已停止。" stayed glued to the newest position even after later messages arrived. Snapshot messages now carry their DSH event timestamp and notices carry the bot timestamp (`noticeTimes`); the mini-app merges the two streams by time. Snapshots without timestamps keep the old fallback order. Tests: 135 pass.
+
 ## 1.8.1
 
 - **Mini-app v2.22 — steady live-thinking panel**: DSH starts a new assistant attempt for every model step (for example before and after a tool call). The mini-app no longer empties the thinking panel on each attempt start; steps in one turn are appended with a blank line, an abandoned retry rolls back only its own segment, and a late frame from an older step is ignored. Scrolling follows new text only when the reader was already at the bottom. The initial realtime handshake timeout is raised from 8 to 20 seconds because peer discovery still travels through ordinary encrypted chatmail and can be slower than the LAN link. Also replaces each token-frame DOM rewrite with a same-text check. Tests: 131 pass.

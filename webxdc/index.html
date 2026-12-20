@@ -1073,7 +1073,7 @@
   var STORAGE_KEY = 'dsh-xdc-state';
   var ACK_TIMEOUT_1 = 6000;
   var ACK_TIMEOUT_2 = 6000;
-  var VERSION = 'v2.22';
+  var VERSION = 'v2.23';
   var APP_LANG = 'zh';
   /* English UI strings; keys are the Chinese source literals. */
   var I18N_EN = {
@@ -2118,17 +2118,39 @@
 
   /* ---------------- 渲染 ---------------- */
 
+  /**
+   * Merge durable messages and transient notices by the bot's clock. Older
+   * snapshots have no timestamps; they keep the original messages-then-notices
+   * order as a fallback.
+   */
+  function mergeNoticeItems(messages, notices, noticeTimes) {
+    var msgs = Array.isArray(messages) ? messages : [];
+    var ns = Array.isArray(notices) ? notices : [];
+    var nts = Array.isArray(noticeTimes) ? noticeTimes : [];
+    var out = [];
+    var canSort = msgs.length > 0 && ns.length > 0;
+    for (var i = 0; i < msgs.length; i++) {
+      out.push(msgs[i]);
+      if (typeof msgs[i].at !== 'number') canSort = false;
+    }
+    for (var j = 0; j < ns.length; j++) {
+      if (typeof nts[j] !== 'number') canSort = false;
+      out.push({ role: 'notice', text: ns[j], at: nts[j] });
+    }
+    if (!canSort) return out;
+    var order = [];
+    for (var k = 0; k < out.length; k++) order.push(k);
+    order.sort(function (a, b) { return (out[a].at - out[b].at) || (a - b); });
+    var sorted = [];
+    for (k = 0; k < order.length; k++) sorted.push(out[order[k]]);
+    return sorted;
+  }
+
   function collectMessages() {
     var out = [];
     if (state) {
-      var ms = state.messages;
-      if (ms && ms.length) {
-        for (var i = 0; i < ms.length; i++) out.push(ms[i]);
-      }
-      var ns = state.notices;
-      if (ns && ns.length) {
-        for (var j = 0; j < ns.length; j++) out.push({ role: 'notice', text: ns[j] });
-      }
+      var ordered = mergeNoticeItems(state.messages, state.notices, state.noticeTimes);
+      for (var i = 0; i < ordered.length; i++) out.push(ordered[i]);
     }
     for (var k = 0; k < pending.length; k++) {
       if (hasEcho(pending[k].id)) continue;
