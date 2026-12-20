@@ -2,6 +2,10 @@
 
 This is a fork of `@soffits/dsh-deltachat-bot` `v0.2.0` (MIT), repackaged as `dsh-deltachat` and named 紫鲸 / Purple Whale. Section `1.2.0` below lists the changes made in this fork (multi-chat shared sessions, the webxdc mini-app v2.x — image/voice upload, voice bubbles, session management, context switch and more); earlier sections are carried over from upstream.
 
+## 1.8.1
+
+- **Mini-app v2.22 — steady live-thinking panel**: DSH starts a new assistant attempt for every model step (for example before and after a tool call). The mini-app no longer empties the thinking panel on each attempt start; steps in one turn are appended with a blank line, an abandoned retry rolls back only its own segment, and a late frame from an older step is ignored. Scrolling follows new text only when the reader was already at the bottom. The initial realtime handshake timeout is raised from 8 to 20 seconds because peer discovery still travels through ordinary encrypted chatmail and can be slower than the LAN link. Also replaces each token-frame DOM rewrite with a same-text check. Tests: 131 pass.
+
 ## 1.8.0
 
 - **Mini-app v2.21 — opt-in live thinking over webxdc realtime**: Settings has a device-local **Live thinking (P2P, experimental)** switch, off by default. After the app joins the webxdc realtime channel and an application-level `hello` / `ready` handshake succeeds, DSH's `agent/assistant-stream` reasoning deltas appear live in a collapsing panel beside the existing "Thinking…" line. Frames are coalesced for about 120 ms and carry an `attemptId` plus a per-attempt sequence number; a gap stops the partial view. Missing API, handshake timeout, missed heartbeat, backgrounded page, switched session or turn end falls back to the existing update snapshots. The bot enables the channel only for one-to-one chats and enforces a `ping` / `pong` heartbeat. **Reasoning text is never written to `state.json`, snapshots or chat messages, and it is dropped at turn end**; the switch is saved only in the device's mini-app `localStorage`. The English and Chinese UI copy and docs are updated.

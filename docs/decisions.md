@@ -50,6 +50,7 @@
 - 实时思考内容**绝不进入 `state.json`、快照或聊天消息**：bot 只在当前 attempt 的内存缓冲里合并 120ms 的 reasoning 文本（带 `attemptId` 和 `seq`），`turn/end` 立即丢缓冲并发 `clear`；小程序也只放页面内存，断线、切会话、页面隐藏或本轮结束即清空。P2P 设置存在小程序所在设备的 `localStorage`，默认关闭，不随快照同步到其他设备。
 - P2P 通道是“聊天内所有打开的小程序副本”共享的，不是 bot 与单个设备的私密单播；所以 bot 端用 `getBasicChatInfo().chatType === 'Single'` 强制只对 1:1 聊天建连。多设备同时打开同一 1:1 聊天的小程序时都能看到同一份实时思考；这符合“只给聊天参与者看”的边界，也意味着不能用它发送比普通聊天消息更敏感的内容。
 - 实时思考不引入 Yjs / y-webxdc 等协作库：只有 bot 一个发送方、文本流按顺序追加，`attemptId` + 每 attempt 的 `seq` 就足够发现丢帧和重试重置，维护一份 CRDT 反而会把临时内容变成需要持久化的共享状态。DSH 的 `agent/assistant-stream` 与 webxdc 自带的 `joinRealtimeChannel()` 已经覆盖了所需的两个接口。
+- 思考面板按「轮」累积，不按 DSH attempt 清空：每个工具步骤都会开始新的 assistant attempt，清空会让小窗反复变空/出现。新 attempt 用空行追加；`abandoned` 只回退该 attempt 的片段（记住 `attemptStartOffset`）；未看到 start 的后续步骤同样追加，旧步骤迟到的帧按 turn/step 忽略。只有读者原本就在底部时才自动跟随滚动，避免阅读时被反复拉到底。
 - 机器人推全量状态快照而不是增量：应用按 `seq` 丢弃乱序包，丢一条 update 无害，机器人不必为每个客户端维护游标；快照自限 90 KB（core 单条 status update 软限 100 KB），超限先丢最旧消息。
 - 动作带唯一 `id`，机器人按 id 去重（200 条环形）并在快照的 `acked` 里回执，应用据此安全重发（6 秒同 id 重发、再 6 秒标红换 id）——用幂等换送达，而不是给 update 加确认协议。
 - 快照推送合并（静默 1 秒后推、最小间隔 4 秒）：每条 status update 是一封独立的加密邮件，逐事件直推会把聊天刷成邮件流。

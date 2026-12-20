@@ -5,7 +5,7 @@
   var SCOPE = 'dsh-dc-rt';
   var DEFAULTS = {
     helloRetryMs: 2000,
-    connectTimeoutMs: 8000,
+    connectTimeoutMs: 20000,
     pingMs: 4000,
     staleMs: 12000,
     watchdogMs: 1000

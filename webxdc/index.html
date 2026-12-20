@@ -1073,7 +1073,7 @@
   var STORAGE_KEY = 'dsh-xdc-state';
   var ACK_TIMEOUT_1 = 6000;
   var ACK_TIMEOUT_2 = 6000;
-  var VERSION = 'v2.21';
+  var VERSION = 'v2.22';
   var APP_LANG = 'zh';
   /* English UI strings; keys are the Chinese source literals. */
   var I18N_EN = {
@@ -1935,35 +1935,77 @@
       return;
     }
     if (frame.op === 'start') {
-      liveThinking = {
-        sessionId: frame.sessionId,
-        attemptId: String(frame.attemptId || ''),
-        turn: frame.turn,
-        step: frame.step,
-        text: '',
-        expectedSeq: typeof frame.seq === 'number' ? frame.seq : 0,
-        serverAt: typeof frame.at === 'number' ? frame.at : Date.now(),
-        broken: false,
-        partial: false
-      };
+      var startAttemptId = String(frame.attemptId || '');
+      if (!liveThinking || liveThinking.sessionId !== frame.sessionId) {
+        liveThinking = {
+          sessionId: frame.sessionId,
+          attemptId: startAttemptId,
+          turn: frame.turn,
+          step: frame.step,
+          text: '',
+          expectedSeq: typeof frame.seq === 'number' ? frame.seq : 0,
+          serverAt: typeof frame.at === 'number' ? frame.at : Date.now(),
+          broken: false,
+          partial: false,
+          attemptStartOffset: 0,
+          needsSeparator: false
+        };
+      } else {
+        /* A DSH turn can have several model attempts (one per tool step). Do not
+           blank the panel every time a new attempt starts: keep the already
+           visible reasoning and append the next attempt after a blank line.
+           The previous attempt's text stays visible with no empty repaint. */
+        var sameAttempt = liveThinking.attemptId === startAttemptId;
+        if (!sameAttempt) {
+          liveThinking.attemptStartOffset = liveThinking.text.length;
+          liveThinking.needsSeparator = liveThinking.text.length > 0;
+          liveThinking.expectedSeq = typeof frame.seq === 'number' ? frame.seq : 0;
+        }
+        liveThinking.attemptId = startAttemptId;
+        liveThinking.turn = frame.turn;
+        liveThinking.step = frame.step;
+        liveThinking.serverAt = typeof frame.at === 'number' ? frame.at : liveThinking.serverAt;
+        liveThinking.broken = false;
+        liveThinking.partial = false;
+      }
       renderThinking();
       return;
     }
     if (frame.op === 'delta') {
       if (typeof frame.text !== 'string' || frame.text.length === 0) return;
+      var attemptId = String(frame.attemptId || '');
       var incomingSeq = typeof frame.seq === 'number' ? frame.seq : null;
-      if (!liveThinking || liveThinking.sessionId !== frame.sessionId || liveThinking.attemptId !== frame.attemptId) {
+      if (!liveThinking || liveThinking.sessionId !== frame.sessionId) {
         liveThinking = {
           sessionId: frame.sessionId,
-          attemptId: String(frame.attemptId || ''),
+          attemptId: attemptId,
           turn: frame.turn,
           step: frame.step,
           text: '',
           expectedSeq: incomingSeq === null ? 0 : incomingSeq,
           serverAt: typeof frame.at === 'number' ? frame.at : Date.now(),
           broken: false,
-          partial: incomingSeq !== null && incomingSeq > 0
+          partial: incomingSeq !== null && incomingSeq > 0,
+          attemptStartOffset: 0,
+          needsSeparator: false
         };
+      } else if (liveThinking.attemptId !== attemptId) {
+        /* The start frame may have been lost or arrived before this listener.
+           Late frames from an older step are ignored; a further step is
+           appended instead of replacing the visible text. */
+        var olderStep = typeof frame.turn === 'number' && typeof liveThinking.turn === 'number' &&
+          (frame.turn < liveThinking.turn ||
+            (frame.turn === liveThinking.turn && typeof frame.step === 'number' &&
+              typeof liveThinking.step === 'number' && frame.step < liveThinking.step));
+        if (olderStep) return;
+        liveThinking.attemptId = attemptId;
+        liveThinking.turn = frame.turn;
+        liveThinking.step = frame.step;
+        liveThinking.attemptStartOffset = liveThinking.text.length;
+        liveThinking.needsSeparator = liveThinking.text.length > 0;
+        liveThinking.expectedSeq = incomingSeq === null ? 0 : incomingSeq;
+        liveThinking.broken = false;
+        liveThinking.partial = incomingSeq !== null && incomingSeq > 0;
       }
       if (liveThinking.broken) return;
       if (incomingSeq !== null) {
@@ -1977,6 +2019,10 @@
         }
         liveThinking.expectedSeq = incomingSeq + 1;
       }
+      if (liveThinking.needsSeparator) {
+        liveThinking.text += '\n\n';
+        liveThinking.needsSeparator = false;
+      }
       liveThinking.text += frame.text;
       if (typeof frame.at === 'number') liveThinking.serverAt = frame.at;
       renderThinking();
@@ -1984,7 +2030,15 @@
     }
     if (frame.op === 'end' && liveThinking && liveThinking.attemptId === frame.attemptId) {
       if (typeof frame.at === 'number') liveThinking.serverAt = frame.at;
-      if (frame.outcome === 'abandoned') liveThinking = null;
+      if (frame.outcome === 'abandoned') {
+        var cut = typeof liveThinking.attemptStartOffset === 'number' ? liveThinking.attemptStartOffset : 0;
+        liveThinking.text = liveThinking.text.slice(0, cut);
+        liveThinking.attemptId = '';
+        liveThinking.expectedSeq = 0;
+        liveThinking.needsSeparator = false;
+        liveThinking.broken = false;
+        liveThinking.partial = false;
+      }
       renderThinking();
     }
   }
@@ -2398,11 +2452,15 @@
     el.thinkingChevron.hidden = !hasText;
     var open = !!(hasText && thinkingOpen);
     el.thinkingToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-    el.thinkingText.textContent = hasText ? live.text : '';
+    var wasBodyHidden = el.thinkingBody.hidden;
+    var atBottom = !!(el.thinkingBody.scrollHeight > 0 &&
+      el.thinkingBody.scrollTop + el.thinkingBody.clientHeight >= el.thinkingBody.scrollHeight - 12);
+    var nextText = hasText ? live.text : '';
+    if (el.thinkingText.textContent !== nextText) el.thinkingText.textContent = nextText;
     el.thinkingBody.hidden = !open;
     el.thinkingNote.hidden = !open;
     el.thinkingNote.textContent = T('仅显示实时连接后的片段，不保存。');
-    if (open) el.thinkingBody.scrollTop = el.thinkingBody.scrollHeight;
+    if (open && (wasBodyHidden || atBottom)) el.thinkingBody.scrollTop = el.thinkingBody.scrollHeight;
   }
 
   function applyThemeFromState() {

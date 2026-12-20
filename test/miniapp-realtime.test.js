@@ -24,7 +24,7 @@ function reducer() {
   return sandbox
 }
 
-test('live thinking assembles deltas, detects gaps, and resets on a new attempt', () => {
+test('live thinking assembles deltas, detects gaps, and recovers on a new attempt', () => {
   const h = reducer()
   h.onRealtimeThinking({ rt: 'think', op: 'start', sessionId: 's1', attemptId: 'a1', seq: 0, turn: 1, step: 1, at: 1000 })
   assert.equal(h.liveThinking.text, '')
@@ -56,6 +56,28 @@ test('live thinking assembles deltas, detects gaps, and resets on a new attempt'
   assert.equal(h.liveThinking.text, 'tail')
   h.onRealtimeThinking({ rt: 'think', op: 'clear', sessionId: 's1', at: 1010 })
   assert.equal(h.liveThinking, null)
+})
+
+test('a new DSH step appends to the visible thinking text instead of blanking it', () => {
+  const h = reducer()
+  h.onRealtimeThinking({ rt: 'think', op: 'start', sessionId: 's1', attemptId: 'a1', seq: 0, turn: 1, step: 1, at: 1000 })
+  h.onRealtimeThinking({ rt: 'think', op: 'delta', sessionId: 's1', attemptId: 'a1', seq: 0, text: 'first', at: 1001 })
+  h.onRealtimeThinking({ rt: 'think', op: 'start', sessionId: 's1', attemptId: 'a2', seq: 0, turn: 1, step: 2, at: 1002 })
+  assert.equal(h.liveThinking.text, 'first', 'a new step does not clear the previous visible text')
+  assert.equal(h.liveThinking.attemptId, 'a2')
+  h.onRealtimeThinking({ rt: 'think', op: 'delta', sessionId: 's1', attemptId: 'a2', seq: 0, text: 'second', at: 1003 })
+  assert.equal(h.liveThinking.text, 'first\n\nsecond')
+
+  // A failed attempt contributes only its own segment; abandoning it removes
+  // that segment and leaves earlier steps intact.
+  h.onRealtimeThinking({ rt: 'think', op: 'start', sessionId: 's1', attemptId: 'a3', seq: 0, turn: 1, step: 3, at: 1004 })
+  h.onRealtimeThinking({ rt: 'think', op: 'delta', sessionId: 's1', attemptId: 'a3', seq: 0, text: 'retry me', at: 1005 })
+  h.onRealtimeThinking({ rt: 'think', op: 'end', sessionId: 's1', attemptId: 'a3', outcome: 'abandoned', at: 1006 })
+  assert.equal(h.liveThinking.text, 'first\n\nsecond')
+
+  // A missing start frame must not replace the text either.
+  h.onRealtimeThinking({ rt: 'think', op: 'delta', sessionId: 's1', attemptId: 'a4', seq: 0, turn: 1, step: 4, text: 'third', at: 1007 })
+  assert.equal(h.liveThinking.text, 'first\n\nsecond\n\nthird')
 })
 
 test('live thinking is dropped by turn-end snapshots and ignores other sessions', () => {
@@ -92,8 +114,10 @@ test('the mini-app exposes the opt-in realtime setting and no Think content is c
   assert.match(realtime, /rt: 'hello', nonce: nonce/)
   assert.match(realtime, /rt: 'ping', nonce: nonce/)
   assert.match(realtime, /fallback\('heartbeat-timeout'\)/)
+  assert.match(realtime, /connectTimeoutMs: 20000/)
   assert.match(realtime, /scope: SCOPE/)
   assert.match(realtime, /var SCOPE = 'dsh-dc-rt'/)
+  assert.match(html, /if \(open && \(wasBodyHidden \|\| atBottom\)\) el\.thinkingBody\.scrollTop = el\.thinkingBody\.scrollHeight/)
 })
 
 test('new live-thinking labels have English copy', () => {
