@@ -4,7 +4,7 @@
 
 用 [Delta Chat](https://delta.chat) 从手机访问 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 里的会话。插件在 DSH 内运行一个 Delta Chat 机器人：它会自己创建一个 chatmail 地址（端到端加密，不需要手机号、不需要注册），并让这个地址同时挂在多个中继（relay）上，某个中继宕机时仍然可达；每个 Delta Chat 聊天对应一个 DSH 会话。你像在 Web 界面里一样给它发消息，回答、文件和图片会以消息的形式回到手机上。
 
-> 本仓库是 [`@soffits/dsh-deltachat-bot`](https://github.com/soffits/dsh-deltachat-bot) `v0.2.0`（MIT）的本地维护分支 Fork。运行时完全相同，只改动了包标识和文档；功能范围保持全量。
+> 本仓库基于 [`@soffits/dsh-deltachat-bot`](https://github.com/soffits/dsh-deltachat-bot) `v0.2.0`（MIT）fork，名字叫**紫鲸**（英文 **Purple Whale**）。上游运行时与全部功能保持不动，并在其上做了大量扩展：**多聊天共享同一会话**（运行中也能切换）；**webxdc 小程序 v2.x**——模型 / 推理强度 / 权限 / 上下文用量图标 chip、会话与工作区选择器、新建会话向导（选工作区 + 选 Agent 模式）、**会话置顶 / 重命名 / 归档 / 删除**、**图片与语音发送**（base64 upload action）、语音气泡、**上下文开关**（全不加入 / 全加入 / 仅最新 1 轮）、顶栏精简与模式徽章、DSH 同款图标、紫鲸图标；以及配合这些功能的命令、状态结构与测试。详细改动见 [CHANGELOG.md](CHANGELOG.md) 的 `1.2.0` 段。
 
 ## 安装
 

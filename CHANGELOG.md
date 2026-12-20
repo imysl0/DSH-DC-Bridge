@@ -1,6 +1,6 @@
 # Changelog
 
-This is a locally-maintained fork of `@soffits/dsh-deltachat-bot`, repackaged as `dsh-deltachat`. Feature history below is carried over from upstream `v0.2.0`; the runtime is unchanged.
+This is a fork of `@soffits/dsh-deltachat-bot` `v0.2.0` (MIT), repackaged as `dsh-deltachat` and named 紫鲸 / Purple Whale. Section `1.2.0` below lists the changes made in this fork (multi-chat shared sessions, the webxdc mini-app v2.x — image/voice upload, voice bubbles, session management, context switch and more); earlier sections are carried over from upstream.
 
 ## 1.2.0
 

@@ -4,7 +4,7 @@
 
 Use [Delta Chat](https://delta.chat) to reach sessions in your [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Within DSH, the plugin runs a Delta Chat bot: it creates its own chatmail address (end-to-end encrypted; no phone number or sign-up needed), keeps that address on several relays so it stays reachable when a relay goes down, and ties each Delta Chat chat to a DSH session. Message it just as you would in the Web UI; answers, files and images come back to you as messages.
 
-This is a locally-maintained fork of [`@soffits/dsh-deltachat-bot`](https://github.com/soffits/dsh-deltachat-bot) `v0.2.0` (MIT). The runtime is unchanged; only the package identity and the documentation are adapted. See `README.md` for the Chinese guide.
+This is a fork of [`@soffits/dsh-deltachat-bot`](https://github.com/soffits/dsh-deltachat-bot) `v0.2.0` (MIT), now named **Purple Whale (紫鲸)**. Upstream runtime and features are preserved and extended substantially: **several chats share one session** (and can switch while a turn is running); the **webxdc mini-app v2.x** — model / reasoning-effort / permission / context-usage icon chips, session & workspace picker, a new-session wizard (workspace + agent preset), **session pin / rename / archive / delete**, **picture and voice upload** (base64 upload action), voice bubbles, a **context switch** (leave out / bring back everything / latest turn only), the simplified top bar with a preset badge, DSH's own icons and the Purple Whale icon — plus the commands, state and tests behind them. See `CHANGELOG.md` section `1.2.0` for the details; `README.md` is the Chinese guide.
 
 ## Installation
 
