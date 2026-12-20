@@ -2,6 +2,12 @@
 
 This is a fork of `@soffits/dsh-deltachat-bot` `v0.2.0` (MIT), repackaged as `dsh-deltachat` and named 紫鲸 / Purple Whale. Section `1.2.0` below lists the changes made in this fork (multi-chat shared sessions, the webxdc mini-app v2.x — image/voice upload, voice bubbles, session management, context switch and more); earlier sections are carried over from upstream.
 
+## 1.4.0
+
+- **Mini-app v2.16 — DSH-style context and token usage**: the duplicate context ring in the composer's control row is gone. The bottom dock keeps one context button, now showing only the ring and percentage (no「上下文」label). Tapping it opens the DSH-style card:「上下文已用」percentage, `~used / window`, a three-colour usage bar and the system prompt / tool definitions / conversation messages breakdown. Occupancy uses DSH's `contextPressure` projection (`projectedTokens ?? pressureTokens`, `contextWindow`, rounded percent) and the rows use `contextBreakdown`, replacing the old last-request-only estimate.
+- **Token usage**: the bottom dock now also shows the cumulative provider token count with cache-hit percentage (database icon, e.g. `846M tok · 缓存命中 98%`), plus the session total cost from the token-cost plugin (e.g. `累计消费 ≈ ¥44.041`). Tapping the usage pill opens a「Token 用量」card with the exact total, cache-hit percent, uncached input, cache read, optional cache write and output token counts. The snapshot carries the new `contextPressure`, `contextBreakdown`, `tokenUsage` and compact `tokenCost` fields from the DSH projections.
+- **App name**: the webxdc manifest `name` is now the Chinese「紫鲸」; English docs and package metadata continue to use **Purple Whale**. The window title therefore becomes「紫鲸 – 聊天名」instead of「紫鲸 Purple Whale – 聊天名」.
+
 ## 1.3.2
 
 - **Mini-app v2.15 — access modes match DSH**: the four permission choices now use DSH's Chinese names — **仅可查看** (`read-only`), **工作区内修改** (`workspace-write`), **完全权限** (`danger-full-access`) and **自动审查** (`auto`, with DSH's `EXP` badge) — and show DSH's permission glyphs in the picker. The access-mode chip now uses the same medium-stroke glyph variant as DSH's composer trigger, and its tooltip, the plus-menu subtitle and the context/status rows use the Chinese name instead of the raw preset id.

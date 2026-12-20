@@ -18,7 +18,7 @@ import { runCommand, COMMANDS } from './commands.js'
 import { applyControl, controlFacts } from './controls.js'
 import { archivedSessionsInWorkspace, listWorkspaces, sessionsInWorkspace, sessionTitle } from './sessions.js'
 import { clip } from './text.js'
-import { usageLine } from './usage.js'
+import { formatMoney, usageLine } from './usage.js'
 import { voicePromptInfo } from './voice.js'
 import { readFile, stat } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -204,9 +204,9 @@ function localizedText(value) {
   return value.zh ?? value['zh-CN'] ?? value.en ?? Object.values(value).find((entry) => typeof entry === 'string') ?? ''
 }
 
-/** Current plan/goal/todo/timeline facts, all optional when a service is absent. */
+/** Current plan/goal/todo/timeline and usage facts, all optional when a service is absent. */
 function liveSessionSignals(ctx, agent) {
-  const result = { todos: [], timeline: [], plan: null, goal: null }
+  const result = { todos: [], timeline: [], plan: null, goal: null, contextPressure: null, contextBreakdown: null, tokenUsage: null, tokenCost: null }
   if (agent === undefined) return result
   try {
     const planMode = ctx.get('planMode')
@@ -225,7 +225,9 @@ function liveSessionSignals(ctx, agent) {
   } catch { /* same */ }
   try {
     const projections = ctx.get('sessionProjections')
-    const snapshot = projections?.getProjections?.(agent.session, ['todos', 'turnOutline', 'sessionStats', 'plan'])
+    const snapshot = projections?.getProjections?.(agent.session, [
+      'todos', 'turnOutline', 'sessionStats', 'plan', 'contextPressure', 'contextBreakdown', 'tokenUsage', 'tokenCost',
+    ])
     const values = snapshot?.values ?? {}
     if (result.plan === null && values.plan !== null && typeof values.plan === 'object' && typeof values.plan.active === 'boolean') {
       result.plan = { active: values.plan.active, ...(values.plan.pending === true ? { pending: true } : {}) }
@@ -249,6 +251,38 @@ function liveSessionSignals(ctx, agent) {
       response: clip(entry.response ?? '', 260),
     }))
     if (values.sessionStats !== null && typeof values.sessionStats === 'object') result.stats = values.sessionStats
+    const numberField = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined)
+    if (values.contextPressure !== null && typeof values.contextPressure === 'object') {
+      const pressure = {}
+      for (const key of ['pressureTokens', 'projectedTokens', 'contextWindow']) {
+        const value = numberField(values.contextPressure[key])
+        if (value !== undefined) pressure[key] = value
+      }
+      if (Object.keys(pressure).length > 0) result.contextPressure = pressure
+    }
+    if (values.contextBreakdown !== null && typeof values.contextBreakdown === 'object') {
+      const breakdown = {}
+      for (const key of ['systemTokens', 'toolsTokens', 'messageTokens']) {
+        const value = numberField(values.contextBreakdown[key])
+        if (value !== undefined) breakdown[key] = value
+      }
+      if (Object.keys(breakdown).length > 0) result.contextBreakdown = breakdown
+    }
+    if (values.tokenUsage !== null && typeof values.tokenUsage === 'object') {
+      const usage = {}
+      for (const key of ['uncachedInputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens']) {
+        const value = numberField(values.tokenUsage[key])
+        if (value !== undefined) usage[key] = value
+      }
+      if (Object.keys(usage).length > 0) result.tokenUsage = usage
+    }
+    if (values.tokenCost !== null && typeof values.tokenCost === 'object') {
+      const amount = numberField(values.tokenCost.amount)
+      if (amount !== undefined && amount > 0) {
+        const currency = values.tokenCost.currency === 'USD' ? 'USD' : 'CNY'
+        result.tokenCost = { amount, currency, text: formatMoney(amount, currency) }
+      }
+    }
   } catch { /* projections are optional */ }
   return result
 }
@@ -575,6 +609,10 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
       todos: signals.todos,
       timeline: signals.timeline,
       ...(signals.stats === undefined ? {} : { stats: signals.stats }),
+      ...(signals.contextPressure === null ? {} : { contextPressure: signals.contextPressure }),
+      ...(signals.contextBreakdown === null ? {} : { contextBreakdown: signals.contextBreakdown }),
+      ...(signals.tokenUsage === null ? {} : { tokenUsage: signals.tokenUsage }),
+      ...(signals.tokenCost === null ? {} : { tokenCost: signals.tokenCost }),
       capabilities,
       ...(pluginView === undefined ? {} : { plugins: pluginView }),
       presets: roster,

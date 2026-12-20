@@ -674,6 +674,32 @@
   .about-body b { color: var(--text); }
   .about-body p { margin: 0 0 8px; }
 
+  #sheet.metric { left: 10px; right: 10px; bottom: 8px; max-height: 72%; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+  #sheet.metric #sheet-head { display: none; }
+  #sheet.metric #sheet-body { position: relative; }
+  .metric-close { position: absolute; top: 7px; right: 7px; width: 26px; height: 26px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: 18px; line-height: 24px; z-index: 2; }
+  .metric-panel { padding: 14px 16px 15px; }
+  .metric-head { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding-right: 24px; }
+  .metric-title { color: var(--muted); font-size: 12px; }
+  .metric-pct { color: var(--text); font-size: 15px; font-weight: 600; }
+  .metric-total { color: var(--text); font-size: 13px; font-weight: 500; white-space: nowrap; }
+  .metric-figures { margin-left: auto; color: var(--text); font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .metric-bar { display: flex; gap: 1px; height: 4px; border-radius: 999px; overflow: hidden; background: var(--chip-bg); margin: 10px 0 12px; }
+  .metric-seg { flex: none; height: 100%; min-width: 2px; border-radius: 1px; background: var(--muted); }
+  .metric-seg.system { background: #a9acb2; }
+  .metric-seg.tools { background: #8b6cf6; }
+  .metric-seg.messages { background: #4f8cff; }
+  .metric-rows { margin: 6px 0 0; }
+  .metric-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 3px 0; font-size: 12px; }
+  .metric-row .k { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+  .metric-row .v { color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .metric-swatch { display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--muted); }
+  .metric-swatch.system { background: #a9acb2; }
+  .metric-swatch.tools { background: #8b6cf6; }
+  .metric-swatch.messages { background: #4f8cff; }
+  .metric-usage-title { display: flex; align-items: baseline; gap: 8px; padding-right: 24px; margin-bottom: 8px; }
+  .metric-usage-title .metric-name { color: var(--text); font-size: 15px; font-weight: 600; }
+
   /* ---------- 头像：A 版半圆缺口（圆角 R6） ---------- */
   #chat-main { padding-top: 9px; }
   .msg.pw-ga { margin-top: 22px; }
@@ -791,16 +817,22 @@
   #composer-tools #btn-send .ic { width: 18px; height: 18px; }
   #composer-tools #btn-send.stop { background: var(--primary); }
   #composer-dock {
-    display: flex; justify-content: space-between; align-items: center; min-height: 16px;
-    padding: 1px 16px 0; color: var(--muted); font-size: 10.5px; line-height: 1.3;
+    display: flex; align-items: center; gap: 8px; min-height: 18px;
+    padding: 2px 8px 0; color: var(--muted); font-size: 10.5px; line-height: 1.3;
     font-variant-numeric: tabular-nums;
   }
-  #dock-live { display: inline-flex; align-items: center; gap: 5px; color: var(--primary); }
+  #dock-live { flex: none; display: inline-flex; align-items: center; gap: 5px; color: var(--primary); padding-left: 8px; white-space: nowrap; }
   .dock-live-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: breath 1.1s ease-in-out infinite; }
-  #dock-context { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; white-space: nowrap; }
-  #dock-context-ico { display: inline-flex; width: 13px; height: 13px; }
-  #dock-context-ico .ic { width: 13px; height: 13px; }
-  #dock-context b { color: var(--text); font-weight: 600; }
+  #dock-stats { margin-left: auto; min-width: 0; display: flex; align-items: center; gap: 1px; }
+  .dock-stat { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; color: var(--muted); font: inherit; line-height: inherit; padding: 2px 6px; border-radius: 8px; white-space: nowrap; cursor: pointer; }
+  .dock-stat:active { background: var(--chip-bg); }
+  .dock-stat .ic { width: 13px; height: 13px; }
+  #dock-usage { min-width: 0; overflow: hidden; }
+  #dock-usage-text { overflow: hidden; text-overflow: ellipsis; }
+  #dock-cost { flex: none; padding: 0 4px; white-space: nowrap; }
+  #dock-context { flex: none; }
+  #dock-context-ico { display: inline-flex; width: 14px; height: 14px; }
+  #dock-context-ico .ic { width: 14px; height: 14px; }
 
   #staged { display: flex; align-items: center; gap: 8px; padding: 3px 3px 5px; overflow-x: auto; }
   .staged-thumb { width: 50px; height: 50px; flex: none; border: 1px solid var(--border); border-radius: 13px; overflow: hidden; position: relative; background: var(--chip-bg); }
@@ -925,7 +957,6 @@
           <button class="chip" id="chip-model" data-chip="model" type="button" title="模型"><span class="chip-ico" id="chip-model-icon"></span><span class="chip-caret"></span></button>
           <button class="chip" id="chip-effort" data-chip="effort" type="button" title="推理强度"><span class="chip-ico" id="chip-effort-icon"></span></button>
           <button class="chip" id="chip-mode" data-chip="mode" type="button" title="访问模式"><span class="chip-ico" id="chip-mode-icon"></span></button>
-          <button class="chip" id="chip-context" data-chip="context" type="button" title="上下文"><span class="chip-ico" id="chip-context-icon"></span></button>
           <button class="chip" id="chip-ctxtoggle" data-chip="ctxtoggle" type="button" title="上下文开关" hidden><span class="chip-ico" id="chip-ctxtoggle-icon"></span></button>
           <button id="btn-mic" class="tool-btn" type="button" aria-label="语音" title="语音"></button>
           <button id="btn-send" aria-label="发送" title="发送" disabled></button>
@@ -934,7 +965,11 @@
     </div>
     <div id="composer-dock">
       <span id="dock-live" hidden><span class="dock-live-dot"></span>运行中</span>
-      <span id="dock-context"><span id="dock-context-ico"></span><span>上下文 <b id="dock-context-pct"></b> · <span id="dock-context-tokens"></span></span></span>
+      <span id="dock-stats">
+        <button class="dock-stat" id="dock-usage" type="button" aria-label="Token 用量" title="Token 用量" aria-haspopup="dialog" hidden><span id="dock-usage-ico"></span><span id="dock-usage-text"></span></button>
+        <span id="dock-cost" hidden></span>
+        <button class="dock-stat" id="dock-context" type="button" aria-label="上下文已用" title="上下文已用" aria-haspopup="dialog" hidden><span id="dock-context-ico"></span><span id="dock-context-pct"></span></button>
+      </span>
     </div>
     <input id="file-image" type="file" accept="image/*" hidden />
     <input id="file-audio" type="file" accept="audio/*" hidden />
@@ -981,7 +1016,7 @@
   var STORAGE_KEY = 'dsh-xdc-state';
   var ACK_TIMEOUT_1 = 6000;
   var ACK_TIMEOUT_2 = 6000;
-  var VERSION = 'v2.15';
+  var VERSION = 'v2.16';
 
   /* DSH 图标的 SVG artwork（取自安装的 dsh-client-ui-primitives，SVG 内联）。 */
   var ICONS = {
@@ -1067,8 +1102,13 @@
     drawerPlugins: document.getElementById('drawer-plugins'),
     drawerSettings: document.getElementById('drawer-settings'),
     dockLive: document.getElementById('dock-live'),
+    dockStats: document.getElementById('dock-stats'),
+    dockUsage: document.getElementById('dock-usage'),
+    dockUsageIco: document.getElementById('dock-usage-ico'),
+    dockUsageText: document.getElementById('dock-usage-text'),
+    dockCost: document.getElementById('dock-cost'),
+    dockContext: document.getElementById('dock-context'),
     dockContextPct: document.getElementById('dock-context-pct'),
-    dockContextTokens: document.getElementById('dock-context-tokens'),
     sheet: document.getElementById('sheet'),
     sheetMask: document.getElementById('sheet-mask'),
     sheetTitle: document.getElementById('sheet-title'),
@@ -1078,7 +1118,6 @@
     chipModel: document.getElementById('chip-model'),
     chipEffort: document.getElementById('chip-effort'),
     chipMode: document.getElementById('chip-mode'),
-    chipContext: document.getElementById('chip-context'),
     chipCtxToggle: document.getElementById('chip-ctxtoggle'),
     plus: document.getElementById('btn-plus'),
     attach: document.getElementById('btn-attach'),
@@ -1154,17 +1193,17 @@
     return medium ? svg.replace('stroke-width="1"', 'stroke-width="1.3"') : svg;
   }
 
-  /** 上下文用量环：和 DSH 的 ContextMeter 同形的圆环，只是不显示百分数字。 */
+  /** 上下文用量环：和 DSH ContextMeter 同形的圆环（14px，2px 圆帽）。 */
   function contextIcon(context) {
     var pct = 0;
     if (context && typeof context.windowSize === 'number' && context.windowSize > 0 && typeof context.used === 'number') {
-      pct = Math.max(0, Math.min(100, context.used / context.windowSize * 100));
+      pct = Math.max(0, Math.min(100, Math.round(context.used / context.windowSize * 100)));
     }
-    var r = 5.75;
+    var r = 5.5;
     var c = 2 * Math.PI * r;
-    return '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true" fill="none">' +
-      '<circle cx="8" cy="8" r="' + r + '" stroke="currentColor" stroke-opacity="0.25" stroke-width="1.5"></circle>' +
-      '<circle cx="8" cy="8" r="' + r + '" stroke="currentColor" stroke-width="1.5" stroke-dasharray="' + (c * pct / 100).toFixed(2) + ' ' + c.toFixed(2) + '" transform="rotate(-90 8 8)"></circle>' +
+    return '<svg class="ic" viewBox="0 0 14 14" aria-hidden="true" fill="none">' +
+      '<circle cx="7" cy="7" r="' + r + '" stroke="currentColor" stroke-opacity="0.25" stroke-width="2"></circle>' +
+      '<circle cx="7" cy="7" r="' + r + '" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="' + (c * pct / 100).toFixed(2) + ' ' + c.toFixed(2) + '" transform="rotate(-90 7 7)"></circle>' +
       '</svg>';
   }
 
@@ -1767,16 +1806,29 @@
   }
 
   function renderComposerDock() {
-    var c = state && state.controls;
-    var context = c && c.context;
-    var pctText = '?';
-    if (context && typeof context.used === 'number' && typeof context.windowSize === 'number' && context.windowSize > 0) {
-      var pct = context.used / context.windowSize * 100;
-      pctText = (pct < 0.1 ? pct.toFixed(2) : String(Math.round(pct * 10) / 10)) + '%';
+    var occupancy = contextOccupancy();
+    el.dockContext.hidden = !occupancy;
+    if (occupancy) {
+      el.dockContextPct.textContent = occupancy.percent + '%';
+      document.getElementById('dock-context-ico').innerHTML = contextIcon({ used: occupancy.usedTokens, windowSize: occupancy.contextWindow });
+      var contextLabel = '上下文已用 ' + occupancy.percent + '%';
+      el.dockContext.title = contextLabel + '（~' + fmtTokens(occupancy.usedTokens) + ' / ' + fmtTokens(occupancy.contextWindow) + '）';
+      el.dockContext.setAttribute('aria-label', contextLabel);
     }
-    el.dockContextPct.textContent = pctText;
-    el.dockContextTokens.textContent = contextShort(context);
-    document.getElementById('dock-context-ico').innerHTML = contextIcon(context);
+    var usage = tokenUsageSummary();
+    el.dockUsage.hidden = !usage;
+    if (usage) {
+      el.dockUsageIco.innerHTML = icon('data');
+      var usageText = fmtTokens(usage.totalTokens) + ' tok';
+      if (usage.cacheHitPercent !== null) usageText += ' · 缓存命中 ' + usage.cacheHitPercent + '%';
+      el.dockUsageText.textContent = usageText;
+      el.dockUsage.title = 'Token 用量';
+      el.dockUsage.setAttribute('aria-label', 'Token 用量：' + usageText);
+    }
+    var cost = state && state.tokenCost;
+    var hasCost = !!(cost && typeof cost.text === 'string' && cost.text.length > 0);
+    el.dockCost.hidden = !hasCost;
+    if (hasCost) el.dockCost.textContent = '累计消费 ' + cost.text;
     var busy = !!(state && state.session && state.session.busy);
     el.dockLive.hidden = !busy;
     var busyMode = state && state.settings && state.settings.busyMessages === 'queue' ? 'queue' : 'steer';
@@ -1820,10 +1872,15 @@
   }
 
   function fmtTokens(n) {
-    if (typeof n !== 'number' || !isFinite(n) || n <= 0) return '?';
-    if (n >= 1000000) return Math.round(n / 100000) / 10 + 'M';
-    if (n >= 1000) return Math.round(n / 100) / 10 + 'k';
-    return String(n);
+    if (typeof n !== 'number' || !isFinite(n) || n < 0) return '?';
+    if (n < 1000) return String(Math.round(n));
+    var scaled = n < 1000000 ? n / 1000 : n / 1000000;
+    var text = scaled >= 100 ? String(Math.round(scaled)) : String(Math.round(scaled * 10) / 10).replace(/\.0$/, '');
+    return text + (n < 1000000 ? 'K' : 'M');
+  }
+
+  function fmtExactTokens(n) {
+    return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   }
 
   function contextShort(context) {
@@ -1832,25 +1889,55 @@
     return (context.used == null ? '?' : fmtTokens(context.used)) + ' / ' + (context.windowSize == null ? '?' : fmtTokens(context.windowSize));
   }
 
+  /** The same occupancy calculation as DSH's ContextMeter. */
+  function contextOccupancy() {
+    var pressure = state && state.contextPressure;
+    if (pressure && typeof pressure === 'object') {
+      var used = typeof pressure.projectedTokens === 'number' ? pressure.projectedTokens
+        : (typeof pressure.pressureTokens === 'number' ? pressure.pressureTokens : null);
+      if (used !== null && typeof pressure.contextWindow === 'number' && pressure.contextWindow > 0) {
+        return { percent: Math.min(100, Math.round(used / pressure.contextWindow * 100)), usedTokens: used, contextWindow: pressure.contextWindow };
+      }
+    }
+    var legacy = state && state.controls && state.controls.context;
+    if (legacy && typeof legacy.used === 'number' && typeof legacy.windowSize === 'number' && legacy.windowSize > 0) {
+      return { percent: Math.min(100, Math.round(legacy.used / legacy.windowSize * 100)), usedTokens: legacy.used, contextWindow: legacy.windowSize };
+    }
+    return null;
+  }
+
+  /** Cumulative provider-reported token usage, shaped like DSH's tokenUsage projection. */
+  function tokenUsageSummary() {
+    var usage = state && state.tokenUsage;
+    if (!usage || typeof usage !== 'object') return null;
+    var uncached = typeof usage.uncachedInputTokens === 'number' ? usage.uncachedInputTokens : 0;
+    var cacheRead = typeof usage.cacheReadTokens === 'number' ? usage.cacheReadTokens : 0;
+    var cacheWrite = typeof usage.cacheWriteTokens === 'number' ? usage.cacheWriteTokens : 0;
+    var output = typeof usage.outputTokens === 'number' ? usage.outputTokens : 0;
+    var billedInput = uncached + cacheRead + cacheWrite;
+    if (billedInput === 0 && output === 0) return null;
+    return {
+      uncachedInputTokens: uncached, cacheReadTokens: cacheRead, cacheWriteTokens: cacheWrite, outputTokens: output,
+      billedInputTokens: billedInput, totalTokens: billedInput + output,
+      cacheHitPercent: billedInput > 0 ? Math.round(cacheRead / billedInput * 100) : null,
+    };
+  }
+
   function renderChips() {
     var c = state && state.controls;
     document.getElementById('chip-model-icon').innerHTML = icon('data');
     document.getElementById('chip-effort-icon').innerHTML = icon('think');
     document.getElementById('chip-mode-icon').innerHTML = permissionIcon(c && c.mode ? c.mode.value : null, true);
-    document.getElementById('chip-context-icon').innerHTML = contextIcon(c ? c.context : null);
     document.getElementById('chip-ctxtoggle-icon').innerHTML = icon('context-injection');
     var modelTitle = '模型：' + (c && c.model ? c.model.name : '未选择');
     var effortTitle = '推理强度：' + (c && c.effort ? c.effort.name : '默认');
     var modeTitle = '访问模式：' + (c && c.mode ? permissionName(c.mode.value, c.mode.name) : '?');
-    var contextTitle = '上下文：' + (c ? contextShort(c.context) : '未知');
     el.chipModel.title = modelTitle;
     el.chipModel.setAttribute('aria-label', modelTitle);
     el.chipEffort.title = effortTitle;
     el.chipEffort.setAttribute('aria-label', effortTitle);
     el.chipMode.title = modeTitle;
     el.chipMode.setAttribute('aria-label', modeTitle);
-    el.chipContext.title = contextTitle;
-    el.chipContext.setAttribute('aria-label', contextTitle);
     var presetId = state && state.session && state.session.preset ? state.session.preset.id : null;
     var contextOff = state && state.context && state.context.off === true;
     el.chipCtxToggle.hidden = presetId !== 'chat';
@@ -1978,6 +2065,8 @@
     if (sheet.kind === 'goal') return '目标';
     if (sheet.kind === 'compact-confirm') return '压缩上下文';
     if (sheet.kind === 'plugin-confirm') return sheet.op === 'install' ? '安装插件' : (sheet.enabled ? '启用插件' : '停用插件');
+    if (sheet.kind === 'context-usage') return '上下文已用';
+    if (sheet.kind === 'token-usage') return 'Token 用量';
     if (sheet.kind === 'model') return '选择模型';
     if (sheet.kind === 'models') {
       var c0 = state && state.controls;
@@ -2221,6 +2310,58 @@
     return html;
   }
 
+  function contextUsageHtml() {
+    var occupancy = contextOccupancy();
+    if (!occupancy) return '<div class="metric-panel"><div class="sheet-empty">暂无上下文数据</div></div>';
+    var breakdown = state && state.contextBreakdown;
+    var defs = [
+      { key: 'systemTokens', label: '系统提示词', color: 'system' },
+      { key: 'toolsTokens', label: '工具定义', color: 'tools' },
+      { key: 'messageTokens', label: '对话消息', color: 'messages' },
+    ];
+    var total = 0;
+    if (breakdown) for (var i = 0; i < defs.length; i++) total += typeof breakdown[defs[i].key] === 'number' ? breakdown[defs[i].key] : 0;
+    var bar = '';
+    if (breakdown && total > 0) {
+      for (var j = 0; j < defs.length; j++) {
+        var amount = typeof breakdown[defs[j].key] === 'number' ? breakdown[defs[j].key] : 0;
+        var width = occupancy.percent * amount / total;
+        if (width > 0) bar += '<span class="metric-seg ' + defs[j].color + '" style="width:' + width.toFixed(3) + '%"></span>';
+      }
+    } else {
+      bar = '<span class="metric-seg" style="width:' + occupancy.percent + '%"></span>';
+    }
+    var rows = '';
+    if (breakdown) {
+      for (var k = 0; k < defs.length; k++) {
+        var value = typeof breakdown[defs[k].key] === 'number' ? breakdown[defs[k].key] : 0;
+        rows += '<div class="metric-row"><span class="k"><span class="metric-swatch ' + defs[k].color + '"></span>' + defs[k].label + '</span><span class="v">~' + esc(fmtTokens(value)) + '</span></div>';
+      }
+    }
+    return '<div class="metric-panel">' +
+      '<button class="metric-close" type="button" data-act="close" aria-label="关闭">×</button>' +
+      '<div class="metric-head"><span class="metric-title">上下文已用</span><span class="metric-pct">' + occupancy.percent + '%</span>' +
+      '<span class="metric-figures">~' + esc(fmtTokens(occupancy.usedTokens)) + ' / ' + esc(fmtTokens(occupancy.contextWindow)) + '</span></div>' +
+      '<div class="metric-bar">' + bar + '</div>' +
+      (rows ? '<div class="metric-rows">' + rows + '</div>' : '') +
+      '</div>';
+  }
+
+  function tokenUsageHtml() {
+    var usage = tokenUsageSummary();
+    if (!usage) return '<div class="metric-panel"><div class="sheet-empty">还没有 Token 用量。</div></div>';
+    var rows = '';
+    if (usage.cacheHitPercent !== null) rows += '<div class="metric-row"><span class="k">缓存命中</span><span class="v">' + usage.cacheHitPercent + '%</span></div>';
+    rows += '<div class="metric-row"><span class="k">未缓存输入</span><span class="v">' + fmtExactTokens(usage.uncachedInputTokens) + ' tok</span></div>';
+    rows += '<div class="metric-row"><span class="k">缓存读取</span><span class="v">' + fmtExactTokens(usage.cacheReadTokens) + ' tok</span></div>';
+    if (usage.cacheWriteTokens !== 0) rows += '<div class="metric-row"><span class="k">缓存写入</span><span class="v">' + fmtExactTokens(usage.cacheWriteTokens) + ' tok</span></div>';
+    rows += '<div class="metric-row"><span class="k">输出</span><span class="v">' + fmtExactTokens(usage.outputTokens) + ' tok</span></div>';
+    return '<div class="metric-panel">' +
+      '<button class="metric-close" type="button" data-act="close" aria-label="关闭">×</button>' +
+      '<div class="metric-usage-title"><span class="metric-name">Token 用量</span><span class="metric-figures">' + fmtExactTokens(usage.totalTokens) + ' tok</span></div>' +
+      '<div class="metric-rows">' + rows + '</div></div>';
+  }
+
   function fmtUptime(seconds) {
     if (typeof seconds !== 'number' || !isFinite(seconds) || seconds < 0) return '?';
     var m = Math.floor(seconds / 60);
@@ -2401,6 +2542,7 @@
     el.sheetTitle.textContent = sheetTitle();
     el.sheetBack.style.visibility = sheet.kind === 'models' ? 'visible' : 'hidden';
     el.sheet.classList.toggle('tall', sheet.kind === 'plugins' || sheet.kind === 'settings' || sheet.kind === 'timeline' || sheet.kind === 'goal');
+    el.sheet.classList.toggle('metric', sheet.kind === 'context-usage' || sheet.kind === 'token-usage');
     var keep = el.sheetBody.scrollTop;
     if (sheet.kind === 'menu') el.sheetBody.innerHTML = menuHtml();
     else if (sheet.kind === 'more') el.sheetBody.innerHTML = moreMenuHtml();
@@ -2415,6 +2557,8 @@
     else if (sheet.kind === 'effort') el.sheetBody.innerHTML = effortHtml();
     else if (sheet.kind === 'mode') el.sheetBody.innerHTML = modeHtml();
     else if (sheet.kind === 'context') el.sheetBody.innerHTML = contextHtml();
+    else if (sheet.kind === 'context-usage') el.sheetBody.innerHTML = contextUsageHtml();
+    else if (sheet.kind === 'token-usage') el.sheetBody.innerHTML = tokenUsageHtml();
     else if (sheet.kind === 'status') el.sheetBody.innerHTML = statusHtml();
     else if (sheet.kind === 'delivery') el.sheetBody.innerHTML = deliveryHtml();
     else if (sheet.kind === 'about') el.sheetBody.innerHTML = aboutHtml();
@@ -3028,6 +3172,14 @@
         openSheet({ kind: kind });
       });
     }
+    el.dockContext.addEventListener('click', function () {
+      if (!state || !contextOccupancy()) return;
+      openSheet({ kind: 'context-usage' });
+    });
+    el.dockUsage.addEventListener('click', function () {
+      if (!state || !tokenUsageSummary()) return;
+      openSheet({ kind: 'token-usage' });
+    });
 
     el.sessionsBody.addEventListener('click', function (e) {
       var t = e.target;

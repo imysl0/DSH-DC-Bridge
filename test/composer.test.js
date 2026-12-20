@@ -71,3 +71,17 @@ test('access modes use DSH\'s Chinese labels and permission glyphs', () => {
   assert.match(html, /permissionName\(c\.mode\.value, c\.mode\.name\)/)
   assert.match(html, /\.so-badge \{/)
 })
+
+test('the bottom dock owns the clickable context meter and token usage', () => {
+  assert.ok(!html.includes('id="chip-context"'), 'the duplicate composer context chip is gone')
+  assert.match(html, /id="dock-usage"[\s\S]*?id="dock-cost"[\s\S]*?id="dock-context"/)
+  assert.match(html, /id="dock-context"[^>]*><span id="dock-context-ico"><\/span><span id="dock-context-pct"><\/span><\/button>/)
+  assert.ok(!/id="dock-context"[^>]*>.*上下文/.test(html.slice(html.indexOf('id="composer-dock"'), html.indexOf('id="file-image"'))), 'the dock button has no 上下文 label')
+  assert.match(html, /el\.dockContext\.addEventListener\('click'[\s\S]*?kind: 'context-usage'/)
+  assert.match(html, /el\.dockUsage\.addEventListener\('click'[\s\S]*?kind: 'token-usage'/)
+  assert.match(html, /function contextUsageHtml\(\)/)
+  assert.match(html, /function tokenUsageHtml\(\)/)
+  assert.match(html, /state\.contextPressure/)
+  assert.match(html, /state\.tokenCost/)
+  assert.match(html, /\.metric-swatch\.system|\.metric-seg\.system/)
+})

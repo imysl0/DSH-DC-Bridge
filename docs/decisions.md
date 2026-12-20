@@ -107,3 +107,6 @@
 - 小程序图片与插件（v2.13）：图片缩略图用 attachments.readImageRequest 生成（最多 4 张、总字符预算 30k），全量快照仍受 90KB 限制；插件页通过宿主 pluginManager 的 listBundles/setBundleEnabled/installBundle，只接受目录中提供的 spec，并保护 dsh-deltachat 自身与 build-script 审批。
 - 插件确认（v1.3.1）：插件页的启用/停用、安装均为两步操作——第一下打开确认弹层（说明插件与热重载影响），第二下确认才发送 action；不会自动同意构建脚本或绕过 DSH 的版本约束。
 - 权限选项文案（v1.3.2）：小程序不再显示 permission preset 的原始 id，按 DSH 的四个标准值映射中文（仅可查看 / 工作区内修改 / 完全权限 / 自动审查，自动审查带 EXP 徽标），并使用 DSH permission-presets UI 的四个 PermissionIcon 路径（菜单 regular 1px，触发 chip medium 1.3px）。未知自定义 preset 仍回退到宿主提供的 name。
+- 上下文/Token 用量（v1.4.0）：去掉输入卡片底行的第二个上下文圈；底部 dock 唯一保留的是「圆环 + 百分比」按钮，不显示「上下文」。占用率按 DSH ContextMeter：取 contextPressure 的 projectedTokens ?? pressureTokens / contextWindow 后四舍五入；详情读取 contextBreakdown（系统提示词 / 工具定义 / 对话消息）。
+- Token 用量（v1.4.0）：snapshot 新增 DSH 的 tokenUsage 与 contextPressure/contextBreakdown；底部另显示 tokenUsage 汇总（缓存命中百分比）与 tokenCost 的会话累计消费，点击 Token 用量打开精确总量/未缓存输入/缓存读取/缓存写入(非0才显示)/输出。只传 tokenCost 的摘要 {amount,currency,text}，不把其 days/hours 账本塞进 90KB 快照。
+- Manifest 名称（v1.4.0）：webxdc `name` 改为中文「紫鲸」；Delta Chat 的窗口标题由 manifest.name + 聊天名拼成，不再有「Purple Whale」。英文文档与 npm 描述继续使用 Purple Whale。
