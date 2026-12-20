@@ -56,6 +56,7 @@ export function makeDeltaChat() {
   const messages = new Map()
   const chats = new Map([[10, { id: 10, name: 'Test Person', chatType: 'Single', isContactRequest: false, isDeviceChat: false, contacts: [11] }]])
   const vcards = new Map([[11, TESTER_VCARD], [12, 'BEGIN:VCARD\nEND:VCARD\n']])
+  const transports = [{ addr: 'bot@relay.example' }, { addr: 'bot@other.example' }]
   let nextId = 100
   const events = emitter()
   const handlers = {
@@ -83,7 +84,21 @@ export function makeDeltaChat() {
     getConfig: async () => 'bot@relay.example',
     getChatSecurejoinQrCode: async () => 'https://i.delta.chat/#INVITE',
     createQrSvg: async () => '<svg/>',
-    listTransports: async () => [{ addr: 'bot@relay.example' }, { addr: 'bot@other.example' }],
+    listTransports: async () => transports.map((transport) => ({ ...transport })),
+    addTransportFromQr: async (_account, qr) => {
+      const domain = String(qr).replace(/^dcaccount:/iu, '').toLowerCase()
+      if (!transports.some((transport) => String(transport.addr).split('@')[1] === domain)) {
+        transports.push({ addr: `bot@${domain}` })
+      }
+      return null
+    },
+    deleteTransport: async (_account, address) => {
+      if (transports.length <= 1) throw new Error('Cannot remove the last transport')
+      const index = transports.findIndex((transport) => transport.addr === address)
+      if (index < 0) throw new Error(`no transport ${address}`)
+      transports.splice(index, 1)
+      return null
+    },
     getConnectivity: async () => 4000,
     createGroupChat: async (_account, name) => {
       const id = nextId++

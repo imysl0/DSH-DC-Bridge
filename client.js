@@ -19,6 +19,7 @@ window.__ModuleLoader__.load({
     const PASSWORD_REF = 'DELTACHAT_ACCOUNT_PASSWORD'
     const STATUS_PATH = '/dsh-deltachat/status'
     const RESET_PATH = '/dsh-deltachat/account/reset'
+    const RELAYS_PATH = '/dsh-deltachat/relays'
 
     const zh = {
       nav: 'Delta Chat',
@@ -35,6 +36,13 @@ window.__ModuleLoader__.load({
       },
       address: '地址',
       relaysLabel: '中继',
+      edit: '修改',
+      relaysEditTitle: '修改中继',
+      relaysEditHint: '添加或删除这个账号正在使用的中继；最后一个中继不能删除。',
+      relayLast: '最后一个中继不能删除。',
+      relayDuplicate: '这个中继已经在列表中了。',
+      relayDomainInvalid: '请输入中继域名，例如 cm.project26.cc。',
+      relayFailed: '中继修改失败：',
       connectivity: '连接',
       connected: '已连接', connecting: '连接中', offline: '离线', unknown: '未知',
       allowedCount: '已授权',
@@ -126,6 +134,13 @@ window.__ModuleLoader__.load({
       },
       address: 'Address',
       relaysLabel: 'Relays',
+      edit: 'Edit',
+      relaysEditTitle: 'Edit relays',
+      relaysEditHint: 'Add or remove relays used by this account. The last relay cannot be removed.',
+      relayLast: 'The last relay cannot be removed.',
+      relayDuplicate: 'That relay is already in the list.',
+      relayDomainInvalid: 'Enter a relay domain, for example cm.project26.cc.',
+      relayFailed: 'Relay change failed: ',
       connectivity: 'Connectivity',
       connected: 'Connected', connecting: 'Connecting', offline: 'Offline', unknown: 'Unknown',
       allowedCount: 'Allowed',
@@ -475,12 +490,22 @@ window.__ModuleLoader__.load({
           const { config, status, credInfo, draft, setDraft, busy, notice, error } = bot
           const [resetArmed, setResetArmed] = React.useState(false)
           const [qrOpen, setQrOpen] = React.useState(false)
+          const [relaysOpen, setRelaysOpen] = React.useState(false)
+          const [relayInput, setRelayInput] = React.useState('')
+          const [relayBusy, setRelayBusy] = React.useState(false)
+          const [relayError, setRelayError] = React.useState('')
           React.useEffect(() => {
             if (!qrOpen) return undefined
             const onKey = (event) => { if (event.key === 'Escape') setQrOpen(false) }
             window.addEventListener('keydown', onKey)
             return () => window.removeEventListener('keydown', onKey)
           }, [qrOpen])
+          React.useEffect(() => {
+            if (!relaysOpen) return undefined
+            const onKey = (event) => { if (event.key === 'Escape' && !relayBusy) setRelaysOpen(false) }
+            window.addEventListener('keydown', onKey)
+            return () => window.removeEventListener('keydown', onKey)
+          }, [relaysOpen, relayBusy])
           const configuredMode = config?.value?.accountMode === 'manual' ? 'manual' : 'relay'
           const [modeChoice, setModeChoice] = React.useState(null)
           const mode = modeChoice ?? configuredMode
@@ -497,6 +522,76 @@ window.__ModuleLoader__.load({
           const connectivity = typeof status?.connectivity === 'number'
             ? (status.connectivity >= 4000 ? t('connected') : status.connectivity >= 3000 ? t('connecting') : status.connectivity >= 2000 ? t('connecting') : t('offline'))
             : t('unknown')
+          const activeRelays = Array.isArray(status?.relays) ? status.relays.map((address) => String(address)) : []
+          const relayDomainOf = (address) => {
+            const text = String(address ?? '').trim().toLowerCase()
+            const at = text.lastIndexOf('@')
+            return at >= 0 ? text.slice(at + 1) : text
+          }
+
+          /**
+           * Apply one relay change to the running Delta Chat profile through the
+           * loopback route, then merge that change into the persisted config.
+           */
+          const changeRelay = async (payload) => {
+            if (relayBusy) return false
+            setRelayBusy(true)
+            setRelayError('')
+            try {
+              const response = await fetch(RELAYS_PATH, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify(payload),
+              })
+              const body = await response.json().catch(() => ({}))
+              if (!response.ok || body.ok !== true) throw new Error(body.error ?? `HTTP ${response.status}`)
+              const actual = Array.isArray(body.relays) ? body.relays.map((address) => String(address)) : []
+              const previous = Array.isArray(config?.value?.relays)
+                ? config.value.relays.map((value) => String(value).trim().toLowerCase()).filter((value) => value.length > 0)
+                : null
+              if (previous !== null) {
+                let next = previous
+                if (payload.op === 'add') {
+                  next = [...new Set([...previous, payload.relay])]
+                } else {
+                  const domain = relayDomainOf(payload.addr)
+                  if (!actual.some((address) => relayDomainOf(address) === domain)) {
+                    next = previous.filter((value) => value !== domain)
+                  }
+                }
+                if (next.join('\n') !== previous.join('\n')) await bot.saveConfig({ relays: next })
+              }
+              await bot.loadStatus()
+              if (payload.op === 'add') setRelayInput('')
+              return true
+            } catch (caught) {
+              setRelayError(`${t('relayFailed')}${messageOf(caught)}`)
+              return false
+            } finally {
+              setRelayBusy(false)
+            }
+          }
+
+          const addRelay = () => {
+            const domain = String(relayInput).trim().toLowerCase()
+            if (!/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/u.test(domain)) {
+              setRelayError(t('relayDomainInvalid'))
+              return
+            }
+            if (activeRelays.some((address) => relayDomainOf(address) === domain)) {
+              setRelayError(t('relayDuplicate'))
+              return
+            }
+            void changeRelay({ op: 'add', relay: domain })
+          }
+
+          const removeRelay = (address) => {
+            if (activeRelays.length <= 1) {
+              setRelayError(t('relayLast'))
+              return
+            }
+            void changeRelay({ op: 'remove', addr: address })
+          }
 
           const saveRelays = () => {
             const list = bot.relays.split('\n').map((line) => line.trim().toLowerCase()).filter((line) => line.length > 0)
@@ -629,7 +724,18 @@ window.__ModuleLoader__.load({
                   status.detail ? h('div', { style: css.muted }, status.detail) : null,
                   status.primary ? fact(t('address'), status.primary) : null,
                   Array.isArray(status.relays) && status.relays.length > 0
-                    ? fact(t('relaysLabel'), status.relays.map((addr) => String(addr).split('@')[1] ?? addr).join(', '))
+                    ? h('div', { style: css.row },
+                      h('span', { style: css.label }, t('relaysLabel')),
+                      h('span', { style: { ...css.value, flex: '1 1 auto' } }, status.relays.map((addr) => String(addr).split('@')[1] ?? addr).join(', ')),
+                      h('button', {
+                        style: css.button, disabled: busy || relayBusy,
+                        onClick: () => {
+                          setRelayError('')
+                          setRelayInput('')
+                          setRelaysOpen(true)
+                          void bot.loadStatus()
+                        },
+                      }, t('edit')))
                     : null,
                   h('div', { style: css.row },
                     miniFact(t('connectivity'), connectivity),
@@ -802,6 +908,52 @@ window.__ModuleLoader__.load({
                 }),
                 h('div', { style: { ...css.row, justifyContent: 'flex-end', width: '100%' } },
                   h('button', { style: css.button, onClick: () => setQrOpen(false) }, t('close')))))
+              : null,
+
+            // ---- the relay editor: add/remove live account transports ----
+            relaysOpen
+              ? h('div', {
+                style: css.overlay, role: 'dialog', 'aria-modal': 'true', 'aria-label': t('relaysEditTitle'),
+                onClick: () => { if (!relayBusy) setRelaysOpen(false) },
+              },
+              h('div', { style: css.modal, onClick: (event) => event.stopPropagation() },
+                h('h3', { style: { ...css.heading, fontSize: '16px', color: 'var(--dsw-alias-label-primary)', margin: 0 } }, t('relaysEditTitle')),
+                h('p', { style: { ...css.muted, margin: 0 } }, t('relaysEditHint')),
+                activeRelays.length === 0
+                  ? h('div', { style: css.muted }, '—')
+                  : h('div', { style: css.stack },
+                    ...activeRelays.map((address) => {
+                      const last = activeRelays.length <= 1
+                      return h('div', { key: address, style: { ...css.row, flexWrap: 'nowrap' } },
+                        h('span', { style: { ...css.value, flex: '1 1 auto' }, title: address }, relayDomainOf(address)),
+                        h('button', {
+                          style: css.button,
+                          disabled: busy || relayBusy || last,
+                          title: last ? t('relayLast') : undefined,
+                          onClick: () => removeRelay(address),
+                        }, t('remove')))
+                    })),
+                h('div', { style: css.row },
+                  h('input', {
+                    style: { ...css.input, flex: '2 1 180px' },
+                    spellcheck: 'false', autoComplete: 'off', value: relayInput,
+                    placeholder: t('relaysPlaceholder'), disabled: busy || relayBusy,
+                    onChange: (event) => { setRelayInput(event.target.value); setRelayError('') },
+                    onKeyDown: (event) => {
+                      if (event.key !== 'Enter') return
+                      event.preventDefault()
+                      if (!busy && !relayBusy) addRelay()
+                    },
+                  }),
+                  h('button', {
+                    style: css.primary,
+                    disabled: busy || relayBusy || relayInput.trim().length === 0,
+                    onClick: addRelay,
+                  }, t('add'))),
+                activeRelays.length === 1 ? h('div', { style: css.muted }, t('relayLast')) : null,
+                relayError ? h('div', { style: css.error }, relayError) : null,
+                h('div', { style: { ...css.row, justifyContent: 'flex-end' } },
+                  h('button', { style: css.button, disabled: relayBusy, onClick: () => setRelaysOpen(false) }, t('close')))))
               : null)
         }
 

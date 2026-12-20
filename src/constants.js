@@ -43,6 +43,9 @@ export const STATUS_ROUTE = '/dsh-deltachat/status'
 /** HTTP path of the account reset endpoint the settings page posts to. */
 export const RESET_ROUTE = '/dsh-deltachat/account/reset'
 
+/** HTTP path of the settings page's live relay editor. */
+export const RELAYS_ROUTE = '/dsh-deltachat/relays'
+
 /** A final answer ending in exactly this text posts nothing more in the chat. */
 export const SILENT_REPLY = '[SILENT]'
 

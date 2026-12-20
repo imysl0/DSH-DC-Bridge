@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { parseCommand, runCommand } from './commands.js'
-import { accountsDir, ACCOUNT_ADDRESS_REF, ACCOUNT_PASSWORD_REF, dataDir, name, POST_SOURCE_KIND, REQUEST_PREFIX, RESET_ROUTE, SERVICE_NAME, STATUS_ROUTE } from './constants.js'
+import { accountsDir, ACCOUNT_ADDRESS_REF, ACCOUNT_PASSWORD_REF, dataDir, name, POST_SOURCE_KIND, RELAYS_ROUTE, REQUEST_PREFIX, RESET_ROUTE, SERVICE_NAME, STATUS_ROUTE } from './constants.js'
 import * as realCore from './core.js'
 import { createHelpers } from './helpers.js'
 import { allowedEntry, normalizeFingerprint, shortFingerprint } from './identity.js'
@@ -1175,9 +1175,11 @@ export function createBridge(ctx, config, core) {
     ctx.effect(() => {
       const offStatus = webServer.register({ kind: 'exact', path: STATUS_ROUTE, resource: statusResource })
       const offReset = webServer.register({ kind: 'exact', path: RESET_ROUTE, handler: (req, res) => resetHandler(webServer, req, res) })
+      const offRelays = webServer.register({ kind: 'exact', path: RELAYS_ROUTE, resource: (request) => relaysResource(webServer, request) })
       return () => {
         offStatus()
         offReset()
+        offRelays()
       }
     }, 'dsh-deltachat-bot: http')
   })
@@ -1213,17 +1215,89 @@ export function createBridge(ctx, config, core) {
     }
   }
 
+  /** Whether a writable settings request came from this origin on loopback. */
+  function trustedSettingsRequest(webServer, headers) {
+    const host = typeof headers?.get === 'function' ? headers.get('host') : headers?.host
+    if (!loopbackHost(host)) return false
+    try {
+      const origin = typeof headers?.get === 'function' ? headers.get('origin') : headers?.origin
+      const page = new URL(String(origin ?? ''))
+      const own = new URL(webServer.getOrigin())
+      return page.port === own.port && page.protocol === own.protocol && loopbackHost(page.hostname)
+    } catch {
+      return false
+    }
+  }
+
+  /** @returns the domain part of a transport address. */
+  function relayDomainOf(address) {
+    const text = String(address ?? '').trim().toLowerCase()
+    const at = text.lastIndexOf('@')
+    return at >= 0 ? text.slice(at + 1) : text
+  }
+
+  /** @returns a normalized relay domain, or undefined when it is not a host name. */
+  function relayDomainOfInput(value) {
+    const domain = String(value ?? '').trim().toLowerCase()
+    if (domain.length === 0 || domain.length > 253) return undefined
+    return /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/u.test(domain)
+      ? domain
+      : undefined
+  }
+
+  /**
+   * The settings page's relay editor: add a chatmail transport to the running
+   * profile or remove one. The core refuses to remove the last transport; the
+   * explicit count check also returns a useful error before calling it.
+   */
+  async function relaysResource(webServer, request) {
+    if (request.method !== 'POST') return jsonResponse({ error: 'method not allowed' }, 405)
+    if (!trustedSettingsRequest(webServer, request.headers)) return jsonResponse({ error: 'forbidden' }, 403)
+    let body
+    try {
+      body = await request.json()
+    } catch {
+      return jsonResponse({ error: 'invalid JSON' }, 400)
+    }
+    if (body === null || typeof body !== 'object') return jsonResponse({ error: 'invalid relay request' }, 400)
+    if (runtime === undefined) return jsonResponse({ error: '机器人未运行' }, 409)
+    try {
+      const { dc, accountId } = runtime
+      const listed = await dc.rpc.listTransports(accountId)
+      const addresses = (Array.isArray(listed) ? listed : [])
+        .map((transport) => String(transport?.addr ?? ''))
+        .filter((address) => address.length > 0)
+      if (body.op === 'add') {
+        const domain = relayDomainOfInput(body.relay)
+        if (domain === undefined) {
+          return jsonResponse({ error: '请输入中继域名，例如 cm.project26.cc。' }, 400)
+        }
+        if (!addresses.some((address) => relayDomainOf(address) === domain)) {
+          await dc.rpc.addTransportFromQr(accountId, `dcaccount:${domain}`)
+        }
+      } else if (body.op === 'remove') {
+        const address = String(body.addr ?? '').trim()
+        if (addresses.length <= 1) return jsonResponse({ error: '最后一个中继不能删除。' }, 400)
+        if (!addresses.includes(address)) return jsonResponse({ error: '没有这个中继。' }, 404)
+        await dc.rpc.deleteTransport(accountId, address)
+      } else {
+        return jsonResponse({ error: '未知中继操作。' }, 400)
+      }
+      const after = await dc.rpc.listTransports(accountId)
+      return jsonResponse({
+        ok: true,
+        relays: (Array.isArray(after) ? after : [])
+          .map((transport) => String(transport?.addr ?? ''))
+          .filter((address) => address.length > 0),
+      })
+    } catch (error) {
+      return jsonResponse({ error: messageOf(error) }, 500)
+    }
+  }
+
   /** The settings page's account reset: same operation as the command line. */
   async function resetHandler(webServer, req, res) {
-    let trusted = false
-    try {
-      const page = new URL(String(req.headers?.origin ?? ''))
-      const own = new URL(webServer.getOrigin())
-      trusted = page.port === own.port && page.protocol === own.protocol && loopbackHost(page.hostname)
-    } catch {
-      trusted = false
-    }
-    if (!loopbackHost(req.headers?.host) || !trusted) {
+    if (!trustedSettingsRequest(webServer, req.headers)) {
       res.writeHead(403, { 'content-type': 'application/json; charset=utf-8' })
       res.end(JSON.stringify({ error: 'forbidden' }))
       return

@@ -111,3 +111,4 @@
 - Token 用量（v1.4.0）：snapshot 新增 DSH 的 tokenUsage 与 contextPressure/contextBreakdown；底部另显示 tokenUsage 汇总（缓存命中百分比）与 tokenCost 的会话累计消费，点击 Token 用量打开精确总量/未缓存输入/缓存读取/缓存写入(非0才显示)/输出。只传 tokenCost 的摘要 {amount,currency,text}，不把其 days/hours 账本塞进 90KB 快照。
 - Manifest 名称（v1.4.0）：webxdc `name` 改为中文「紫鲸」；Delta Chat 的窗口标题由 manifest.name + 聊天名拼成，不再有「Purple Whale」。英文文档与 npm 描述继续使用 Purple Whale。
 - 底部 dock 紧凑文案（v1.4.1）：手机上窄——累计消费只显示金额（去掉「累计消费」与「≈」），Token 用量按钮只显示 token 数与命中率（去掉「缓存命中」字样）。点开的详情卡保留完整标签与精确数字。
+- 设置页中继编辑（v1.5.0）：状态卡中继行右侧「修改」打开弹窗，直接管理当前账号的 Delta Chat transports：addTransportFromQr(dcaccount:<domain>) / deleteTransport(addr)，并把增删同步回 relays 配置；旧的中继文本框仍保留给配置层。最后一个中继在 UI、客户端 handler 与服务端 /dsh-deltachat/relays 三处都拒绝删除（按钮禁用、RPC 前 count check）。新路由只允许 loopback + 同源 Origin。

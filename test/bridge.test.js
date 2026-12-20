@@ -540,8 +540,54 @@ test('the settings page reads status over the loopback route and resets only fro
     { headers: { host: '127.0.0.1:58994', origin: 'http://127.0.0.1:58994' }, method: 'POST' },
     response(),
   )
-  assert.equal(responses[2], 200)
+  assert.equal(responses[2], 200, responses[3])
   assert.equal(JSON.parse(responses[3]).ok, true)
+  host.dispose()
+})
+
+test('the settings page relay editor adds/removes transports and refuses to remove the last one', async () => {
+  const { host, chat } = await start()
+  const relaysRoute = host.services.webServer.routes.find((route) => route.path === '/dsh-deltachat/relays')
+  assert.ok(relaysRoute !== undefined, 'the relay route is registered')
+  const request = (body, extraHeaders = {}) => relaysRoute.resource(new Request('http://127.0.0.1:58994/dsh-deltachat/relays', {
+    method: 'POST',
+    headers: {
+      host: '127.0.0.1:58994',
+      origin: 'http://127.0.0.1:58994',
+      'content-type': 'application/json',
+      ...extraHeaders,
+    },
+    body: JSON.stringify(body),
+  }))
+
+  const forbidden = await request({ op: 'add', relay: 'new.example' }, { origin: 'http://evil.example' })
+  assert.equal(forbidden.status, 403)
+
+  let response = await request({ op: 'add', relay: 'new.example' })
+  let body = await response.json()
+  assert.equal(response.status, 200)
+  assert.ok(body.relays.includes('bot@new.example'))
+  assert.ok(chat.calls.some((call) => call.name === 'addTransportFromQr' && call.args[1] === 'dcaccount:new.example'))
+
+  response = await request({ op: 'add', relay: 'https://bad.example/path' })
+  assert.equal(response.status, 400, 'a URL is not a relay domain')
+  assert.equal(chat.calls.filter((call) => call.name === 'addTransportFromQr').length, 1)
+
+  response = await request({ op: 'remove', addr: 'bot@relay.example' })
+  body = await response.json()
+  assert.equal(response.status, 200)
+  assert.ok(!body.relays.includes('bot@relay.example'))
+
+  while (body.relays.length > 1) {
+    response = await request({ op: 'remove', addr: body.relays[0] })
+    body = await response.json()
+    assert.equal(response.status, 200)
+  }
+  const deleteCalls = chat.calls.filter((call) => call.name === 'deleteTransport').length
+  response = await request({ op: 'remove', addr: body.relays[0] })
+  assert.equal(response.status, 400)
+  assert.match((await response.json()).error, /最后一个中继不能删除/u)
+  assert.equal(chat.calls.filter((call) => call.name === 'deleteTransport').length, deleteCalls)
   host.dispose()
 })
 

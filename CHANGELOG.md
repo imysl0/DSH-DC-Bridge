@@ -2,6 +2,10 @@
 
 This is a fork of `@soffits/dsh-deltachat-bot` `v0.2.0` (MIT), repackaged as `dsh-deltachat` and named 紫鲸 / Purple Whale. Section `1.2.0` below lists the changes made in this fork (multi-chat shared sessions, the webxdc mini-app v2.x — image/voice upload, voice bubbles, session management, context switch and more); earlier sections are carried over from upstream.
 
+## 1.5.0
+
+- **Settings — live relay editor**: the status card's relay row now has a「修改」button. It opens a dialog listing the account's current Delta Chat transports (domains shown, full address in the title) with a delete button per row and a domain field plus「添加」. Adding calls `addTransportFromQr(dcaccount:<domain>)`; removing calls `deleteTransport(addr)`, so changes affect the running profile immediately and also sync the `relays` config list. The last transport cannot be removed: its delete button is disabled, the handler refuses, and the new loopback route also checks before calling the core. The route requires a same-origin request from loopback. The mini-app is unchanged at v2.17; tests: 114 pass.
+
 ## 1.4.1
 
 - **Mini-app v2.17 — compact dock labels**: for narrow phone screens the bottom dock no longer spells out「累计消费」or the approximation sign: it shows just the money amount (e.g. `¥44.041` instead of `累计消费 ≈ ¥44.041`). The token-usage pill likewise drops「缓存命中」and shows just the percentage (e.g. `846M tok · 98%`). The tappable detail cards keep their full labels and exact figures.
