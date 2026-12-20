@@ -1016,7 +1016,7 @@
   var STORAGE_KEY = 'dsh-xdc-state';
   var ACK_TIMEOUT_1 = 6000;
   var ACK_TIMEOUT_2 = 6000;
-  var VERSION = 'v2.16';
+  var VERSION = 'v2.17';
 
   /* DSH 图标的 SVG artwork（取自安装的 dsh-client-ui-primitives，SVG 内联）。 */
   var ICONS = {
@@ -1820,7 +1820,7 @@
     if (usage) {
       el.dockUsageIco.innerHTML = icon('data');
       var usageText = fmtTokens(usage.totalTokens) + ' tok';
-      if (usage.cacheHitPercent !== null) usageText += ' · 缓存命中 ' + usage.cacheHitPercent + '%';
+      if (usage.cacheHitPercent !== null) usageText += ' · ' + usage.cacheHitPercent + '%';
       el.dockUsageText.textContent = usageText;
       el.dockUsage.title = 'Token 用量';
       el.dockUsage.setAttribute('aria-label', 'Token 用量：' + usageText);
@@ -1828,7 +1828,7 @@
     var cost = state && state.tokenCost;
     var hasCost = !!(cost && typeof cost.text === 'string' && cost.text.length > 0);
     el.dockCost.hidden = !hasCost;
-    if (hasCost) el.dockCost.textContent = '累计消费 ' + cost.text;
+    if (hasCost) el.dockCost.textContent = cost.text.replace(/^≈\s*/, '');
     var busy = !!(state && state.session && state.session.busy);
     el.dockLive.hidden = !busy;
     var busyMode = state && state.settings && state.settings.busyMessages === 'queue' ? 'queue' : 'steer';

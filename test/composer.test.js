@@ -84,4 +84,8 @@ test('the bottom dock owns the clickable context meter and token usage', () => {
   assert.match(html, /state\.contextPressure/)
   assert.match(html, /state\.tokenCost/)
   assert.match(html, /\.metric-swatch\.system|\.metric-seg\.system/)
+  assert.ok(html.includes("usageText += ' · ' + usage.cacheHitPercent + '%';"), 'the compact dock shows the cache-hit percentage only')
+  assert.ok(!html.includes("' · 缓存命中 '"))
+  assert.ok(html.includes("el.dockCost.textContent = cost.text.replace(/^≈\\s*/, '');"), 'the compact dock shows the plain money amount')
+  assert.ok(!html.includes("el.dockCost.textContent = '累计消费 ' + cost.text"))
 })

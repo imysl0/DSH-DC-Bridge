@@ -110,3 +110,4 @@
 - 上下文/Token 用量（v1.4.0）：去掉输入卡片底行的第二个上下文圈；底部 dock 唯一保留的是「圆环 + 百分比」按钮，不显示「上下文」。占用率按 DSH ContextMeter：取 contextPressure 的 projectedTokens ?? pressureTokens / contextWindow 后四舍五入；详情读取 contextBreakdown（系统提示词 / 工具定义 / 对话消息）。
 - Token 用量（v1.4.0）：snapshot 新增 DSH 的 tokenUsage 与 contextPressure/contextBreakdown；底部另显示 tokenUsage 汇总（缓存命中百分比）与 tokenCost 的会话累计消费，点击 Token 用量打开精确总量/未缓存输入/缓存读取/缓存写入(非0才显示)/输出。只传 tokenCost 的摘要 {amount,currency,text}，不把其 days/hours 账本塞进 90KB 快照。
 - Manifest 名称（v1.4.0）：webxdc `name` 改为中文「紫鲸」；Delta Chat 的窗口标题由 manifest.name + 聊天名拼成，不再有「Purple Whale」。英文文档与 npm 描述继续使用 Purple Whale。
+- 底部 dock 紧凑文案（v1.4.1）：手机上窄——累计消费只显示金额（去掉「累计消费」与「≈」），Token 用量按钮只显示 token 数与命中率（去掉「缓存命中」字样）。点开的详情卡保留完整标签与精确数字。
