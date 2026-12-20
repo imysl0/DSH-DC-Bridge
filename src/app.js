@@ -1123,6 +1123,7 @@ export function createBridge(ctx, config, core) {
     requireRuntime,
     bridge,
     describe,
+    getBusyMessages: () => setting('busyMessages', 'steer'),
     dispatchText: dispatchAppText,
     dispatchUpload: dispatchAppUpload,
     newSession: startAppSession,

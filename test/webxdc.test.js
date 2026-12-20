@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 /** Build the module with mocked dependencies and captured side effects. */
-function setup({ events = [], records = [], surfaces = {}, usageTurns, agentPreset } = {}) {
+function setup({ events = [], records = [], surfaces = {}, usageTurns, agentPreset, services = {}, busyMessages } = {}) {
   const sent = []
   const dispatched = []
   const uploaded = []
@@ -45,6 +45,7 @@ function setup({ events = [], records = [], surfaces = {}, usageTurns, agentPres
   }
   const ctx = {
     get(name) {
+      if (Object.prototype.hasOwnProperty.call(services, name)) return services[name]
       if (name === 'sessionQuery') {
         return {
           readSurface: async (id) => ({ events: surfaces[id] ?? events }),
@@ -77,6 +78,7 @@ function setup({ events = [], records = [], surfaces = {}, usageTurns, agentPres
     requireRuntime: () => ({ dc, accountId: 7 }),
     bridge,
     describe: async () => facts,
+    getBusyMessages: () => busyMessages ?? 'steer',
     dispatchText: async (chatId, text, actionId) => { dispatched.push({ chatId, text, actionId }) },
     dispatchUpload: async (chatId, upload, actionId) => { uploaded.push({ chatId, upload, actionId }) },
     newSession: async (chatId, choice) => { sessionsStarted.push({ chatId, choice }) },
@@ -379,7 +381,7 @@ test('the delivery setting is stored, echoed, and chat-only hides assistant bubb
   await t.module.onInstance({ chatId: 11, id: 555 })
   await t.flush()
   let snapshot = JSON.parse(t.sent[t.sent.length - 1].json).payload
-  assert.deepEqual(snapshot.settings, { delivery: 'both' }, 'both is the default')
+  assert.deepEqual(snapshot.settings, { delivery: 'both', busyMessages: 'steer' }, 'both is the default')
   assert.deepEqual(snapshot.messages.map((m) => m.role), ['user', 'assistant'])
 
   action(t.dcHandlers, { v: 1, id: 'set-1', type: 'setting', key: 'delivery', value: 'chat' })
@@ -536,4 +538,235 @@ test('a 1:1 snapshot carries the contact profile picture for the avatar', async 
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+})
+
+test('a snapshot carries plan, goal, todos, timeline and the busy-message mode', async () => {
+  const t = setup({
+    busyMessages: 'queue',
+    services: {
+      planMode: { get: () => ({ active: true, pending: false }) },
+      goals: { get: () => ({ objective: '发布 v2.13', phase: 'active', activation: 'armed', roundsStarted: 2, maxGoalRounds: 10 }) },
+      sessionProjections: {
+        getProjections: () => ({
+          values: {
+            todos: [{ content: '写代码', status: 'in_progress' }, { content: '发版', status: 'pending' }],
+            turnOutline: [{ turn: 1, seq: 4, prompt: '你好', response: '世界' }],
+            sessionStats: { turns: 1, steps: 2 },
+          },
+        }),
+      },
+    },
+  })
+  const read = { payload: undefined, serial: 1 }
+  lastRpc = read
+  t.rpc.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial: read.serial, payload: read.payload }])
+  t.module.start(t.dc, 7)
+  await t.module.onInstance({ chatId: 11, id: 555 })
+  await t.flush()
+  const snapshot = JSON.parse(t.sent[0].json).payload
+  assert.deepEqual(snapshot.plan, { active: true })
+  assert.equal(snapshot.goal.objective, '发布 v2.13')
+  assert.equal(snapshot.goal.activation, 'armed')
+  assert.deepEqual(snapshot.todos, [{ content: '写代码', status: 'in_progress' }, { content: '发版', status: 'pending' }])
+  assert.deepEqual(snapshot.timeline, [{ turn: 1, seq: 4, prompt: '你好', response: '世界' }])
+  assert.deepEqual(snapshot.stats, { turns: 1, steps: 2 })
+  assert.equal(snapshot.settings.busyMessages, 'queue')
+  assert.equal(snapshot.capabilities.plan, true)
+  assert.equal(snapshot.capabilities.plugins, false)
+})
+
+test('the theme setting is validated, stored and echoed in the snapshot', async () => {
+  const t = setup()
+  const read = { payload: undefined, serial: 1 }
+  lastRpc = read
+  t.rpc.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial: read.serial, payload: read.payload }])
+  t.module.start(t.dc, 7)
+  await t.module.onInstance({ chatId: 11, id: 555 })
+  await t.flush()
+  assert.equal(JSON.parse(t.sent[0].json).payload.settings.theme, undefined)
+
+  action(t.dcHandlers, { v: 1, id: 'theme-1', type: 'setting', key: 'theme', value: 'beige' })
+  await t.flush()
+  let snapshot = JSON.parse(t.sent[t.sent.length - 1].json).payload
+  assert.equal(snapshot.settings.theme, 'beige')
+  assert.equal(t.store.data.webxdcPrefs['11'].theme, 'beige')
+
+  action(t.dcHandlers, { v: 1, id: 'theme-2', type: 'setting', key: 'theme', value: 'bogus' })
+  await t.flush()
+  snapshot = JSON.parse(t.sent[t.sent.length - 1].json).payload
+  assert.ok(snapshot.notices.some((text) => text.includes('未知主题')))
+  assert.equal(snapshot.settings.theme, 'beige')
+})
+
+test('plan and compact actions call the DSH host services', async () => {
+  let planActive = false
+  const planCalls = []
+  const commandCalls = []
+  const t = setup({
+    services: {
+      planMode: {
+        get: () => ({ active: planActive }),
+        set: (agent, active) => { planCalls.push(active); planActive = active; return 'committed' },
+      },
+      commands: {
+        execute: async (agent, line, attachments, signal) => {
+          commandCalls.push({ line, attachments, hasSignal: Boolean(signal) })
+          return { commandId: 'c1', result: { kind: 'success', text: 'Compacted 12 items, saved 800 tokens.' } }
+        },
+      },
+    },
+  })
+  const read = { payload: undefined, serial: 1 }
+  lastRpc = read
+  t.rpc.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial: read.serial, payload: read.payload }])
+  t.module.start(t.dc, 7)
+  await t.module.onInstance({ chatId: 11, id: 555 })
+  await t.flush()
+
+  action(t.dcHandlers, { v: 1, id: 'plan-1', type: 'plan', active: true })
+  await t.flush()
+  assert.deepEqual(planCalls, [true])
+  let snapshot = JSON.parse(t.sent[t.sent.length - 1].json).payload
+  assert.deepEqual(snapshot.plan, { active: true })
+  assert.ok(snapshot.capabilities.plan)
+  assert.ok(snapshot.notices.some((text) => text.includes('计划模式已开启')))
+
+  action(t.dcHandlers, { v: 1, id: 'compact-1', type: 'compact' })
+  await t.flush()
+  assert.equal(commandCalls.length, 1)
+  assert.equal(commandCalls[0].line, '/compact')
+  assert.equal(commandCalls[0].attachments.length, 0)
+  assert.equal(commandCalls[0].hasSignal, true)
+  snapshot = JSON.parse(t.sent[t.sent.length - 1].json).payload
+  assert.ok(snapshot.notices.some((text) => text.includes('Compacted 12 items')))
+})
+
+test('retry sends the last human prompt again through the normal text path', async () => {
+  const t = setup({
+    events: [
+      { seq: 1, type: 'user/message', data: { content: [{ type: 'text', text: '第一问' }], source: { kind: 'user' } } },
+      { seq: 2, type: 'assistant/message', data: { message: { content: [{ type: 'text', text: '第一答' }] } } },
+      { seq: 3, type: 'user/message', data: { content: [{ type: 'text', text: '第二问' }], source: { kind: 'user' } } },
+      { seq: 4, type: 'assistant/message', data: { message: { content: [{ type: 'text', text: '第二答' }] } } },
+    ],
+  })
+  const read = { payload: undefined, serial: 1 }
+  lastRpc = read
+  t.rpc.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial: read.serial, payload: read.payload }])
+  t.module.start(t.dc, 7)
+  await t.module.onInstance({ chatId: 11, id: 555 })
+  await t.flush()
+
+  action(t.dcHandlers, { v: 1, id: 'retry-1', type: 'retry' })
+  await t.flush()
+  assert.equal(t.dispatched.length, 1)
+  assert.equal(t.dispatched[0].text, '第二问')
+  assert.equal(t.dispatched[0].actionId, 'retry-1')
+})
+
+test('snapshot messages carry small thumbnails from the attachment store', async () => {
+  const calls = []
+  const t = setup({
+    events: [{
+      seq: 1,
+      type: 'user/message',
+      data: {
+        content: [
+          { type: 'text', text: '看一下这张图' },
+          { type: 'image', attachment: { attachmentId: 'att-1', mediaType: 'image/jpeg', width: 800, height: 600, bytes: 100 } },
+        ],
+        source: { kind: 'user' },
+      },
+    }],
+    services: {
+      attachments: {
+        readImageRequest: async (ref, target) => {
+          calls.push({ ref, target })
+          return { mediaType: 'image/jpeg', width: 320, height: 240, data: Buffer.from('thumb') }
+        },
+      },
+    },
+  })
+  const read = { payload: undefined, serial: 1 }
+  lastRpc = read
+  t.rpc.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial: read.serial, payload: read.payload }])
+  t.module.start(t.dc, 7)
+  await t.module.onInstance({ chatId: 11, id: 555 })
+  await t.flush()
+  const message = JSON.parse(t.sent[0].json).payload.messages[0]
+  assert.equal(message.text, '看一下这张图')
+  assert.equal(message.imageCount, 1)
+  assert.equal(message.images.length, 1)
+  assert.equal(message.images[0].id, 'att-1')
+  assert.equal(message.images[0].data, 'data:image/jpeg;base64,' + Buffer.from('thumb').toString('base64'))
+  assert.ok(calls[0].target.imageTargetBytes <= calls[0].target.maxImageBytes)
+})
+
+test('plugin panel lists bundles and toggles or installs only offered targets', async () => {
+  const calls = []
+  const bundles = [
+    { name: 'blue', meta: { title: 'Blue' }, description: '第一个插件', version: '1.0.0', installed: true, enabled: true, official: false, removable: true, rows: [], overrides: [] },
+    { name: 'newbie', meta: { title: { zh: '新插件', en: 'New' } }, description: 'official bundle', version: '1.0.0', installed: false, enabled: false, official: true, installTarget: { spec: 'newbie@1.0.0', version: '1.0.0' }, rows: [], overrides: [] },
+  ]
+  const pluginManager = {
+    listBundles: async () => bundles.map((bundle) => ({ ...bundle })),
+    setBundleEnabled: async (name, enabled) => { calls.push(['set', name, enabled]); return { changed: true, application: 'applied' } },
+    installBundle: async (spec) => { calls.push(['install', spec]); return { changed: true, application: 'applied' } },
+  }
+  const t = setup({ services: { pluginManager } })
+  const read = { payload: undefined, serial: 1 }
+  lastRpc = read
+  t.rpc.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial: read.serial, payload: read.payload }])
+  t.module.start(t.dc, 7)
+  await t.module.onInstance({ chatId: 11, id: 555 })
+  await t.flush()
+  assert.equal(JSON.parse(t.sent[0].json).payload.capabilities.plugins, true)
+
+  action(t.dcHandlers, { v: 1, id: 'pl-1', type: 'plugins', op: 'list' })
+  await t.flush()
+  let snapshot = JSON.parse(t.sent[t.sent.length - 1].json).payload
+  assert.equal(snapshot.plugins.bundles.length, 2)
+  assert.equal(snapshot.plugins.bundles[0].title, 'Blue')
+  assert.equal(snapshot.plugins.bundles[1].title, '新插件')
+  assert.equal(snapshot.plugins.bundles[1].spec, 'newbie@1.0.0')
+
+  action(t.dcHandlers, { v: 1, id: 'pl-2', type: 'plugins', op: 'set', name: 'blue', enabled: false })
+  await t.flush()
+  assert.deepEqual(calls[0], ['set', 'blue', false])
+
+  action(t.dcHandlers, { v: 1, id: 'pl-3', type: 'plugins', op: 'install', spec: 'newbie@1.0.0' })
+  await t.flush()
+  assert.deepEqual(calls[1], ['install', 'newbie@1.0.0'])
+
+  action(t.dcHandlers, { v: 1, id: 'pl-4', type: 'plugins', op: 'install', spec: 'C:/evil/plugin' })
+  await t.flush()
+  snapshot = JSON.parse(t.sent[t.sent.length - 1].json).payload
+  assert.equal(calls.length, 2, 'an arbitrary local path is not installed')
+  assert.ok(snapshot.notices.some((text) => text.includes('官方目录')))
+})
+
+test('plan action falls back to /plan through the commands service', async () => {
+  const calls = []
+  const t = setup({
+    services: {
+      commands: {
+        execute: async (agent, line) => {
+          calls.push(line)
+          return { commandId: 'c-plan', result: { kind: 'success', text: 'Plan mode selected.' } }
+        },
+      },
+    },
+  })
+  const read = { payload: undefined, serial: 1 }
+  lastRpc = read
+  t.rpc.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial: read.serial, payload: read.payload }])
+  t.module.start(t.dc, 7)
+  await t.module.onInstance({ chatId: 11, id: 555 })
+  await t.flush()
+  action(t.dcHandlers, { v: 1, id: 'plan-fallback', type: 'plan', active: true })
+  await t.flush()
+  assert.deepEqual(calls, ['/plan'])
+  const snapshot = JSON.parse(t.sent[t.sent.length - 1].json).payload
+  assert.ok(snapshot.capabilities.plan)
+  assert.ok(snapshot.notices.some((text) => text.includes('Plan mode selected')))
 })

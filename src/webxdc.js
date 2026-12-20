@@ -45,6 +45,12 @@ const AVATAR_MAX_BYTES = 30_000
 const AVATAR_CACHE_LIMIT = 20
 /** file path → `{ mtimeMs, size, dataUrl }` for the Delta Chat profile picture. */
 const avatarCache = new Map()
+/** Tiny, on-demand thumbnails keep the whole-state snapshot inside its budget. */
+const IMAGE_THUMB_MAX_CHARS = 30_000
+const IMAGE_THUMB_COUNT = 4
+const IMAGE_THUMB_TARGET = { width: 320, height: 320, maxImageBytes: 12_000, imageTargetBytes: 9_000 }
+/** attachment id → `{ dataUrl, width, height, mime }`; capped by insertion order. */
+const imageThumbCache = new Map()
 
 /** @returns the image type of a few common avatar formats, or undefined. */
 function avatarMime(data) {
@@ -162,6 +168,109 @@ function contentText(content) {
   return content.filter((block) => block?.type === 'text').map((block) => block.text).join('\n').trim()
 }
 
+/** Image attachment references in one message content array. */
+function contentImages(content) {
+  if (!Array.isArray(content)) return []
+  return content
+    .filter((block) => block?.type === 'image' && block.attachment && typeof block.attachment.attachmentId === 'string')
+    .map((block) => block.attachment)
+}
+
+/** Read one small display thumbnail from DSH's attachment service. */
+async function imageThumb(ctx, ref) {
+  const id = String(ref?.attachmentId ?? '')
+  if (id.length === 0) return undefined
+  const cached = imageThumbCache.get(id)
+  if (cached !== undefined) return cached
+  try {
+    const attachments = ctx.get('attachments')
+    if (attachments === undefined || typeof attachments.readImageRequest !== 'function') return undefined
+    const small = await attachments.readImageRequest(ref, IMAGE_THUMB_TARGET)
+    const mediaType = small?.mediaType === 'image/webp' ? 'image/webp' : small?.mediaType === 'image/png' ? 'image/png' : 'image/jpeg'
+    const dataUrl = `data:${mediaType};base64,${Buffer.from(small.data).toString('base64')}`
+    const value = { dataUrl, width: small.width ?? ref.width, height: small.height ?? ref.height, mime: mediaType }
+    imageThumbCache.set(id, value)
+    while (imageThumbCache.size > 40) imageThumbCache.delete(imageThumbCache.keys().next().value)
+    return value
+  } catch {
+    return undefined
+  }
+}
+
+/** Copy a localized DSH label to plain text without dragging its shape to the app. */
+function localizedText(value) {
+  if (typeof value === 'string') return value
+  if (value === null || typeof value !== 'object') return ''
+  return value.zh ?? value['zh-CN'] ?? value.en ?? Object.values(value).find((entry) => typeof entry === 'string') ?? ''
+}
+
+/** Current plan/goal/todo/timeline facts, all optional when a service is absent. */
+function liveSessionSignals(ctx, agent) {
+  const result = { todos: [], timeline: [], plan: null, goal: null }
+  if (agent === undefined) return result
+  try {
+    const planMode = ctx.get('planMode')
+    const view = planMode?.get?.(agent)
+    if (view !== undefined) result.plan = { active: view.active === true, ...(view.pending === true ? { pending: true } : {}) }
+  } catch { /* a missing or failed service leaves the feature off */ }
+  try {
+    const goals = ctx.get('goals')
+    const view = goals?.get?.(agent)
+    if (view !== undefined && typeof view.objective === 'string') {
+      const goal = { objective: clip(view.objective, 1_000) }
+      for (const key of ['phase', 'activation']) if (typeof view[key] === 'string') goal[key] = view[key]
+      for (const key of ['roundsStarted', 'maxGoalRounds']) if (typeof view[key] === 'number') goal[key] = view[key]
+      result.goal = goal
+    }
+  } catch { /* same */ }
+  try {
+    const projections = ctx.get('sessionProjections')
+    const snapshot = projections?.getProjections?.(agent.session, ['todos', 'turnOutline', 'sessionStats', 'plan'])
+    const values = snapshot?.values ?? {}
+    if (result.plan === null && values.plan !== null && typeof values.plan === 'object' && typeof values.plan.active === 'boolean') {
+      result.plan = { active: values.plan.active, ...(values.plan.pending === true ? { pending: true } : {}) }
+    }
+    if (Array.isArray(values.todos)) {
+      result.todos = values.todos
+        .filter((item) => item !== null && typeof item === 'object' && typeof item.content === 'string')
+        .slice(-80)
+        .map((item) => ({
+          content: clip(item.content, 400),
+          status: ['pending', 'in_progress', 'completed'].includes(item.status) ? item.status : 'pending',
+        }))
+    }
+    const outline = Array.isArray(values.turnOutline)
+      ? values.turnOutline
+      : Array.isArray(values.turnOutline?.turns) ? values.turnOutline.turns : []
+    result.timeline = outline.slice(-30).map((entry) => ({
+      turn: entry.turn,
+      seq: entry.seq,
+      prompt: clip(entry.prompt ?? '', 120),
+      response: clip(entry.response ?? '', 260),
+    }))
+    if (values.sessionStats !== null && typeof values.sessionStats === 'object') result.stats = values.sessionStats
+  } catch { /* projections are optional */ }
+  return result
+}
+
+/** Plugin list shown on demand from the mini-app; omitted when the panel is closed. */
+async function pluginBundleView(pluginManager) {
+  const bundles = await pluginManager.listBundles()
+  return (Array.isArray(bundles) ? bundles : []).map((bundle) => ({
+    name: String(bundle.name ?? ''),
+    title: localizedText(bundle.meta?.title) || String(bundle.name ?? ''),
+    description: clip(localizedText(bundle.meta?.description), 180),
+    version: typeof bundle.version === 'string' ? bundle.version : '',
+    installed: bundle.installed === true,
+    enabled: bundle.enabled === true,
+    official: bundle.official === true,
+    spec: typeof bundle.installTarget?.spec === 'string' ? bundle.installTarget.spec : null,
+    removable: bundle.removable === true,
+    protected: bundle.name === 'dsh-deltachat',
+    ...(bundle.readOnlyReason === undefined ? {} : { readOnlyReason: bundle.readOnlyReason }),
+  })).filter((bundle) => bundle.name.length > 0).slice(0, 120)
+}
+
 /**
  * Create the webxdc bridge.
  * @param deps - `{ ctx, getStore, storeReady, requireRuntime, bridge, describe,
@@ -172,7 +281,7 @@ function contentText(content) {
  *   `minGapMs` tune the push coalescing (tests pass small values).
  * @returns `{ start, stop, onInstance, schedulePush, pushNow }`.
  */
-export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge, describe, dispatchText, dispatchUpload, newSession, adminSession, setContext, info, warn, reportError, messageOf, quietMs = PUSH_QUIET_MS, minGapMs = PUSH_MIN_GAP_MS }) {
+export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge, describe, getBusyMessages = () => 'steer', dispatchText, dispatchUpload, newSession, adminSession, setContext, info, warn, reportError, messageOf, quietMs = PUSH_QUIET_MS, minGapMs = PUSH_MIN_GAP_MS }) {
   /** chat id → instance message id, restored from the store at start. */
   const instances = new Map()
   /** Action ids already executed, in arrival order. */
@@ -181,6 +290,8 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
   const timers = new Map()
   /** chat id → timestamp of the last pushed state. */
   const lastPush = new Map()
+  /** chat id → on-demand plugin panel (`{ busy?, error?, bundles }`). */
+  const pluginViews = new Map()
   /** chat id → command output waiting for the next snapshot. */
   const notices = new Map()
   /** chat id → session id the last snapshot showed; a change drops the old notices. */
@@ -263,7 +374,8 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
         const source = event.data?.source
         if (source?.kind !== 'user') continue
         const text = contentText(event.data?.content)
-        if (text.length > 0) {
+        const images = contentImages(event.data?.content)
+        if (text.length > 0 || images.length > 0) {
           // A mini-app prompt keeps its action id here, so the app can match
           // its optimistic bubble to this snapshot entry.
           const rpcId = typeof source?.rpcId === 'string' ? source.rpcId : ''
@@ -277,7 +389,7 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
           const shown = origin === 'chat' ? text.replace(SENDER_LINE, '') : text
           const voice = voicePromptInfo(shown)
           if (voice === undefined) {
-            collected.push({ id: event.seq, role: 'user', text: shown, ...(aid === undefined ? {} : { aid }), ...(origin === undefined ? {} : { origin }) })
+            collected.push({ id: event.seq, role: 'user', text: shown, ...(images.length === 0 ? {} : { _images: images }), ...(aid === undefined ? {} : { aid }), ...(origin === undefined ? {} : { origin }) })
             continue
           }
           // A voice message is shown as a voice bubble: the prompt header is
@@ -292,6 +404,7 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
             role: 'user',
             text: typeof voice.transcript === 'string' ? voice.transcript : '',
             voice: voiceFacts,
+            ...(images.length === 0 ? {} : { _images: images }),
             ...(aid === undefined ? {} : { aid }),
             ...(origin === undefined ? {} : { origin }),
           })
@@ -300,14 +413,43 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
         if (hideAssistant) continue
         const message = event.data?.message ?? event.data
         let text = contentText(message?.content)
-        if (text.length > 0) {
+        const images = contentImages(message?.content)
+        if (text.length > 0 || images.length > 0) {
           const trailer = usageLine(ctx, session, event.data?.turn)
           if (trailer !== undefined) text = `${text}\n\n${trailer}`
-          collected.push({ id: event.seq, role: 'assistant', text })
+          collected.push({ id: event.seq, role: 'assistant', text, ...(images.length === 0 ? {} : { _images: images }) })
         }
       }
     }
-    return collected.slice(-MESSAGE_LIMIT)
+    // Attach only the most recent thumbnails. Normal images are far larger than
+    // the whole-state snapshot; old messages keep their text and imageCount.
+    const recent = collected.slice(-MESSAGE_LIMIT)
+    let budget = IMAGE_THUMB_MAX_CHARS
+    let count = 0
+    for (let index = recent.length - 1; index >= 0; index--) {
+      const entry = recent[index]
+      const refs = entry._images
+      delete entry._images
+      if (!Array.isArray(refs) || refs.length === 0) continue
+      entry.imageCount = refs.length
+      const images = []
+      for (const ref of refs) {
+        if (count >= IMAGE_THUMB_COUNT || budget <= 0) break
+        const thumb = await imageThumb(ctx, ref)
+        if (thumb === undefined || thumb.dataUrl.length + 2 > budget) continue
+        budget -= thumb.dataUrl.length
+        count++
+        images.unshift({
+          id: String(ref.attachmentId ?? ''),
+          data: thumb.dataUrl,
+          w: thumb.width,
+          h: thumb.height,
+          ...(typeof ref.name === 'string' && ref.name.length > 0 ? { name: clip(ref.name, 80) } : {}),
+        })
+      }
+      if (images.length > 0) entry.images = images
+    }
+    return recent
   }
 
   /** @returns the session picker: workspaces with their recent sessions. */
@@ -390,6 +532,16 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     // Where the bot's answers are shown: both places (default), the app only
     // (the chat gets no reply text) or the chat only (no assistant bubbles).
     const delivery = store.webxdcPref?.(chatId)?.delivery ?? 'both'
+    const themePref = store.webxdcPref?.(chatId)?.theme
+    const theme = ['light', 'beige', 'dark'].includes(themePref) ? themePref : undefined
+    const busyMessages = getBusyMessages() === 'queue' ? 'queue' : 'steer'
+    const signals = liveSessionSignals(ctx, agent)
+    const capabilities = {
+      plugins: ctx.get('pluginManager') !== undefined,
+      plan: signals.plan !== null || ctx.get('planMode') !== undefined || ctx.get('commands') !== undefined,
+      compact: ctx.get('commands') !== undefined,
+    }
+    const pluginView = pluginViews.get(chatId)
     let controls
     try {
       controls = await controlFacts(bridge, chatId)
@@ -418,11 +570,18 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
       workspaces: await sessionPicker(chatId, record?.cwd),
       ...(controls === undefined ? {} : { controls }),
       context: { off: sessionId !== undefined && getStore().data.contexts?.[sessionId]?.off === true },
+      plan: signals.plan,
+      goal: signals.goal,
+      todos: signals.todos,
+      timeline: signals.timeline,
+      ...(signals.stats === undefined ? {} : { stats: signals.stats }),
+      capabilities,
+      ...(pluginView === undefined ? {} : { plugins: pluginView }),
       presets: roster,
       ...(pendingPreset === undefined ? {} : { pendingPreset }),
       notices: (notices.get(chatId) ?? []).map((entry) => entry.text),
       acked: acked.get(chatId) ?? [],
-      settings: { delivery },
+      settings: { delivery, busyMessages, ...(theme === undefined ? {} : { theme }) },
       status: {
         running: facts?.running === true,
         state: facts?.state ?? 'starting',
@@ -441,6 +600,10 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     // Stay under the core's status-update size limit by shedding oldest messages.
     while (json.length > SNAPSHOT_MAX_BYTES && snapshot.messages.length > 0) {
       snapshot.messages.splice(0, Math.max(1, Math.ceil(snapshot.messages.length / 4)))
+      json = JSON.stringify({ payload: snapshot })
+    }
+    while (json.length > SNAPSHOT_MAX_BYTES && Array.isArray(snapshot.plugins?.bundles) && snapshot.plugins.bundles.length > 0) {
+      snapshot.plugins.bundles.splice(Math.floor(snapshot.plugins.bundles.length / 2))
       json = JSON.stringify({ payload: snapshot })
     }
     return json
@@ -541,10 +704,17 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     if (payload.type === 'setting') {
       const key = String(payload.key ?? '')
       const value = String(payload.value ?? '')
-      if (key !== 'delivery') throw new Error(`未知设置 ${key}`)
-      if (!['both', 'app', 'chat'].includes(value)) throw new Error(`未知的消息显示方式 ${value}`)
-      await getStore().setWebxdcPref(chatId, { delivery: value })
-      return
+      if (key === 'delivery') {
+        if (!['both', 'app', 'chat'].includes(value)) throw new Error(`未知的消息显示方式 ${value}`)
+        await getStore().setWebxdcPref(chatId, { delivery: value })
+        return
+      }
+      if (key === 'theme') {
+        if (!['light', 'beige', 'dark'].includes(value)) throw new Error(`未知主题 ${value}`)
+        await getStore().setWebxdcPref(chatId, { theme: value })
+        return
+      }
+      throw new Error(`未知设置 ${key}`)
     }
     if (payload.type === 'control') {
       await applyControl(bridge, chatId, payload)
@@ -560,6 +730,107 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
       const from = { chatId, chatInfo, sender: { name: record?.person ?? '', fingerprint: '', displayName: '' } }
       await runCommand(appBridge, from, { name, args: String(payload.args ?? '').trim() })
       return
+    }
+    if (payload.type === 'plan') {
+      const record = getStore().chat(chatId)
+      const agent = record?.sessionId === undefined ? undefined : ctx.get('agents')?.get(record.sessionId)
+      if (agent === undefined) throw new Error('还没有可切换的会话')
+      const planMode = ctx.get('planMode')
+      const active = payload.active === true
+      if (planMode === undefined || typeof planMode.set !== 'function') {
+        const commands = ctx.get('commands')
+        if (commands === undefined || typeof commands.execute !== 'function') throw new Error('当前 DSH 不支持计划模式')
+        const execution = await commands.execute(agent, active ? '/plan' : '/plan off', [], new AbortController().signal)
+        if (execution === undefined) throw new Error('当前 DSH 没有 /plan 命令')
+        if (execution.result?.kind === 'error') throw new Error(execution.result.text || '切换计划模式失败')
+        note(chatId, execution.result?.text || (active ? '计划模式已开启。' : '计划模式已关闭。'))
+        return
+      }
+      const outcome = planMode.set(agent, active)
+      note(chatId, outcome === 'queued'
+        ? `计划模式：${active ? '开启' : '关闭'}已排队，下一步生效。`
+        : outcome === 'noop'
+          ? `计划模式已经${active ? '开启' : '关闭'}。`
+          : active ? '计划模式已开启：下一步会先提交计划。' : '计划模式已关闭。')
+      return
+    }
+    if (payload.type === 'compact') {
+      const record = getStore().chat(chatId)
+      const agent = record?.sessionId === undefined ? undefined : ctx.get('agents')?.get(record.sessionId)
+      if (agent === undefined) throw new Error('还没有可压缩的会话')
+      if (typeof agent.status === 'string' && agent.status !== 'idle') throw new Error('正在运行，等这一轮结束后再压缩上下文。')
+      const commands = ctx.get('commands')
+      if (commands === undefined || typeof commands.execute !== 'function') throw new Error('当前 DSH 不支持 /compact')
+      const execution = await commands.execute(agent, '/compact', [], new AbortController().signal)
+      if (execution === undefined) throw new Error('当前 DSH 没有 /compact 命令')
+      if (execution.result?.kind === 'error') throw new Error(execution.result.text || '压缩上下文失败')
+      note(chatId, execution.result?.text || '上下文已压缩。')
+      return
+    }
+    if (payload.type === 'retry') {
+      const record = getStore().chat(chatId)
+      const sessionId = typeof record?.sessionId === 'string' ? record.sessionId : undefined
+      if (sessionId === undefined) throw new Error('还没有可重试的会话')
+      const history = await sessionMessages(sessionId)
+      let prompt = ''
+      for (let index = history.length - 1; index >= 0; index--) {
+        if (history[index]?.role === 'user' && typeof history[index].text === 'string' && history[index].text.trim().length > 0) {
+          prompt = history[index].text
+          break
+        }
+      }
+      if (prompt.length === 0) throw new Error('还没有可重试的提问')
+      await dispatchText(chatId, prompt, payload.id)
+      return
+    }
+    if (payload.type === 'plugins') {
+      const pluginManager = ctx.get('pluginManager')
+      if (pluginManager === undefined) throw new Error('当前 DSH 没有插件管理服务')
+      const operation = String(payload.op ?? 'list')
+      if (operation === 'close') {
+        pluginViews.delete(chatId)
+        return
+      }
+      const previous = pluginViews.get(chatId) ?? { bundles: [] }
+      try {
+        if (operation === 'list' || operation === 'refresh') {
+          pluginViews.set(chatId, { bundles: await pluginBundleView(pluginManager) })
+          return
+        }
+        if (operation === 'set') {
+          const name = String(payload.name ?? '')
+          if (name.length === 0) throw new Error('缺少插件名')
+          if (name === 'dsh-deltachat') throw new Error('不能在小程序里关闭 dsh-deltachat 自己')
+          pluginViews.set(chatId, { ...previous, busy: `正在${payload.enabled === true ? '启用' : '停用'} ${name}…` })
+          setTimeout(() => { void push(chatId) }, 0)
+          const result = await pluginManager.setBundleEnabled(name, payload.enabled === true)
+          note(chatId, result.application === 'failed'
+            ? `插件切换失败：${result.error?.diagnostic ?? 'DSH 没有提供原因'}`
+            : `插件 ${name} 已${payload.enabled === true ? '启用' : '停用'}（${result.application}）。`)
+          pluginViews.set(chatId, { bundles: await pluginBundleView(pluginManager) })
+          return
+        }
+        if (operation === 'install') {
+          const spec = String(payload.spec ?? '')
+          if (spec.length === 0) throw new Error('缺少安装 spec')
+          const offered = await pluginManager.listBundles()
+          const target = (Array.isArray(offered) ? offered : []).find((bundle) => bundle.installTarget?.spec === spec)
+          if (target === undefined) throw new Error('只能安装官方目录里当前提供的插件')
+          if (target.name === 'dsh-deltachat') throw new Error('请到 DSH 插件页处理 dsh-deltachat 自身')
+          pluginViews.set(chatId, { ...previous, busy: `正在安装 ${target.name}…` })
+          setTimeout(() => { void push(chatId) }, 0)
+          const result = await pluginManager.installBundle(spec)
+          note(chatId, result.application === 'failed'
+            ? `安装失败：${result.error?.diagnostic ?? (result.pendingBuilds?.length ? '需要先批准构建脚本，请到 DSH 插件页处理。' : 'DSH 没有提供原因')}`
+            : `插件 ${target.name} ${result.changed === false ? '没有变化' : '已安装'}（${result.application}）。`)
+          pluginViews.set(chatId, { bundles: await pluginBundleView(pluginManager) })
+          return
+        }
+        throw new Error(`未知插件操作 ${operation}`)
+      } catch (error) {
+        pluginViews.set(chatId, { ...previous, error: messageOf(error) })
+        throw error
+      }
     }
     throw new Error(`未知操作 ${payload.type}`)
   }

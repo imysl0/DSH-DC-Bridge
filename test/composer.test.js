@@ -20,3 +20,38 @@ test('the add/command sheet exposes attach, voice and command actions', () => {
   assert.match(html, /'<div class="sheet-section">添加<\/div>'/)
   assert.match(html, /'<div class="sheet-section">指令<\/div>'/)
 })
+
+test('v2.13 composer has one rounded card, a dock and the stop/send toggle', () => {
+  assert.match(html, /<div id="composer-card">[\s\S]*?<textarea id="input"/)
+  assert.match(html, /<div id="composer-dock">/)
+  assert.match(html, /id="dock-context-pct"/)
+  assert.match(html, /var stop = busy && text\.length === 0 && !ready;/)
+  assert.match(html, /el\.send\.classList\.toggle\('stop', stop\)/)
+  assert.match(html, /function onSendClick\(\)[\s\S]*?sendCommand\('stop', ''\)/)
+  const right = html.slice(html.indexOf('<div class="tool-group tool-right"'), html.indexOf('<input id="file-image"'))
+  assert.ok(right.indexOf('id="btn-mic"') < right.indexOf('id="btn-send"'), 'microphone sits before the send button')
+  assert.ok(html.indexOf('id="btn-plus"') < html.indexOf('id="btn-mic"'))
+})
+
+test('drawer, settings themes, goal/plan/compact, plugins, timeline and todos are wired', () => {
+  assert.match(html, /<div id="drawer-mask" hidden>/)
+  assert.match(html, /id="sessions-foot"[\s\S]*?id="drawer-plugins"[\s\S]*?id="drawer-settings"/)
+  assert.match(html, /document\.getElementById\('btn-menu'\)\.addEventListener\('click', openSessions\)/)
+  assert.match(html, /themeRowHtml\('beige', '护眼米色'/)
+  assert.match(html, /data-act="goal"/)
+  assert.match(html, /data-act="plan-toggle"/)
+  assert.match(html, /data-act="compact-open"/)
+  assert.match(html, /data-act="plugins-refresh"/)
+  assert.match(html, /function timelineHtml\(\)/)
+  assert.match(html, /function renderTodos\(\)/)
+  assert.match(html, /capabilities\.plugins !== true/)
+})
+
+test('reply copy/retry actions and image lightbox hooks are present', () => {
+  assert.match(html, /data-msg-copy=/)
+  assert.match(html, /data-msg-retry=/)
+  assert.match(html, /if \(retryButton\) \{[\s\S]*?type: 'retry'/)
+  assert.match(html, /function copyToClipboard\(text\)/)
+  assert.match(html, /class="msg-image"/)
+  assert.match(html, /function openImageView\(src\)/)
+})

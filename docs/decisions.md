@@ -101,3 +101,7 @@
 - 本地消息保留：新增 `deleteDeviceAfterDays`（默认 14 天，0 = 永久），映射到 core 的 `delete_device_after`（秒），由 `ensureAccount → applyLooks` 在启动和每次设置变更时写入——所以改天数即时生效，且按 core 文档对**已存消息回溯生效**。设置页新增「本地消息保留」卡片，状态负载带 `deleteDeviceAfterDays` 便于核对。
 - 分享包用“整个目录打 zip”的方式（顶层 `dsh-deltachat/`，含 `node_modules/`、源码与文档），文件名带版本与平台：`dsh-deltachat-1.1.0-offline-win-x64.zip`。不用 `npm pack`：它会排除 `node_modules/`，而离线安装正是靠随包的 `@deltachat/stdio-rpc-server-win32-x64` 原生核心和其余依赖；`package.json` 不声明 `dependencies`，DSH 安装时便不会去联网下载。其他平台要另出带对应 `@deltachat/stdio-rpc-server-<os>-<arch>` 核心的包，当前只有 Windows x64 这一种。
 - 小程序输入框（v2.12）：参考 DSH 手机版 composer 的 `＋` 按钮，输入行最左加「添加与指令」入口，打开底部弹层：发送图片、录音；会话列表、新会话、模型/推理强度/访问模式、上下文开关、停止当前轮次、状态、消息显示、`/help`、关于。复用现有菜单、底部弹层与图标，顶栏菜单也显示同样的分组；纸夹和麦克风保留为直达按钮。DSH 的 `/` 触发菜单与 `@` 文件引用暂不借：前者需要给小程序文本输入补斜杠命令派发，后者需要文件引用协议，留作后续。
+- 小程序输入区（v2.13）：输入框改为单张圆角卡片（B–G）：发送键在「运行中且无字」时为停止，有字回发送；占位随 busyMessages 在插入/排队之间切换；上下文占用条用 controls.context；图片/语音先 staging 预览再发送；最后一条回答下复制 Markdown / 重试上一问。
+- 小程序待办/时间线（v2.13）：待办读 sessionProjections 的 `todos`，显示在输入卡片上方（折叠条、首次自动展开）；时间线第一期直接用有界 `turnOutline` 摘要，不重建 DSH 的完整 Trajectory。
+- 小程序导航与设置（v2.13）：左上改为左栏抽屉（会话列表 + 底部插件/设置），右上是菜单（对话/时间线/状态/消息显示/关于）；主题三选一为浅色/护眼米色/深色，选择存 webxdcPrefs.theme（未选时沿用系统媒体查询）。
+- 小程序图片与插件（v2.13）：图片缩略图用 attachments.readImageRequest 生成（最多 4 张、总字符预算 30k），全量快照仍受 90KB 限制；插件页通过宿主 pluginManager 的 listBundles/setBundleEnabled/installBundle，只接受目录中提供的 spec，并保护 dsh-deltachat 自身与 build-script 审批。
