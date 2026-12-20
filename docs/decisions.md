@@ -105,3 +105,4 @@
 - 小程序待办/时间线（v2.13）：待办读 sessionProjections 的 `todos`，显示在输入卡片上方（折叠条、首次自动展开）；时间线第一期直接用有界 `turnOutline` 摘要，不重建 DSH 的完整 Trajectory。
 - 小程序导航与设置（v2.13）：左上改为左栏抽屉（会话列表 + 底部插件/设置），右上是菜单（对话/时间线/状态/消息显示/关于）；主题三选一为浅色/护眼米色/深色，选择存 webxdcPrefs.theme（未选时沿用系统媒体查询）。
 - 小程序图片与插件（v2.13）：图片缩略图用 attachments.readImageRequest 生成（最多 4 张、总字符预算 30k），全量快照仍受 90KB 限制；插件页通过宿主 pluginManager 的 listBundles/setBundleEnabled/installBundle，只接受目录中提供的 spec，并保护 dsh-deltachat 自身与 build-script 审批。
+- 插件确认（v1.3.1）：插件页的启用/停用、安装均为两步操作——第一下打开确认弹层（说明插件与热重载影响），第二下确认才发送 action；不会自动同意构建脚本或绕过 DSH 的版本约束。

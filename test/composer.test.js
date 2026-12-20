@@ -42,6 +42,8 @@ test('drawer, settings themes, goal/plan/compact, plugins, timeline and todos ar
   assert.match(html, /data-act="plan-toggle"/)
   assert.match(html, /data-act="compact-open"/)
   assert.match(html, /data-act="plugins-refresh"/)
+  assert.match(html, /data-act="plugin-confirm-go"/)
+  assert.match(html, /kind: 'plugin-confirm'/)
   assert.match(html, /function timelineHtml\(\)/)
   assert.match(html, /function renderTodos\(\)/)
   assert.match(html, /capabilities\.plugins !== true/)

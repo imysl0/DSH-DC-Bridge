@@ -2,6 +2,10 @@
 
 This is a fork of `@soffits/dsh-deltachat-bot` `v0.2.0` (MIT), repackaged as `dsh-deltachat` and named 紫鲸 / Purple Whale. Section `1.2.0` below lists the changes made in this fork (multi-chat shared sessions, the webxdc mini-app v2.x — image/voice upload, voice bubbles, session management, context switch and more); earlier sections are carried over from upstream.
 
+## 1.3.1
+
+- **Mini-app v2.14 — plugin confirmation step**: tapping Enable/Disable or Install in the Plugins page now opens a confirmation sheet describing the bundle and the hot-reload note; only the sheet's primary button sends the `plugins` action. This keeps the agreed two-step, official-catalog-only plugin flow and never auto-approves build scripts. The previous v2.13 flow sent the toggle/install immediately.
+
 ## 1.3.0
 
 - **Mini-app v2.13 — composer card**: the control chips moved into one large rounded input card. Its bottom row has `＋`, picture and (on the far right, just before Send) microphone; model, reasoning effort, access mode, context ring and context switch sit beside them. A slim dock below shows context usage (`上下文 0.03% · 278 / 1M`). While a turn is running and the input is empty the Send circle becomes a **Stop** square; as soon as text is entered it returns to Send. The placeholder switches between「输入消息…」and「正在运行，发送会排队 / 插入本轮…」from the `busyMessages` mode.

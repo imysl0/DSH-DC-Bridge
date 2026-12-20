@@ -980,7 +980,7 @@
   var STORAGE_KEY = 'dsh-xdc-state';
   var ACK_TIMEOUT_1 = 6000;
   var ACK_TIMEOUT_2 = 6000;
-  var VERSION = 'v2.13';
+  var VERSION = 'v2.14';
 
   /* DSH 图标的 SVG artwork（取自安装的 dsh-client-ui-primitives，SVG 内联）。 */
   var ICONS = {
@@ -1961,6 +1961,7 @@
     if (sheet.kind === 'plugins') return '插件';
     if (sheet.kind === 'goal') return '目标';
     if (sheet.kind === 'compact-confirm') return '压缩上下文';
+    if (sheet.kind === 'plugin-confirm') return sheet.op === 'install' ? '安装插件' : (sheet.enabled ? '启用插件' : '停用插件');
     if (sheet.kind === 'model') return '选择模型';
     if (sheet.kind === 'models') {
       var c0 = state && state.controls;
@@ -2098,6 +2099,16 @@
     }
     html += '<div class="sheet-actions"><button class="primary-btn" type="button" data-act="plugins-refresh">刷新列表</button></div>';
     return html;
+  }
+
+  function pluginConfirmHtml() {
+    var what = sheet.title || sheet.name || sheet.spec || '这个插件';
+    var text;
+    if (sheet.op === 'install') text = '确认安装「' + esc(what) + '」？会从 DSH 官方目录下载并安装它。';
+    else text = '确认' + (sheet.enabled ? '启用' : '停用') + '「' + esc(what) + '」？';
+    return '<div class="sheet-empty">' + text + '<br><br>插件变更会触发热重载，小程序可能短暂重新连接。需要构建脚本授权的插件请在 DSH 插件页处理。</div>' +
+      '<div class="sheet-actions"><button class="primary-btn" type="button" data-act="plugin-confirm-go">' +
+      (sheet.op === 'install' ? '确认安装' : (sheet.enabled ? '确认启用' : '确认停用')) + '</button></div>';
   }
 
   function goalHtml() {
@@ -2381,6 +2392,7 @@
     else if (sheet.kind === 'plugins') el.sheetBody.innerHTML = pluginsHtml();
     else if (sheet.kind === 'goal') el.sheetBody.innerHTML = goalHtml();
     else if (sheet.kind === 'compact-confirm') el.sheetBody.innerHTML = compactHtml();
+    else if (sheet.kind === 'plugin-confirm') el.sheetBody.innerHTML = pluginConfirmHtml();
     else if (sheet.kind === 'model') el.sheetBody.innerHTML = modelsHtml();
     else if (sheet.kind === 'models') el.sheetBody.innerHTML = providerModelsHtml();
     else if (sheet.kind === 'effort') el.sheetBody.innerHTML = effortHtml();
@@ -2514,16 +2526,29 @@
     if (act === 'plugin-set') {
       var pluginName = t.getAttribute('data-name') || '';
       var pluginEnabled = t.getAttribute('data-enabled') === 'true';
-      t.disabled = true;
-      post({ v: 1, id: uuid(), type: 'plugins', op: 'set', name: pluginName, enabled: pluginEnabled });
-      showToast((pluginEnabled ? '正在启用 ' : '正在停用 ') + pluginName + '…');
+      openSheet({ kind: 'plugin-confirm', op: 'set', name: pluginName, title: pluginName, enabled: pluginEnabled });
       return;
     }
     if (act === 'plugin-install') {
       var pluginSpec = t.getAttribute('data-spec') || '';
-      t.disabled = true;
-      post({ v: 1, id: uuid(), type: 'plugins', op: 'install', spec: pluginSpec });
-      showToast('正在安装插件…');
+      var offered = (state && state.plugins && state.plugins.bundles) || [];
+      var offeredTitle = pluginSpec;
+      for (var oi = 0; oi < offered.length; oi++) if (offered[oi].spec === pluginSpec) offeredTitle = offered[oi].title || pluginSpec;
+      openSheet({ kind: 'plugin-confirm', op: 'install', spec: pluginSpec, name: offeredTitle, title: offeredTitle, enabled: true });
+      return;
+    }
+    if (act === 'plugin-confirm-go') {
+      if (!sheet || sheet.kind !== 'plugin-confirm') return;
+      var confirm = sheet;
+      if (confirm.op === 'install') {
+        post({ v: 1, id: uuid(), type: 'plugins', op: 'install', spec: confirm.spec });
+        showToast('正在安装 ' + (confirm.title || confirm.spec) + '…');
+      } else {
+        post({ v: 1, id: uuid(), type: 'plugins', op: 'set', name: confirm.name, enabled: confirm.enabled === true });
+        showToast((confirm.enabled === true ? '正在启用 ' : '正在停用 ') + (confirm.title || confirm.name) + '…');
+      }
+      if (state && state.plugins) state.plugins.busy = confirm.op === 'install' ? '正在安装 ' + (confirm.title || confirm.spec) + '…' : '正在切换 ' + (confirm.title || confirm.name) + '…';
+      openSheet({ kind: 'plugins' });
       return;
     }
     if (act === 'close') { closeSheet(); return; }
