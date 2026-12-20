@@ -2,6 +2,12 @@
 
 This is a fork of `@soffits/dsh-deltachat-bot` `v0.2.0` (MIT), repackaged as `dsh-deltachat` and named 紫鲸 / Purple Whale. Section `1.2.0` below lists the changes made in this fork (multi-chat shared sessions, the webxdc mini-app v2.x — image/voice upload, voice bubbles, session management, context switch and more); earlier sections are carried over from upstream.
 
+## 1.6.0
+
+- **Mini-app v2.18 — Chinese and English UI**: every mini-app string now goes through a translation table. The UI follows Delta Chat's language by default (`navigator.language`; unsupported or unknown languages fall back to Chinese), and the mini-app's **Settings** sheet offers **Follow Delta Chat / Simplified Chinese / English**. The choice applies immediately and is stored per chat in `webxdcPrefs.language`; the snapshot exposes it as `settings.language`. The language setting joins the existing theme options.
+- **Plugin settings language**: new `language` config (`auto` / `zh` / `en`, default `auto`). `auto` follows DeepSeek Harness's active language; Chinese and English are supported, and an unsupported DSH language falls back to Chinese. The plugin settings page has a **Language** selector and English labels use DeepSeek Harness terminology where available.
+- **Docs**: README is reordered to put installation and configuration first, has language navigation at the top, new privacy-safe synthetic mini-app screenshots in Chinese and English, and matching language documentation. `README.en.md` is kept as the English guide. The mini-app version and offline package name move to v2.18 / 1.6.0. Tests: 119 pass.
+
 ## 1.5.0
 
 - **Settings — live relay editor**: the status card's relay row now has a「修改」button. It opens a dialog listing the account's current Delta Chat transports (domains shown, full address in the title) with a delete button per row and a domain field plus「添加」. Adding calls `addTransportFromQr(dcaccount:<domain>)`; removing calls `deleteTransport(addr)`, so changes affect the running profile immediately and also sync the `relays` config list. The last transport cannot be removed: its delete button is disabled, the handler refuses, and the new loopback route also checks before calling the core. The route requires a same-origin request from loopback. The mini-app is unchanged at v2.17; tests: 114 pass.

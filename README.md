@@ -1,10 +1,12 @@
 # 紫鲸 · Purple Whale
 
+中文 · [English](README.en.md)
+
 > **紫鲸**（English: **Purple Whale**）——把 DeepSeek Harness 接入 Delta Chat 的桥接插件，包名 `dsh-deltachat`。仓库：<https://cnb.cool/linshi-2026/DSH-DC-Bridge>
 
 用 [Delta Chat](https://delta.chat) 从手机访问 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 里的会话。插件在 DSH 内运行一个 Delta Chat 机器人：它会自己创建一个 chatmail 地址（端到端加密，不需要手机号、不需要注册），并让这个地址同时挂在多个中继（relay）上，某个中继宕机时仍然可达；每个 Delta Chat 聊天对应一个 DSH 会话。你像在 Web 界面里一样给它发消息，回答、文件和图片会以消息的形式回到手机上。
 
-> 本仓库基于 [`@soffits/dsh-deltachat-bot`](https://github.com/soffits/dsh-deltachat-bot) `v0.2.0`（MIT）fork，名字叫**紫鲸**（英文 **Purple Whale**）。上游运行时与全部功能保持不动，并在其上做了大量扩展：**多聊天共享同一会话**（运行中也能切换）；**webxdc 小程序 v2.x**——模型 / 推理强度 / 权限 / 上下文用量图标 chip、会话与工作区选择器、新建会话向导（选工作区 + 选 Agent 模式）、**会话置顶 / 重命名 / 归档 / 删除**、**图片与语音发送**（base64 upload action）、语音气泡、**上下文开关**（全不加入 / 全加入 / 仅最新 1 轮）、顶栏精简与模式徽章、DSH 同款图标、紫鲸图标；以及配合这些功能的命令、状态结构与测试。详细改动见 [CHANGELOG.md](CHANGELOG.md) 的 `1.2.0` 段。
+> 本仓库基于 [`@soffits/dsh-deltachat-bot`](https://github.com/soffits/dsh-deltachat-bot) `v0.2.0`（MIT）fork，名字叫**紫鲸**（英文 **Purple Whale**）。上游运行时与全部功能保持不动，并在其上做了大量扩展：**多聊天共享同一会话**（运行中也能切换）；**webxdc 小程序 v2.x**——模型 / 推理强度 / 权限 / 上下文用量图标 chip、会话与工作区选择器、新建会话向导（选工作区 + 选 Agent 模式）、**会话置顶 / 重命名 / 归档 / 删除**、**图片与语音发送**（base64 upload action）、语音气泡、**上下文开关**（全不加入 / 全加入 / 仅最新 1 轮）、顶栏精简与模式徽章、DSH 同款图标、紫鲸图标；以及配合这些功能的命令、状态结构与测试。各版本的完整改动见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 安装
 
@@ -25,7 +27,7 @@ dsh plugin --profile "$DSH_PROFILE" add /absolute/path/to/dsh-deltachat
 **方式二：从 tarball 安装**
 
 ```sh
-dsh plugin --profile "$DSH_PROFILE" add ./dsh-deltachat-1.1.0.tgz
+dsh plugin --profile "$DSH_PROFILE" add ./dsh-deltachat-1.6.0.tgz
 ```
 
 安装过程中的依赖（`@deltachat/*`、`@deepseek-ai/schemastery`）由 DSH 的插件管理器自动安装，无需手工 `npm install`。
@@ -50,6 +52,7 @@ dsh-deltachat invite          # 打印邀请链接；二维码在 $DSH_HOME/delt
 
 **设置 → Delta Chat** 分区（含启动引导）提供：
 
+- **界面语言**：可选「跟随 DeepSeek Harness」（默认）、简体中文或 English。DeepSeek Harness 是中文或英文时直接跟随；其他语言或无法识别时回退中文；
 - **状态卡**：运行状态、地址、中继、连接、已授权/待授权/聊天数量、邀请链接（一键复制）与**邀请二维码**（手机可直接扫），带**启动 / 停止**按钮（对应 `enabled`，即时启停机器人）与刷新；中继行右侧的**修改**按钮会打开弹窗，直接添加或删除当前账号实际使用的 Delta Chat 中继（transport），最后一个中继不能删除（按钮禁用，服务端也会拒绝），避免机器人失联；
 - **账号模式**：中继创建 / 手动配置 二选一；手动模式下填写邮箱地址与密码（存入 DSH 凭据，不进配置文件），并可选填自定义 **IMAP/SMTP 服务器、端口与加密方式**（留空则由核心按域名自动配置，改完建议删除重建确保生效）；
 - **中继列表**：每行一个域名，默认 `cm.project26.cc`；这是给新建账号 / 之后应用用的配置列表，只从这里删一行不会移除当前 profile 里已经存在的 transport——要真正增删正在用的中继，用状态卡上的「修改」弹窗；
@@ -58,6 +61,45 @@ dsh-deltachat invite          # 打印邀请链接；二维码在 $DSH_HOME/delt
 - **危险操作**：「删除账号并重建」两步确认——删除本机账号并重新创建，地址和密钥改变、聊天绑定清除、允许列表保留，手机需重新扫描邀请。
 
 同一套「删除重建」操作也通过命令行提供：`dsh-deltachat reset`。状态数据走插件自己的本机路由（`/dsh-deltachat/status`，仅回环地址可访问），配置写入走 DSH 标准设置通道，改动即时生效。
+
+## 配置
+
+| 字段 | 默认值 | 说明 |
+|---|---|---|
+| `enabled` | `true` | 机器人是否启用 |
+| `accountMode` | `relay` | 账号方式：`relay`（中继创建）或 `manual`（手动配置已有账号） |
+| `setupDone` | `false` | 是否已完成首次运行的账号方式选择；`false` 时机器人等待引导，不创建账号 |
+| `language` | `auto` | 插件设置页的界面语言：`auto` 跟随 DeepSeek Harness，`zh` 简体中文，`en` English；默认 `auto`，无法判断或语言不受支持时回退中文 |
+| `imapServer` / `imapPort` / `imapSecurity` | `''` / `0` / `automatic` | 手动账号的自定义 IMAP 服务器、端口与加密（`automatic`/`ssl`/`starttls`/`plain`）；留空由核心按域名自动配置 |
+| `smtpServer` / `smtpPort` / `smtpSecurity` | `''` / `0` / `automatic` | 手动账号的自定义 SMTP 服务器、端口与加密；留空由核心按域名自动配置 |
+| `deleteDeviceAfterDays` | `14` | 本地消息保留天数（core 的 `delete_device_after`）：N 天后从本机删除消息，`0` = 永久保留；设置后对已存消息同样生效 |
+| `displayName` | `DSH` | 在 Delta Chat 里显示的名字 |
+| `avatar` | | 用作机器人头像的图片绝对路径 |
+| `relays` | `[cm.project26.cc]` | chatmail 中继，按域名给出。加进来的中继会加入 profile；从这里删掉的中继仍留在 profile 里 |
+| `allowedUsers` | `[]` | 形如 `{ fingerprint, name }` 的条目 |
+| `peopleFile` | | 含 `deltachat_keys` 对象的 JSON 文件，把指纹映射到名字，用于会话标题 |
+| `cwd` | DSH 的目录 | 新会话开始的目录 |
+| `agentPreset` | | 新会话使用的预设；留空用默认 |
+| `mirrorTurns` | `true` | 是否显示在别处发起的轮次 |
+| `showCost` | `true` | 回答末尾附本轮用量与费用（需装 `@local/dsh-token-cost`） |
+| `busyMessages` | `steer` | `steer` 或 `queue` |
+| `transcriber` | `dsh` | `dsh`、`command` 或 `off` |
+| `transcribeLanguage` | | DSH 语音转写的语言提示 |
+| `transcribeCommand` | `[]` | 程序和参数；`{file}` 代表录音文件 |
+| `ffmpegPath` | `ffmpeg` | 解码音频供 DSH 语音转写使用；建议填 `ffmpeg.exe` 的绝对路径（装完重启 DSH 后默认 PATH 也可用） |
+
+所有字段都实时生效，改动无需重启 DSH。中继、名字和头像立即生效。
+
+尽量选中继你预期会长期在线的；[chatmail 中继列表](https://chatmail.at/relays) 里有很多。中继在约 90 天没有登录后会删除账号，而一直运行的机器人不会让这种情况发生。
+
+## 截图
+
+> 截图使用虚构的演示账号和聊天内容，不含真实用户数据。
+
+<p align="center">
+  <img src="docs/screenshots/mini-app-chat-zh.png" width="300" alt="紫鲸小程序聊天界面（演示数据）" />
+  <img src="docs/screenshots/mini-app-settings-zh.png" width="300" alt="紫鲸小程序语言与主题设置（演示数据）" />
+</p>
 
 ## 谁可以和它说话
 
@@ -115,7 +157,7 @@ Agent 收到的每条消息开头，都有一行由机器人根据已验证密�
 - **语音气泡**：语音消息（聊天里发的或小程序录的）显示成气泡：麦克风徽章、「语音消息」+ 时长、转写 chip、正文是转写文本，下面一行小注说明谁转写的 / 没有识别到语音 / 未转写；不再显示原始的 `[Delta Chat voice message …]` prompt 头。
 - **PC 端录音**：Delta Chat 桌面版目前不给 webxdc 麦克风权限（直接拒绝，不弹系统提示）。小程序会弹出「无法录音」说明并提供「选择音频文件…」后备（选 audio/* 文件发成语音上传，需在单条 update 大小上限内的短录音）；手机端照常由系统弹权限、直接录音。
 - **左栏**（左上角）：DSH 风格的会话抽屉——按工作区分组列出会话，当前会话标 ✅、别的聊天也在用的标 🔗（选中只是加入共享，不会把会话从原来那个聊天移走），点一行即让本聊天使用那个会话，每组第一行是「新会话」；左栏底部有「插件」和「设置」；
-- **插件 / 设置**：宿主提供 `pluginManager` 时可在左栏打开插件页，浏览已安装与官方目录、启用/停用 bundle、安装目录中提供的插件（不接任意本地路径，不能关闭 dsh-deltachat 自己）；否则不显示插件入口。设置页目前只做主题：**浅色 / 护眼米色 / 深色**，选择立即生效并按聊天记住；
+- **插件 / 设置**：宿主提供 `pluginManager` 时可在左栏打开插件页，浏览已安装与官方目录、启用/停用 bundle、安装目录中提供的插件（不接任意本地路径，不能关闭 dsh-deltachat 自己）；否则不显示插件入口。设置页包含**界面语言**与**主题**：界面语言可选「跟随 Delta Chat 的语言」（默认，读取 webxdc 的 `navigator.language`，无法判断时用中文）、简体中文或 English；主题为**浅色 / 护眼米色 / 深色**。选择立即生效并按聊天记住；
 - **新建会话向导**：菜单「新会话」或会话列表里的「新会话」会打开一个弹层——先选**工作区**，再选**模式**（Agent 预设：标准模式 / 聊天模式 / PTC 模式 / 极简模式 / 创造模式等），点「开始新会话」后，下一条消息就在所选工作区按所选模式创建会话；
 - **会话操作**：会话列表每行末尾有 ⋯ —— 置顶 / 取消置顶、重命名、归档 / 取消归档、删除（二次确认）。置顶的会话排最前（带图钉），归档的在列表底部「已归档」折叠区，可取消归档；删除会连 DSH 的会话文件一起删掉（运行中的会话不允许删）。
 - **上下文开关**（聊天模式）：输入卡片底行的 `context-injection` 图标。点它「关闭上下文」，之后模型就看不到之前的对话（每次只看到当前这条消息）；再点可以从「全不加入 / 全加入 / 只有最新 1 轮」里选一种来恢复上下文。
@@ -185,35 +227,6 @@ dsh-deltachat chats
 ```
 
 命令行通过 `$DSH_HOME/deltachat` 下的 spool 目录与运行中的机器人通信，不需要访问 DSH 网络。DSH 停止时发出的消息会在此排队，机器人启动后送达。
-
-## 配置
-
-| 字段 | 默认值 | 说明 |
-|---|---|---|
-| `enabled` | `true` | 机器人是否启用 |
-| `accountMode` | `relay` | 账号方式：`relay`（中继创建）或 `manual`（手动配置已有账号） |
-| `setupDone` | `false` | 是否已完成首次运行的账号方式选择；`false` 时机器人等待引导，不创建账号 |
-| `imapServer` / `imapPort` / `imapSecurity` | `''` / `0` / `automatic` | 手动账号的自定义 IMAP 服务器、端口与加密（`automatic`/`ssl`/`starttls`/`plain`）；留空由核心按域名自动配置 |
-| `smtpServer` / `smtpPort` / `smtpSecurity` | `''` / `0` / `automatic` | 手动账号的自定义 SMTP 服务器、端口与加密；留空由核心按域名自动配置 |
-| `deleteDeviceAfterDays` | `14` | 本地消息保留天数（core 的 `delete_device_after`）：N 天后从本机删除消息，`0` = 永久保留；设置后对已存消息同样生效 |
-| `displayName` | `DSH` | 在 Delta Chat 里显示的名字 |
-| `avatar` | | 用作机器人头像的图片绝对路径 |
-| `relays` | `[cm.project26.cc]` | chatmail 中继，按域名给出。加进来的中继会加入 profile；从这里删掉的中继仍留在 profile 里 |
-| `allowedUsers` | `[]` | 形如 `{ fingerprint, name }` 的条目 |
-| `peopleFile` | | 含 `deltachat_keys` 对象的 JSON 文件，把指纹映射到名字，用于会话标题 |
-| `cwd` | DSH 的目录 | 新会话开始的目录 |
-| `agentPreset` | | 新会话使用的预设；留空用默认 |
-| `mirrorTurns` | `true` | 是否显示在别处发起的轮次 |
-| `showCost` | `true` | 回答末尾附本轮用量与费用（需装 `@local/dsh-token-cost`） |
-| `busyMessages` | `steer` | `steer` 或 `queue` |
-| `transcriber` | `dsh` | `dsh`、`command` 或 `off` |
-| `transcribeLanguage` | | DSH 语音转写的语言提示 |
-| `transcribeCommand` | `[]` | 程序和参数；`{file}` 代表录音文件 |
-| `ffmpegPath` | `ffmpeg` | 解码音频供 DSH 语音转写使用；建议填 `ffmpeg.exe` 的绝对路径（装完重启 DSH 后默认 PATH 也可用） |
-
-所有字段都实时生效，改动无需重启 DSH。中继、名字和头像立即生效。
-
-尽量选中继你预期会长期在线的；[chatmail 中继列表](https://chatmail.at/relays) 里有很多。中继在约 90 天没有登录后会删除账号，而一直运行的机器人不会让这种情况发生。
 
 ## 文件存放在哪
 

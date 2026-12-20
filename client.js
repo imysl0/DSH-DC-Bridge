@@ -117,6 +117,11 @@ window.__ModuleLoader__.load({
       chooseManualDesc: '使用已有的邮箱地址和密码登录',
       later: '稍后再说',
       close: '关闭',
+      languageTitle: '语言',
+      languageHint: '插件设置页的显示语言；默认跟随 DeepSeek Harness，无法判断时使用中文。',
+      languageAuto: '跟随 DeepSeek Harness',
+      languageZh: '简体中文',
+      languageEn: 'English',
     }
 
     const en = {
@@ -215,6 +220,44 @@ window.__ModuleLoader__.load({
       chooseManualDesc: 'Signs in with an existing mail address and password',
       later: 'Decide later',
       close: 'Close',
+      languageTitle: 'Language',
+      languageHint: 'Language of the plugin settings page. By default it follows DeepSeek Harness; when that language is unsupported, Chinese is used.',
+      languageAuto: 'Follow DeepSeek Harness',
+      languageZh: '简体中文',
+      languageEn: 'English',
+    }
+
+    /**
+     * Pick the plugin UI language. An explicit choice wins; `auto` follows the
+     * DSH locale, but only Chinese and English are supported here, so other
+     * DSH languages (and anything unreadable) fall back to Chinese.
+     * @param choice - stored plugin language option.
+     * @param dshLanguage - active DSH locale id.
+     * @returns `zh` or `en`.
+     */
+    function resolvePluginLanguage(choice, dshLanguage) {
+      if (choice === 'zh' || choice === 'en') return choice
+      const tag = String(dshLanguage ?? '').toLowerCase()
+      if (tag === 'en' || tag.startsWith('en-')) return 'en'
+      if (tag === 'zh' || tag.startsWith('zh-')) return 'zh'
+      return 'zh'
+    }
+
+    /**
+     * Build a translator over our own dictionaries. The `state.<id>` keys are
+     * nested in the dictionaries here, so dot lookup is intentional.
+     * @param language - resolved plugin language.
+     * @param fallback - DSH's translator, used only if a key is missing here.
+     */
+    function translatorFor(language, fallback) {
+      const dictionary = language === 'en' ? en : zh
+      return (key, params) => {
+        let template = dictionary
+        for (const part of String(key).split('.')) template = template?.[part]
+        if (typeof template !== 'string') return fallback(key, params)
+        if (params === undefined) return template
+        return template.replace(/\{(\w+)\}/g, (match, name) => name in params ? String(params[name]) : match)
+      }
     }
 
     /** @returns a short message for any thrown value. */
@@ -288,7 +331,7 @@ window.__ModuleLoader__.load({
      * @param ctx - Client plugin context (closed over by the components).
      * @returns the state and actions the components render.
      */
-    function useBot(ctx, t) {
+    function useBot(ctx, baseT) {
       const [config, setConfig] = React.useState(null)
       const [relays, setRelays] = React.useState('')
       const [status, setStatus] = React.useState(null)
@@ -303,6 +346,13 @@ window.__ModuleLoader__.load({
       const [notice, setNotice] = React.useState('')
       const [error, setError] = React.useState('')
       const mounted = React.useRef(true)
+      const subscribeLocale = React.useCallback((listener) => ctx.locale.subscribe(listener), [ctx])
+      const getLocaleSnapshot = React.useCallback(() => ctx.locale.getSnapshot(), [ctx])
+      const localeSnapshot = React.useSyncExternalStore(subscribeLocale, getLocaleSnapshot, getLocaleSnapshot)
+      const t = React.useMemo(
+        () => translatorFor(resolvePluginLanguage(config?.value?.language, localeSnapshot.active), baseT),
+        [config?.value?.language, localeSnapshot.active, baseT],
+      )
       React.useEffect(() => () => { mounted.current = false }, [])
 
       const applyNamespace = React.useCallback((ns) => {
@@ -446,7 +496,7 @@ window.__ModuleLoader__.load({
       return {
         config, relays, setRelays, status, credInfo, draft, setDraft,
         busy, notice, error, setError, setNotice,
-        loadConfig, loadStatus, loadCredentials, saveConfig, saveCredentials, resetAccount, refreshSoon,
+        loadConfig, loadStatus, loadCredentials, saveConfig, saveCredentials, resetAccount, refreshSoon, t,
       }
     }
 
@@ -463,7 +513,7 @@ window.__ModuleLoader__.load({
             try { dispose?.() } catch { /* already gone */ }
           }
         }, 'dsh-deltachat: locale')
-        const t = ctx.locale.bind(NS)
+        const baseT = ctx.locale.bind(NS)
 
         /** A labelled value row. */
         function fact(label, value) {
@@ -486,8 +536,9 @@ window.__ModuleLoader__.load({
 
         /** The settings page. */
         function Section() {
-          const bot = useBot(ctx, t)
+          const bot = useBot(ctx, baseT)
           const { config, status, credInfo, draft, setDraft, busy, notice, error } = bot
+          const t = bot.t
           const [resetArmed, setResetArmed] = React.useState(false)
           const [qrOpen, setQrOpen] = React.useState(false)
           const [relaysOpen, setRelaysOpen] = React.useState(false)
@@ -507,6 +558,9 @@ window.__ModuleLoader__.load({
             return () => window.removeEventListener('keydown', onKey)
           }, [relaysOpen, relayBusy])
           const configuredMode = config?.value?.accountMode === 'manual' ? 'manual' : 'relay'
+          const languageChoice = config?.value?.language === 'en' || config?.value?.language === 'zh'
+            ? config.value.language
+            : 'auto'
           const [modeChoice, setModeChoice] = React.useState(null)
           const mode = modeChoice ?? configuredMode
           const allowed = Array.isArray(config?.value?.allowedUsers) ? config.value.allowedUsers : []
@@ -701,6 +755,25 @@ window.__ModuleLoader__.load({
             h('h3', { style: { ...css.heading, fontSize: '16px', color: 'var(--dsw-alias-label-primary)' } }, t('title')),
             error ? h('div', { style: css.error }, error) : null,
             notice ? h('div', { style: css.success }, notice) : null,
+
+            // ---- language of this settings page ----
+            h('section', { style: css.card },
+              h('span', { style: css.heading }, t('languageTitle')),
+              h('span', { style: css.muted }, t('languageHint')),
+              h('div', { style: css.row },
+                h('select', {
+                  style: { ...css.input, flex: '0 1 280px' },
+                  value: languageChoice,
+                  disabled: busy,
+                  onChange: (event) => {
+                    void bot.saveConfig({ language: event.target.value }).then((saved) => {
+                      if (saved) bot.setNotice('')
+                    })
+                  },
+                },
+                h('option', { value: 'auto' }, t('languageAuto')),
+                h('option', { value: 'zh' }, t('languageZh')),
+                h('option', { value: 'en' }, t('languageEn'))))),
 
             // ---- status ----
             h('section', { style: css.card },
@@ -970,7 +1043,8 @@ window.__ModuleLoader__.load({
 
         /** The first-run choice, shown while the main view is blank. */
         function Onboarding(props) {
-          const bot = useBot(ctx, t)
+          const bot = useBot(ctx, baseT)
+          const t = bot.t
           const complete = typeof props.complete === 'function' ? props.complete : () => {}
           const setupDone = bot.config?.value?.setupDone === true
           React.useEffect(() => {
@@ -1052,21 +1126,21 @@ window.__ModuleLoader__.load({
           name: 'settings.section',
           id: 'deltachat',
           order: 30,
-          label: () => t('nav'),
+          label: () => baseT('nav'),
         }, Section))
 
         ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
           name: 'settings.section.icon',
           id: 'deltachat',
           order: 30,
-          label: () => t('nav'),
+          label: () => baseT('nav'),
         }, SectionIcon))
 
         ctx.slots.inject('settings.onboarding', () => ctx.slots.register({
           name: 'settings.onboarding',
           id: 'deltachat-setup',
           order: 10,
-          label: () => t('nav'),
+          label: () => baseT('nav'),
         }, Onboarding))
       },
     }

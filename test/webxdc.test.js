@@ -609,6 +609,34 @@ test('the theme setting is validated, stored and echoed in the snapshot', async 
   assert.equal(snapshot.settings.theme, 'beige')
 })
 
+test('the language setting is validated, stored and echoed in the snapshot', async () => {
+  const t = setup()
+  const read = { payload: undefined, serial: 1 }
+  lastRpc = read
+  t.rpc.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial: read.serial, payload: read.payload }])
+  t.module.start(t.dc, 7)
+  await t.module.onInstance({ chatId: 11, id: 555 })
+  await t.flush()
+  assert.equal(JSON.parse(t.sent[0].json).payload.settings.language, undefined, 'default follows Delta Chat')
+
+  action(t.dcHandlers, { v: 1, id: 'language-1', type: 'setting', key: 'language', value: 'en' })
+  await t.flush()
+  let snapshot = JSON.parse(t.sent[t.sent.length - 1].json).payload
+  assert.equal(snapshot.settings.language, 'en')
+  assert.equal(t.store.data.webxdcPrefs['11'].language, 'en')
+
+  action(t.dcHandlers, { v: 1, id: 'language-2', type: 'setting', key: 'language', value: 'auto' })
+  await t.flush()
+  snapshot = JSON.parse(t.sent[t.sent.length - 1].json).payload
+  assert.equal(snapshot.settings.language, 'auto')
+
+  action(t.dcHandlers, { v: 1, id: 'language-3', type: 'setting', key: 'language', value: 'bogus' })
+  await t.flush()
+  snapshot = JSON.parse(t.sent[t.sent.length - 1].json).payload
+  assert.ok(snapshot.notices.some((text) => text.includes('未知语言')))
+  assert.equal(snapshot.settings.language, 'auto')
+})
+
 test('plan and compact actions call the DSH host services', async () => {
   let planActive = false
   const planCalls = []

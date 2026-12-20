@@ -568,6 +568,8 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     const delivery = store.webxdcPref?.(chatId)?.delivery ?? 'both'
     const themePref = store.webxdcPref?.(chatId)?.theme
     const theme = ['light', 'beige', 'dark'].includes(themePref) ? themePref : undefined
+    const languagePref = store.webxdcPref?.(chatId)?.language
+    const language = ['auto', 'zh', 'en'].includes(languagePref) ? languagePref : undefined
     const busyMessages = getBusyMessages() === 'queue' ? 'queue' : 'steer'
     const signals = liveSessionSignals(ctx, agent)
     const capabilities = {
@@ -619,7 +621,11 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
       ...(pendingPreset === undefined ? {} : { pendingPreset }),
       notices: (notices.get(chatId) ?? []).map((entry) => entry.text),
       acked: acked.get(chatId) ?? [],
-      settings: { delivery, busyMessages, ...(theme === undefined ? {} : { theme }) },
+      settings: {
+        delivery, busyMessages,
+        ...(theme === undefined ? {} : { theme }),
+        ...(language === undefined ? {} : { language }),
+      },
       status: {
         running: facts?.running === true,
         state: facts?.state ?? 'starting',
@@ -750,6 +756,11 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
       if (key === 'theme') {
         if (!['light', 'beige', 'dark'].includes(value)) throw new Error(`未知主题 ${value}`)
         await getStore().setWebxdcPref(chatId, { theme: value })
+        return
+      }
+      if (key === 'language') {
+        if (!['auto', 'zh', 'en'].includes(value)) throw new Error(`未知语言 ${value}`)
+        await getStore().setWebxdcPref(chatId, { language: value })
         return
       }
       throw new Error(`未知设置 ${key}`)

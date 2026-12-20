@@ -1016,7 +1016,387 @@
   var STORAGE_KEY = 'dsh-xdc-state';
   var ACK_TIMEOUT_1 = 6000;
   var ACK_TIMEOUT_2 = 6000;
-  var VERSION = 'v2.17';
+  var VERSION = 'v2.18';
+  var APP_LANG = 'zh';
+  /* English UI strings; keys are the Chinese source literals. */
+  var I18N_EN = {
+    "仅可查看": "Read Only",
+    "工作区内修改": "Workspace Write",
+    "完全权限": "Full access",
+    "自动审查": "Auto review",
+    "新消息": "New messages",
+    "<span>插件</span>": "<span>Plugins</span>",
+    "<span aria-hidden=\"true\" style=\"display:inline-flex;width:18px;justify-content:center;font-size:16px\">⚙</span><span>设置</span>": "<span aria-hidden=\"true\" style=\"display:inline-flex;width:18px;justify-content:center;font-size:16px\">⚙</span><span>Settings</span>",
+    "无 webxdc API": "No webxdc API",
+    "发送失败: ": "Failed to send: ",
+    "监听失败: ": "Failed to listen: ",
+    "<span class=\"voice-meta\"><span class=\"voice-title\">语音消息</span>": "<span class=\"voice-meta\"><span class=\"voice-title\">Voice message</span>",
+    "转写": "Transcribed",
+    "未转写": "Not transcribed",
+    "未转写：": "Not transcribed: ",
+    "转写失败": "Transcription failed",
+    "没有识别到语音": "No speech detected",
+    "语音未转写": "Voice message not transcribed",
+    " 转写": " transcription",
+    "自动转写": "Auto-transcribed",
+    " · 可能有误": " · May contain errors",
+    "我": "Me",
+    "图片": "Image",
+    "<div class=\"msg-image-note\">还有 ": "<div class=\"msg-image-note\">More images not loaded: ",
+    " 张图片未加载</div>": "</div>",
+    "<div class=\"meta\">⏳ 发送中</div>": "<div class=\"meta\">⏳ Sending</div>",
+    "<div class=\"meta\">⏳ 重发中…</div>": "<div class=\"meta\">⏳ Resending…</div>",
+    "<div class=\"meta\">✓ 已送达</div>": "<div class=\"meta\">✓ Delivered</div>",
+    "\">⚠ 未送达 · 点击重发</span></div>": "\">⚠ Not delivered · Tap to resend</span></div>",
+    "<span>复制</span></button>": "<span>Copy</span></button>",
+    "<span>重试</span></button></div>": "<span>Retry</span></button></div>",
+    "<div class=\"empty-hint\">在下方输入消息，开始与 DSH 对话<br>状态将通过 update 通道与机器人同步": "<div class=\"empty-hint\">Enter a message below to start chatting with DSH<br>Status syncs with the bot through the update channel",
+    "<div class=\"ua\">运行时：": "<div class=\"ua\">Runtime: ",
+    "Agent 模式：": "Agent mode: ",
+    "连接中…": "Connecting…",
+    "机器人未运行": "Bot not running",
+    "已连接": "Connected",
+    "离线": "Offline",
+    " 个工具请求等待批准：在下方回复 /allow 或 /deny": " tool request(s) awaiting approval: reply /allow or /deny below",
+    "<div class=\"alert\">❓ 有一个问题等待回答：直接回复编号或文字</div>": "<div class=\"alert\">❓ A question is awaiting an answer: reply with its number or text</div>",
+    " 已完成": " completed",
+    " 进行中": " in progress",
+    " 待办": " pending",
+    "<span class=\"todo-title\">待办</span>": "<span class=\"todo-title\">To-do</span>",
+    "<div class=\"todo-current\">正在做：": "<div class=\"todo-current\">Working on: ",
+    "上下文已用 ": "Context used ",
+    "Token 用量": "Token usage",
+    "Token 用量：": "Token usage: ",
+    "正在运行，发送会排队…": "Running; messages will be queued…",
+    "正在运行，发送会插入本轮…": "Running; messages will be inserted into this turn…",
+    "输入消息…": "Type a message…",
+    "发送中…": "Sending…",
+    "待发送": "Ready to send",
+    "\" aria-label=\"移除图片\">×</button></div>": "\" aria-label=\"Remove image\">×</button></div>",
+    "语音": "Voice",
+    "<div class=\"staged-ameta\"><div class=\"staged-atitle\"><span>语音</span><span>": "<div class=\"staged-ameta\"><div class=\"staged-atitle\"><span>Voice</span><span>",
+    "\" aria-label=\"移除语音\">×</button></div>": "\" aria-label=\"Remove voice\">×</button></div>",
+    "上下文": "Context",
+    "模型：": "Model: ",
+    "未选择": "Not selected",
+    "推理强度：": "Reasoning effort: ",
+    "默认": "Default",
+    "访问模式：": "Access mode: ",
+    "上下文已关闭（点击恢复）": "Context off (tap to restore)",
+    "上下文：开启（点击关闭）": "Context on (tap to turn off)",
+    "<div class=\"empty-hint\">暂无工作区数据<br>等待机器人返回状态…</div>": "<div class=\"empty-hint\">No workspace data yet<br>Waiting for the bot to return status…</div>",
+    "工作区 ": "Workspace ",
+    "\" data-news=\"1\"><span class=\"sidx\">0.</span><span class=\"sname\">新会话</span></div>": "\" data-news=\"1\"><span class=\"sidx\">0.</span><span class=\"sname\">New session</span></div>",
+    "会话 ": "Session ",
+    "\" aria-label=\"会话操作\">": "\" aria-label=\"Session actions\">",
+    "<div class=\"ws-head arch-head\"><span>已归档（": "<div class=\"ws-head arch-head\"><span>Archived (",
+    "会话": "Session",
+    "添加与指令": "Add & commands",
+    "菜单": "Menu",
+    "时间线": "Timeline",
+    "设置": "Settings",
+    "插件": "Plugins",
+    "目标": "Goal",
+    "压缩上下文": "Compact context",
+    "安装插件": "Install plugin",
+    "启用插件": "Enable plugin",
+    "停用插件": "Disable plugin",
+    "上下文已用": "Context used",
+    "选择模型": "Select model",
+    "模型": "Model",
+    "推理强度": "Reasoning effort",
+    "访问模式": "Access mode",
+    "状态": "Status",
+    "消息显示": "Message display",
+    "关于": "About",
+    "新建会话": "New session",
+    "会话操作": "Session actions",
+    "重命名会话": "Rename session",
+    "删除会话": "Delete session",
+    "关闭上下文": "Turn off context",
+    "恢复上下文": "Restore context",
+    "无法录音": "Cannot record",
+    "<div class=\"sheet-section\">添加</div>": "<div class=\"sheet-section\">Add</div>",
+    "发送图片": "Send image",
+    "录音": "Record voice",
+    "发送语音消息；电脑端可改选音频文件": "Send a voice message; choose an audio file on desktop instead",
+    "未设置": "Not set",
+    "计划模式": "Plan mode",
+    "开启等待生效": "On · pending",
+    "关闭等待生效": "Off · pending",
+    "已开启": "On",
+    "关闭": "Off",
+    "不可用": "Unavailable",
+    "<div class=\"sheet-section\">会话</div>": "<div class=\"sheet-section\">Sessions</div>",
+    "会话列表": "Session list",
+    "新会话": "New session",
+    "<div class=\"sheet-section\">指令</div>": "<div class=\"sheet-section\">Commands</div>",
+    "恢复上下文…": "Restore context…",
+    "关闭上下文…": "Turn off context…",
+    "运行中暂不可用": "Unavailable while running",
+    "先确认，再压缩较早历史": "Confirm before compacting earlier history",
+    "停止当前轮次": "Stop current turn",
+    "全部指令": "All commands",
+    "对话": "Chat",
+    "回到聊天": "Back to chat",
+    "查看当前会话的轮次提纲": "View this session's turn outline",
+    "<div class=\"sheet-empty\">还没有时间线记录。发出第一条消息后，这里会按轮显示提示和回答的摘要。</div>": "<div class=\"sheet-empty\">No timeline entries yet. Send your first message to see turn-by-turn summaries of prompts and replies here.</div>",
+    "<div class=\"sheet-note\">当前会话按轮摘要（最新在上）": "<div class=\"sheet-note\">Turn summary for this session (newest first)",
+    " 轮 ": " turns ",
+    " 步": " steps",
+    "<div class=\"timeline-head\"><b>第 ": "<div class=\"timeline-head\"><b>Turn ",
+    " 轮</b><span>seq ": " </b><span>seq ",
+    "（无文字提示）": "(No text prompt)",
+    "尚无回答": "No answer yet",
+    "<div class=\"sheet-section\">外观 · 主题</div>": "<div class=\"sheet-section\">Appearance · Theme</div>",
+    "浅色": "Light",
+    "当前的亮色界面": "The current light theme",
+    "护眼米色": "Eye-friendly beige",
+    "暖米色底、深色字，低刺激": "Warm beige background, dark text, easy on the eyes",
+    "深色": "Dark",
+    "当前的深色界面": "The current dark theme",
+    "<div class=\"sheet-note\">选择后会立即应用到整个小程序，并在这条聊天里记住。</div>": "<div class=\"sheet-note\">Your choice applies to the whole mini-app immediately and is remembered in this chat.</div>",
+    "<div class=\"sheet-empty\">正在读取插件列表…</div>": "<div class=\"sheet-empty\">Loading plugins…</div>",
+    "<div class=\"sheet-actions\"><button class=\"primary-btn\" type=\"button\" data-act=\"plugins-refresh\">刷新</button></div>": "<div class=\"sheet-actions\"><button class=\"primary-btn\" type=\"button\" data-act=\"plugins-refresh\">Refresh</button></div>",
+    "<div class=\"sheet-note\">已安装与 DSH 官方目录 · 变更会立即尝试应用": "<div class=\"sheet-note\">Installed plugins and the official DSH catalog · Changes are applied immediately",
+    "（请稍候）": " (please wait)",
+    "已启用": "Enabled",
+    "已停用": "Disabled",
+    "<span class=\"plugin-badge\">官方</span>": "<span class=\"plugin-badge\">Official</span>",
+    "<span class=\"plugin-badge\">可安装</span>": "<span class=\"plugin-badge\">Installable</span>",
+    "<span class=\"plugin-meta\">小程序自身</span>": "<span class=\"plugin-meta\">Built into this mini-app</span>",
+    "<span class=\"plugin-meta\">由 DSH 管理</span>": "<span class=\"plugin-meta\">Managed by DSH</span>",
+    "停用": "Disable",
+    "启用": "Enable",
+    ">安装</button>": ">Install</button>",
+    "<div class=\"sheet-actions\"><button class=\"primary-btn\" type=\"button\" data-act=\"plugins-refresh\">刷新列表</button></div>": "<div class=\"sheet-actions\"><button class=\"primary-btn\" type=\"button\" data-act=\"plugins-refresh\">Refresh list</button></div>",
+    "这个插件": "This plugin",
+    "确认安装「": "Install “",
+    "」？会从 DSH 官方目录下载并安装它。": "”? It will be downloaded and installed from the official DSH catalog.",
+    "确认": "Confirm",
+    "<br><br>插件变更会触发热重载，小程序可能短暂重新连接。需要构建脚本授权的插件请在 DSH 插件页处理。</div>": "<br><br>Plugin changes trigger a hot reload, and the mini-app may briefly reconnect. Manage plugins that need build-script approval on the DSH Plugins page.</div>",
+    "确认安装": "Confirm install",
+    "确认启用": "Confirm enable",
+    "确认停用": "Confirm disable",
+    "进行中": "Active",
+    "已暂停": "Paused",
+    "已完成": "Completed",
+    "受阻": "Blocked",
+    "当前目标（": "Current goal (",
+    "还没有设置目标。目标会让 DSH 持续朝它的方向推进。": "No goal set yet. A goal keeps DSH working toward it.",
+    "<div class=\"sheet-actions\"><input id=\"goal-input\" class=\"rename-input\" type=\"text\" maxlength=\"1000\" placeholder=\"写下目标…\" value=\"": "<div class=\"sheet-actions\"><input id=\"goal-input\" class=\"rename-input\" type=\"text\" maxlength=\"1000\" placeholder=\"Write a goal…\" value=\"",
+    "保存目标": "Save goal",
+    "设置目标": "Set goal",
+    "<div class=\"sheet-section\">目标操作</div>": "<div class=\"sheet-section\">Goal actions</div>",
+    "暂停目标": "Pause goal",
+    "继续目标": "Resume goal",
+    "清除目标": "Clear goal",
+    "<div class=\"sheet-empty\">压缩会把较早的对话历史替换成一段摘要，让上下文变短。不会删除当前会话。</div>": "<div class=\"sheet-empty\">Compacting replaces earlier conversation history with a summary, shortening the context. It does not delete the current session.</div>",
+    "<div class=\"sheet-note\">当前上下文：": "<div class=\"sheet-note\">Current context: ",
+    "<div class=\"sheet-actions\"><button class=\"primary-btn\" type=\"button\" data-act=\"compact-run\">压缩上下文</button></div>": "<div class=\"sheet-actions\"><button class=\"primary-btn\" type=\"button\" data-act=\"compact-run\">Compact context</button></div>",
+    "<div class=\"sheet-empty\">暂无模型列表</div>": "<div class=\"sheet-empty\">No models available</div>",
+    " 个模型": " models",
+    "<div class=\"sheet-note\">不可用：": "<div class=\"sheet-note\">Unavailable: ",
+    "<div class=\"sheet-empty\">没有这个 provider</div>": "<div class=\"sheet-empty\">Provider not found</div>",
+    "<div class=\"sheet-empty\">这个 provider 没有模型</div>": "<div class=\"sheet-empty\">This provider has no models</div>",
+    "<div class=\"sheet-empty\">这个模型没有推理强度设置</div>": "<div class=\"sheet-empty\">This model has no reasoning effort settings</div>",
+    "<div class=\"sheet-empty\">暂无访问模式</div>": "<div class=\"sheet-empty\">No access modes available</div>",
+    "<div class=\"sheet-empty\">暂无控制项</div>": "<div class=\"sheet-empty\">No controls available</div>",
+    "标识": "ID",
+    "窗口": "Context window",
+    "未知": "Unknown",
+    "上次请求": "Last request",
+    "<div class=\"metric-panel\"><div class=\"sheet-empty\">暂无上下文数据</div></div>": "<div class=\"metric-panel\"><div class=\"sheet-empty\">No context data yet</div></div>",
+    "系统提示词": "System prompt",
+    "工具定义": "Tool definitions",
+    "对话消息": "Messages",
+    "<button class=\"metric-close\" type=\"button\" data-act=\"close\" aria-label=\"关闭\">×</button>": "<button class=\"metric-close\" type=\"button\" data-act=\"close\" aria-label=\"Close\">×</button>",
+    "<div class=\"metric-head\"><span class=\"metric-title\">上下文已用</span><span class=\"metric-pct\">": "<div class=\"metric-head\"><span class=\"metric-title\">Context used</span><span class=\"metric-pct\">",
+    "<div class=\"metric-panel\"><div class=\"sheet-empty\">还没有 Token 用量。</div></div>": "<div class=\"metric-panel\"><div class=\"sheet-empty\">No Token usage yet.</div></div>",
+    "<div class=\"metric-row\"><span class=\"k\">缓存命中</span><span class=\"v\">": "<div class=\"metric-row\"><span class=\"k\">Cache hit</span><span class=\"v\">",
+    "<div class=\"metric-row\"><span class=\"k\">未缓存输入</span><span class=\"v\">": "<div class=\"metric-row\"><span class=\"k\">Uncached input</span><span class=\"v\">",
+    "<div class=\"metric-row\"><span class=\"k\">缓存读取</span><span class=\"v\">": "<div class=\"metric-row\"><span class=\"k\">Cache read</span><span class=\"v\">",
+    "<div class=\"metric-row\"><span class=\"k\">缓存写入</span><span class=\"v\">": "<div class=\"metric-row\"><span class=\"k\">Cache write</span><span class=\"v\">",
+    "<div class=\"metric-row\"><span class=\"k\">输出</span><span class=\"v\">": "<div class=\"metric-row\"><span class=\"k\">Output</span><span class=\"v\">",
+    "<div class=\"metric-usage-title\"><span class=\"metric-name\">Token 用量</span><span class=\"metric-figures\">": "<div class=\"metric-usage-title\"><span class=\"metric-name\">Token usage</span><span class=\"metric-figures\">",
+    " 分钟": " min",
+    " 小时 ": " h ",
+    "<div class=\"sheet-empty\">还没有状态</div>": "<div class=\"sheet-empty\">No status yet</div>",
+    "运行": "Run state",
+    "运行中": "Running",
+    "未运行": "Not running",
+    "地址": "Address",
+    "中继": "Relay",
+    "运行时长": "Uptime",
+    "已授权": "Allowed",
+    " 人": " users",
+    "聊天": "Chats",
+    "连接": "Connection",
+    "版本": "Version",
+    "两处都显示": "Show in both",
+    "聊天页和小程序都能收到回复（默认）": "Both the chat and the mini-app receive replies (default)",
+    "只在小程序显示": "Show in mini-app only",
+    "聊天页不再出现回复文字": "Reply text no longer appears in the chat",
+    "只在聊天页显示": "Show in chat only",
+    "小程序里不显示机器人回复": "Bot replies are hidden in the mini-app",
+    "<p><b>紫鲸 Purple Whale · DSH 小程序 ": "<p><b>Purple Whale · DSH mini-app ",
+    "<p>端到端加密 · update 通道</p>": "<p>End-to-end encrypted · update channel</p>",
+    "<p>气泡颜色：紫 = Web 端 · 蓝 = 小程序 · 淡绿 = Delta Chat</p>": "<p>Bubble colors: purple = Web · blue = mini-app · light green = Delta Chat</p>",
+    "<p>控制项、会话列表和状态都来自机器人快照；界面操作通过 webxdc update 发给机器人执行。</p>": "<p>Controls, session list, and status come from the bot snapshot; UI actions are sent to the bot for execution via webxdc update.</p>",
+    "会话 id 缺失": "Missing session ID",
+    "找不到这个会话，刷新后再试": "Session not found; refresh and try again",
+    "<div class=\"sheet-empty\">找不到这个会话</div>": "<div class=\"sheet-empty\">Session not found</div>",
+    "取消归档": "Unarchive",
+    "重命名": "Rename",
+    "取消置顶": "Unpin",
+    "置顶会话": "Pin session",
+    "归档会话": "Archive session",
+    "<div class=\"sheet-note\">输入新的会话标题</div>": "<div class=\"sheet-note\">Enter a new session title</div>",
+    "\" placeholder=\"会话标题\" />": "\" placeholder=\"Session title\" />",
+    "<button class=\"primary-btn\" type=\"button\" data-act=\"sa-rename-save\">保存</button>": "<button class=\"primary-btn\" type=\"button\" data-act=\"sa-rename-save\">Save</button>",
+    "<div class=\"sheet-empty\">确定删除会话「": "<div class=\"sheet-empty\">Delete session “",
+    "」吗？<br>会删除它的全部记录，无法恢复。</div>": "”?<br>All its history will be deleted and cannot be recovered.</div>",
+    "<div class=\"sheet-actions\"><button class=\"primary-btn danger\" type=\"button\" data-act=\"sa-delete-confirm\">删除</button></div>": "<div class=\"sheet-actions\"><button class=\"primary-btn danger\" type=\"button\" data-act=\"sa-delete-confirm\">Delete</button></div>",
+    "<div class=\"sheet-empty\">关闭后，和模型对话时不发送本会话的上下文消息。<br>关闭期间的对话，在恢复时可选择是否加入。</div>": "<div class=\"sheet-empty\">While context is off, this session's context messages are not sent when you chat with the model.<br>When you restore context, you can choose whether to include conversations from while it was off.</div>",
+    "<div class=\"sheet-actions\"><button class=\"primary-btn\" type=\"button\" data-act=\"ctx-off\">关闭上下文</button></div>": "<div class=\"sheet-actions\"><button class=\"primary-btn\" type=\"button\" data-act=\"ctx-off\">Turn off context</button></div>",
+    "<div class=\"sheet-note\">恢复上下文时，关闭期间的对话怎么处理？</div>": "<div class=\"sheet-note\">When restoring context, what should happen to conversations from while it was off?</div>",
+    "全不加入": "Include none",
+    "关闭期间的对话不加入之后的上下文": "Do not add conversations from while context was off to future context",
+    "全加入": "Include all",
+    "把关闭期间的全部对话加入上下文": "Add all conversations from while context was off to the context",
+    "只有最新 1 轮": "Only the latest turn",
+    "只把关闭期间最近一轮问答加入上下文": "Only add the latest question and answer from while context was off to the context",
+    "<div class=\"sheet-empty\">电脑版 Delta Chat 没有把麦克风权限开放给小程序，也不会弹出授权提示（手机端由系统弹）。<br><br>可以在手机上录音发送；或者在电脑上用系统录音机录好，再选「选择音频文件…」发送（文件要在 webxdc 单条 update 上限内，约 128KB）。</div>": "<div class=\"sheet-empty\">Delta Chat for desktop does not give the mini-app microphone access and does not show a permission prompt (mobile systems do).<br><br>You can record and send on your phone, or record with your computer's system recorder and then select “Choose audio file…” to send (the file must be within the webxdc single-update limit of about 128KB).</div>",
+    "<div class=\"sheet-actions\"><button class=\"primary-btn\" type=\"button\" data-act=\"mic-pick-audio\">选择音频文件…</button></div>": "<div class=\"sheet-actions\"><button class=\"primary-btn\" type=\"button\" data-act=\"mic-pick-audio\">Choose audio file…</button></div>",
+    "还没有连上机器人": "Not connected to the bot yet",
+    "<div class=\"sheet-section\">工作区</div>": "<div class=\"sheet-section\">Workspace</div>",
+    "<div class=\"sheet-empty\">没有可用的工作区</div>": "<div class=\"sheet-empty\">No workspaces available</div>",
+    "<div class=\"sheet-section\">模式</div>": "<div class=\"sheet-section\">Mode</div>",
+    "<div class=\"sheet-empty\">机器人没有提供模式列表</div>": "<div class=\"sheet-empty\">The bot did not provide a mode list</div>",
+    ">开始新会话</button></div>": ">Start new session</button></div>",
+    "新会话已准备，发送消息开始": "New session ready. Send a message to start",
+    "已置顶": "Pinned",
+    "已取消置顶": "Unpinned",
+    "已归档": "Archived",
+    "已取消归档": "Unarchived",
+    "标题不能为空": "Title cannot be empty",
+    "已重命名": "Renamed",
+    "已删除会话": "Session deleted",
+    "上下文已关闭": "Context turned off",
+    "上下文已恢复": "Context restored",
+    "目标不能为空": "Goal cannot be empty",
+    "已提交目标": "Goal submitted",
+    "已提交目标操作": "Goal action submitted",
+    "正在开启计划模式…": "Turning on Plan mode…",
+    "正在关闭计划模式…": "Turning off Plan mode…",
+    "正在运行，等这一轮结束后再压缩": "Running; wait for this turn to finish before compacting",
+    "正在压缩上下文…": "Compacting context…",
+    "正在刷新插件列表…": "Refreshing plugin list…",
+    "正在安装 ": "Installing ",
+    "正在启用 ": "Enabling ",
+    "正在停用 ": "Disabling ",
+    "正在切换 ": "Updating ",
+    "停止": "Stop",
+    "发送": "Send",
+    "已请求停止本轮": "Stop requested for this turn",
+    "已复制到剪贴板": "Copied to clipboard",
+    "复制失败，请手动选择文字": "Copy failed; select the text manually",
+    "读取文件失败": "Failed to read file",
+    "文件太大（": "File too large (",
+    "KB，上限 ": "KB, limit ",
+    "KB），换一张/短一点再试": "KB). Try a different image or a shorter recording",
+    "语音已发出，等待机器人接收…": "Voice message sent. Waiting for the bot to receive it…",
+    "图片已发出，等待机器人接收…": "Image sent. Waiting for the bot to receive it…",
+    "图片无法读取": "Could not read the image",
+    "压缩失败": "Compression failed",
+    "图片是空的": "The image is empty",
+    "图片较大，正在压缩…": "Image is large. Compressing…",
+    "图片太大，压缩后仍然超过 webxdc 上限": "The image is too large; it still exceeds the webxdc limit after compression",
+    "图片已加入附件，点发送键发送": "Image attached. Tap the send button to send it",
+    "图片发送失败：": "Failed to send image: ",
+    "音频文件太大（": "Audio file too large (",
+    "KB）：换一个短一点的录音": "KB). Choose a shorter recording",
+    "语音已加入附件，点发送键发送": "Voice message attached. Tap the send button to send it",
+    "发送音频文件失败：": "Failed to send audio file: ",
+    "这个环境不支持录音": "Recording is not supported in this environment",
+    "无法开始录音：": "Could not start recording: ",
+    "录音已到大小上限，自动结束": "Recording reached the size limit and stopped automatically",
+    "没有找到麦克风设备": "No microphone found",
+    "麦克风被其他程序占用或无法读取，请关闭占用它的程序后重试": "The microphone is in use by another app or can't be read; close the app using it and try again",
+    "无法录音：": "Could not record: ",
+    "语音发送失败：": "Failed to send voice message: ",
+    "已归档的会话：先用 ⋯ 取消归档": "Archived session: use ⋯ to unarchive it first",
+    "正在重试上一条提问…": "Retrying the previous prompt…",
+    "会话与导航": "Chats & navigation",
+    "会话控制": "Chat controls",
+    "正在录音… 再点麦克风发送": "Recording… tap the microphone again to send",
+    "思考中…": "Thinking…",
+    "<div class=\"sheet-section\">语言</div>": "<div class=\"sheet-section\">Language</div>",
+    "跟随 Delta Chat 的语言": "Follow Delta Chat",
+    "使用 Delta Chat 的界面语言；无法判断时使用中文": "Use Delta Chat's language; fall back to Chinese if it cannot be detected",
+    "简体中文": "Simplified Chinese",
+    "始终使用简体中文": "Always use Simplified Chinese",
+    "English": "English",
+    "始终使用英文": "Always use English",
+    "<div class=\"sheet-note\">语言选择会立即应用，并在这条聊天里记住；默认跟随 Delta Chat 的语言。</div>": "<div class=\"sheet-note\">Language changes apply immediately and are remembered for this chat. By default the app follows Delta Chat's language.</div>",
+    "（": " (",
+    "）": ")",
+    "（~": " (~",
+    "、": ", ",
+    "确认启用「{what}」？": "Confirm enabling “{what}”?",
+    "确认停用「{what}」？": "Confirm disabling “{what}”?",
+    "更多": "More",
+    "取消录音": "Cancel recording",
+    "关闭左栏": "Close sidebar",
+    "返回": "Back",
+    "关闭图片": "Close image"
+  };
+
+  /** The Delta Chat webview exposes its UI language as navigator.language. */
+  function detectDeltaChatLanguage() {
+    var tag = '';
+    try {
+      tag = window.navigator
+        ? (window.navigator.language || (window.navigator.languages && window.navigator.languages[0]) || '')
+        : '';
+    } catch (e) { /* unsupported navigator */ }
+    tag = String(tag || '').toLowerCase();
+    if (tag.indexOf('en') === 0) return 'en';
+    if (tag.indexOf('zh') === 0) return 'zh';
+    return 'zh';
+  }
+
+  function currentLanguageSetting() {
+    var value = state && state.settings ? state.settings.language : null;
+    return value === 'auto' || value === 'zh' || value === 'en' ? value : 'auto';
+  }
+
+  function applyLanguageFromState() {
+    var preference = currentLanguageSetting();
+    APP_LANG = preference === 'zh' || preference === 'en' ? preference : detectDeltaChatLanguage();
+    document.documentElement.lang = APP_LANG === 'en' ? 'en' : 'zh-CN';
+  }
+
+  /** Translate a full UI string; unknown strings keep their Chinese source. */
+  function T(text) {
+    return APP_LANG === 'en' && Object.prototype.hasOwnProperty.call(I18N_EN, text)
+      ? I18N_EN[text]
+      : text;
+  }
+
+  /** DeepSeek Harness's English names for its built-in agent presets. */
+  var PRESET_NAMES_EN = {
+    standard: 'Standard mode',
+    chat: 'Chat mode',
+    ptc: 'PTC mode',
+    minimal: 'Minimal mode',
+    cordis: 'Creator mode',
+  };
+
+  function presetDisplayName(preset) {
+    if (!preset) return '';
+    return (APP_LANG === 'en' && PRESET_NAMES_EN[preset.id]) || preset.name || preset.id || '';
+  }
 
   /* DSH 图标的 SVG artwork（取自安装的 dsh-client-ui-primitives，SVG 内联）。 */
   var ICONS = {
@@ -1180,10 +1560,10 @@
 
   /** DSH's own Chinese names for the four standard permission presets. */
   function permissionName(value, fallback) {
-    if (value === 'read-only') return '仅可查看';
-    if (value === 'workspace-write') return '工作区内修改';
-    if (value === 'danger-full-access' || value === 'full-access') return '完全权限';
-    if (value === 'auto' || value === 'auto-review') return '自动审查';
+    if (value === 'read-only') return T('仅可查看');
+    if (value === 'workspace-write') return T('工作区内修改');
+    if (value === 'danger-full-access' || value === 'full-access') return T('完全权限');
+    if (value === 'auto' || value === 'auto-review') return T('自动审查');
     return fallback || value || '?';
   }
 
@@ -1207,8 +1587,44 @@
       '</svg>';
   }
 
+  /** Labels and placeholders that live in the static HTML shell. */
+  function applyStaticLabels() {
+    function label(id, text) {
+      var node = document.getElementById(id);
+      if (!node) return;
+      node.setAttribute('aria-label', T(text));
+      if (node.hasAttribute('title')) node.setAttribute('title', T(text));
+    }
+    label('btn-menu', '会话与导航');
+    label('btn-sessions', '更多');
+    label('btn-rec-cancel', '取消录音');
+    label('btn-plus', '添加与指令');
+    label('btn-attach', '发送图片');
+    label('btn-mic', '语音');
+    label('btn-send', '发送');
+    label('dock-usage', 'Token 用量');
+    label('dock-context', '上下文已用');
+    label('sessions-back', '关闭左栏');
+    label('sheet-back', '返回');
+    label('sheet-close', '关闭');
+    label('img-view-close', '关闭图片');
+    var view = document.getElementById('sessions-view');
+    if (view) view.setAttribute('aria-label', T('会话与导航'));
+    var group = document.querySelector('.tool-group.tool-right');
+    if (group) group.setAttribute('aria-label', T('会话控制'));
+    var stitle = document.querySelector('#sessions-view .stitle');
+    if (stitle) stitle.textContent = T('会话');
+    var recNote = document.querySelector('#recbar .rec-note');
+    if (recNote) recNote.textContent = T('正在录音… 再点麦克风发送');
+    var thinking = document.getElementById('thinking');
+    if (thinking) thinking.innerHTML = '<span class="pulse"></span>' + T('思考中…');
+    if (el.dockLive) el.dockLive.innerHTML = '<span class="dock-live-dot"></span>' + T('运行中');
+    if (!sheet) el.sheetTitle.textContent = T('菜单');
+  }
+
   /** 静态按钮的 DSH 图标：菜单、会话、发送、返回、关闭、下拉。 */
   function paintChrome() {
+    applyStaticLabels();
     document.getElementById('btn-menu').innerHTML = icon('panel-left');
     document.getElementById('btn-sessions').innerHTML = icon('ellipsis');
     document.getElementById('btn-send').innerHTML = icon('send');
@@ -1220,9 +1636,9 @@
     el.mic.innerHTML = icon('microphone');
     el.recCancel.innerHTML = icon('close', 'sm');
     el.presetIcon.innerHTML = icon('agent-preset');
-    el.newMsg.innerHTML = icon('chevron-down', 'sm') + '新消息';
-    el.drawerPlugins.innerHTML = icon('agent-preset') + '<span>插件</span>';
-    el.drawerSettings.innerHTML = '<span aria-hidden="true" style="display:inline-flex;width:18px;justify-content:center;font-size:16px">⚙</span><span>设置</span>';
+    el.newMsg.innerHTML = icon('chevron-down', 'sm') + T('新消息');
+    el.drawerPlugins.innerHTML = icon('agent-preset') + T('<span>插件</span>');
+    el.drawerSettings.innerHTML = T('<span aria-hidden="true" style="display:inline-flex;width:18px;justify-content:center;font-size:16px">⚙</span><span>设置</span>');
     el.imgViewClose.textContent = '×';
     var carets = document.querySelectorAll('.chip-caret');
     for (var i = 0; i < carets.length; i++) carets[i].innerHTML = icon('chevron-down', 'sm');
@@ -1231,7 +1647,7 @@
   function post(payload) {
     try {
       if (!window.webxdc || typeof window.webxdc.sendUpdate !== 'function') {
-        lastError = '无 webxdc API';
+        lastError = T('无 webxdc API');
         renderStatus();
         return;
       }
@@ -1239,7 +1655,7 @@
       window.webxdc.sendUpdate({ payload: payload }, '');
       sendCount++;
     } catch (e) {
-      lastError = '发送失败: ' + (e && e.message ? e.message : String(e));
+      lastError = T('发送失败: ') + (e && e.message ? e.message : String(e));
     }
     try { renderStatus(); } catch (err) { /* 状态栏尚未就绪 */ }
   }
@@ -1265,7 +1681,7 @@
      到手立即注册监听。返回 API 是否可用。 */
   function ensureApi() {
     if (!window.webxdc || typeof window.webxdc.sendUpdate !== 'function') {
-      lastError = '无 webxdc API';
+      lastError = T('无 webxdc API');
       if (apiPolls < 50) {
         apiPolls++;
         if (apiTimer === null) {
@@ -1275,13 +1691,13 @@
       try { renderStatus(); } catch (err) { /* 状态栏尚未就绪 */ }
       return false;
     }
-    if (lastError === '无 webxdc API') lastError = '';
+    if (lastError === '无 webxdc API' || lastError === T('无 webxdc API')) lastError = '';
     if (!listenerReady && typeof window.webxdc.setUpdateListener === 'function') {
       try {
         window.webxdc.setUpdateListener(onUpdate, 0);
         listenerReady = true;
       } catch (e) {
-        lastError = '监听失败: ' + (e && e.message ? e.message : String(e));
+        lastError = T('监听失败: ') + (e && e.message ? e.message : String(e));
       }
     }
     try { renderStatus(); } catch (err) { /* 状态栏尚未就绪 */ }
@@ -1477,9 +1893,9 @@
     var hasText = typeof text === 'string' && text.trim().length > 0;
     var html = '<div class="bubble voice"><div class="voice-head">' +
       '<span class="voice-ico">' + icon('microphone') + '</span>' +
-      '<span class="voice-meta"><span class="voice-title">语音消息</span>' +
+      T('<span class="voice-meta"><span class="voice-title">语音消息</span>') +
       (voice.duration ? '<span class="voice-dur">' + esc(voice.duration) + '</span>' : '') + '</span>' +
-      '<span class="voice-tag">' + (hasText ? '转写' : '未转写') + '</span>' +
+      '<span class="voice-tag">' + (hasText ? T('转写') : T('未转写')) + '</span>' +
       '</div>';
     if (hasText) html += '<div class="voice-text">' + markdownHtml(text) + '</div>';
     var note = voiceNoteText(voice, hasText);
@@ -1488,10 +1904,10 @@
   }
 
   function voiceNoteText(voice, hasText) {
-    if (voice.problem === 'error') return '未转写：' + (voice.detail || '转写失败');
-    if (voice.problem === 'empty') return '没有识别到语音' + (voice.by ? '（' + voice.by + '）' : '');
-    if (voice.problem === 'off') return '语音未转写';
-    if (hasText) return (voice.by ? voice.by + ' 转写' : '自动转写') + ' · 可能有误';
+    if (voice.problem === 'error') return T('未转写：') + (voice.detail || T('转写失败'));
+    if (voice.problem === 'empty') return T('没有识别到语音') + (voice.by ? T('（') + voice.by + T('）') : '');
+    if (voice.problem === 'off') return T('语音未转写');
+    if (hasText) return (voice.by ? voice.by + T(' 转写') : T('自动转写')) + T(' · 可能有误');
     return '';
   }
 
@@ -1512,7 +1928,7 @@
     var name = user && typeof user.name === 'string' ? user.name.trim() : '';
     if (!name && state && state.session && state.session.title) name = shortSessionTitle(state.session.title);
     var chars = typeof Array.from === 'function' ? Array.from(name) : name.split('');
-    var initial = chars.length > 0 ? chars[0] : '我';
+    var initial = chars.length > 0 ? chars[0] : T('我');
     return '<span class="pw3-ava pw3-initial" aria-hidden="true">' + esc(initial) + '</span>';
   }
 
@@ -1629,11 +2045,11 @@
       if (Array.isArray(m.images) && m.images.length > 0) {
         embedded = '<div class="msg-images">' + m.images.map(function (img) {
           if (!img || typeof img.data !== 'string') return '';
-          return '<img class="msg-image" src="' + esc(img.data) + '" alt="' + esc(img.name || '图片') + '" role="button" tabindex="0" loading="lazy">';
+          return '<img class="msg-image" src="' + esc(img.data) + '" alt="' + esc(img.name || T('图片')) + '" role="button" tabindex="0" loading="lazy">';
         }).join('') + '</div>';
       }
       if (typeof m.imageCount === 'number' && m.imageCount > ((m.images && m.images.length) || 0)) {
-        embedded += '<div class="msg-image-note">还有 ' + (m.imageCount - ((m.images && m.images.length) || 0)) + ' 张图片未加载</div>';
+        embedded += T('<div class="msg-image-note">还有 ') + (m.imageCount - ((m.images && m.images.length) || 0)) + T(' 张图片未加载</div>');
       }
       var bubble = isVoice
         ? voiceBubbleHtml(m.voice, text)
@@ -1645,24 +2061,24 @@
       }
       if (role === 'user' && m.local) {
         var meta = '';
-        if (m.local === 'wait') meta = '<div class="meta">⏳ 发送中</div>';
-        else if (m.local === 'retry') meta = '<div class="meta">⏳ 重发中…</div>';
-        else if (m.local === 'acked') meta = '<div class="meta">✓ 已送达</div>';
-        else if (m.local === 'failed') meta = '<div class="meta"><span class="fail" data-fail="' + esc(m.localId) + '">⚠ 未送达 · 点击重发</span></div>';
+        if (m.local === 'wait') meta = T('<div class="meta">⏳ 发送中</div>');
+        else if (m.local === 'retry') meta = T('<div class="meta">⏳ 重发中…</div>');
+        else if (m.local === 'acked') meta = T('<div class="meta">✓ 已送达</div>');
+        else if (m.local === 'failed') meta = '<div class="meta"><span class="fail" data-fail="' + esc(m.localId) + T('">⚠ 未送达 · 点击重发</span></div>');
         html += '<div class="msg user' + srcClass + groupClass + '"><div class="col">' + bubble + meta + '</div>' + avatar + '</div>';
       } else {
         var actions = '';
         if (role === 'assistant' && i === lastAssistant && m.id !== undefined) {
-          actions = '<div class="msg-actions"><button class="msg-act" type="button" data-msg-copy="' + esc(m.id) + '">' + icon('copy') + '<span>复制</span></button>' +
-            '<button class="msg-act" type="button" data-msg-retry="1">' + icon('refresh') + '<span>重试</span></button></div>';
+          actions = '<div class="msg-actions"><button class="msg-act" type="button" data-msg-copy="' + esc(m.id) + '">' + icon('copy') + T('<span>复制</span></button>') +
+            '<button class="msg-act" type="button" data-msg-retry="1">' + icon('refresh') + T('<span>重试</span></button></div>');
         }
         html += '<div class="msg ' + role + srcClass + groupClass + '">' + bubble + avatar + '</div>' + actions;
       }
     }
 
     if (!html) {
-      html = '<div class="empty-hint">在下方输入消息，开始与 DSH 对话<br>状态将通过 update 通道与机器人同步' +
-        '<div class="ua">运行时：' + esc(navigator.userAgent) + '</div></div>';
+      html = T('<div class="empty-hint">在下方输入消息，开始与 DSH 对话<br>状态将通过 update 通道与机器人同步') +
+        T('<div class="ua">运行时：') + esc(navigator.userAgent) + '</div></div>';
     }
     el.messages.innerHTML = html;
     paintAvatarBubbles();
@@ -1684,9 +2100,10 @@
     el.titleText.setAttribute('title', full);
     var preset = state ? ((state.session && state.session.preset) || state.pendingPreset) : null;
     if (preset && preset.name) {
-      el.presetName.textContent = preset.name;
+      var presetName = presetDisplayName(preset);
+      el.presetName.textContent = presetName;
       el.presetBadge.hidden = false;
-      el.presetBadge.setAttribute('title', 'Agent 模式：' + preset.name);
+      el.presetBadge.setAttribute('title', T('Agent 模式：') + presetName);
     } else {
       el.presetBadge.hidden = true;
     }
@@ -1708,17 +2125,17 @@
     var text;
     var cls = 'dot warn';
     if (!state) {
-      text = '连接中…';
+      text = T('连接中…');
     } else if (!st.running) {
-      text = '机器人未运行';
+      text = T('机器人未运行');
       cls = 'dot err';
     } else if (st.connectivity >= 4000) {
-      text = '已连接';
+      text = T('已连接');
       cls = 'dot ok';
     } else if (st.connectivity >= 3000) {
-      text = '连接中…';
+      text = T('连接中…');
     } else {
-      text = '离线';
+      text = T('离线');
       cls = 'dot err';
     }
     text += ' · ' + VERSION;
@@ -1731,10 +2148,10 @@
     var st = (state && state.status) || {};
     var html = '';
     if (typeof st.pending === 'number' && st.pending > 0) {
-      html += '<div class="alert">🔐 ' + esc(st.pending + ' 个工具请求等待批准：在下方回复 /allow 或 /deny') + '</div>';
+      html += '<div class="alert">🔐 ' + esc(st.pending + T(' 个工具请求等待批准：在下方回复 /allow 或 /deny')) + '</div>';
     }
     if (st.question) {
-      html += '<div class="alert">❓ 有一个问题等待回答：直接回复编号或文字</div>';
+      html += T('<div class="alert">❓ 有一个问题等待回答：直接回复编号或文字</div>');
     }
     el.alerts.innerHTML = html;
     el.alerts.hidden = !html;
@@ -1764,9 +2181,9 @@
       else pending++;
     }
     var parts = [];
-    if (completed > 0) parts.push(completed + ' 已完成');
-    if (active > 0) parts.push(active + ' 进行中');
-    if (pending > 0) parts.push(pending + ' 待办');
+    if (completed > 0) parts.push(completed + T(' 已完成'));
+    if (active > 0) parts.push(active + T(' 进行中'));
+    if (pending > 0) parts.push(pending + T(' 待办'));
     return parts.join(' · ');
   }
 
@@ -1790,11 +2207,11 @@
     for (var j = 0; j < list.length; j++) if (list[j].status === 'in_progress') { current = list[j]; break; }
     var html = '<button class="todo-head" type="button" data-todo-toggle aria-expanded="' + (todoExpanded ? 'true' : 'false') + '">' +
       '<span class="todo-lead">' + icon('check') + '</span>' +
-      '<span class="todo-title">待办</span>' +
+      T('<span class="todo-title">待办</span>') +
       '<span class="todo-sum">' + esc(todoSummary(list)) + '</span>' +
       '<span class="todo-chev">' + icon('chevron-down', 'sm') + '</span>' +
       '</button>';
-    if (!todoExpanded && current) html += '<div class="todo-current">正在做：' + esc(current.content) + '</div>';
+    if (!todoExpanded && current) html += T('<div class="todo-current">正在做：') + esc(current.content) + '</div>';
     if (todoExpanded) {
       html += '<ul class="todo-list">' + list.map(function (item) {
         var status = item.status === 'completed' || item.status === 'in_progress' ? item.status : 'pending';
@@ -1811,8 +2228,8 @@
     if (occupancy) {
       el.dockContextPct.textContent = occupancy.percent + '%';
       document.getElementById('dock-context-ico').innerHTML = contextIcon({ used: occupancy.usedTokens, windowSize: occupancy.contextWindow });
-      var contextLabel = '上下文已用 ' + occupancy.percent + '%';
-      el.dockContext.title = contextLabel + '（~' + fmtTokens(occupancy.usedTokens) + ' / ' + fmtTokens(occupancy.contextWindow) + '）';
+      var contextLabel = T('上下文已用 ') + occupancy.percent + '%';
+      el.dockContext.title = contextLabel + T('（~') + fmtTokens(occupancy.usedTokens) + ' / ' + fmtTokens(occupancy.contextWindow) + T('）');
       el.dockContext.setAttribute('aria-label', contextLabel);
     }
     var usage = tokenUsageSummary();
@@ -1822,8 +2239,8 @@
       var usageText = fmtTokens(usage.totalTokens) + ' tok';
       if (usage.cacheHitPercent !== null) usageText += ' · ' + usage.cacheHitPercent + '%';
       el.dockUsageText.textContent = usageText;
-      el.dockUsage.title = 'Token 用量';
-      el.dockUsage.setAttribute('aria-label', 'Token 用量：' + usageText);
+      el.dockUsage.title = T('Token 用量');
+      el.dockUsage.setAttribute('aria-label', T('Token 用量：') + usageText);
     }
     var cost = state && state.tokenCost;
     var hasCost = !!(cost && typeof cost.text === 'string' && cost.text.length > 0);
@@ -1833,23 +2250,23 @@
     el.dockLive.hidden = !busy;
     var busyMode = state && state.settings && state.settings.busyMessages === 'queue' ? 'queue' : 'steer';
     el.input.setAttribute('placeholder', busy
-      ? (busyMode === 'queue' ? '正在运行，发送会排队…' : '正在运行，发送会插入本轮…')
-      : '输入消息…');
+      ? (busyMode === 'queue' ? T('正在运行，发送会排队…') : T('正在运行，发送会插入本轮…'))
+      : T('输入消息…'));
   }
 
   function stagedHtml(item) {
-    var state = item.status === 'sending' ? '发送中…' : '待发送';
+    var state = item.status === 'sending' ? T('发送中…') : T('待发送');
     if (item.kind === 'image') {
-      return '<div class="staged-thumb" title="' + esc(item.name || '图片') + '"><img src="data:' + esc(item.mime) + ';base64,' + esc(item.data) + '" alt="' + esc(item.name || '图片') + '">' +
-        '<button class="staged-remove" type="button" data-remove-staged="' + esc(item.id) + '" aria-label="移除图片">×</button></div>';
+      return '<div class="staged-thumb" title="' + esc(item.name || T('图片')) + '"><img src="data:' + esc(item.mime) + ';base64,' + esc(item.data) + '" alt="' + esc(item.name || T('图片')) + '">' +
+        '<button class="staged-remove" type="button" data-remove-staged="' + esc(item.id) + T('" aria-label="移除图片">×</button></div>');
     }
-    var dur = item.seconds ? Math.floor(item.seconds / 60) + ':' + String(item.seconds % 60).padStart(2, '0') : '语音';
-    return '<div class="staged-audio" title="' + esc(item.name || '语音') + '">' +
+    var dur = item.seconds ? Math.floor(item.seconds / 60) + ':' + String(item.seconds % 60).padStart(2, '0') : T('语音');
+    return '<div class="staged-audio" title="' + esc(item.name || T('语音')) + '">' +
       '<span class="staged-aico">' + icon('microphone') + '</span>' +
-      '<div class="staged-ameta"><div class="staged-atitle"><span>语音</span><span>' + esc(dur) + '</span></div>' +
+      T('<div class="staged-ameta"><div class="staged-atitle"><span>语音</span><span>') + esc(dur) + '</span></div>' +
       '<div class="staged-aprog"><i style="width:' + (item.status === 'sending' ? '100%' : '100%') + '"></i></div></div>' +
       '<span class="staged-apct">' + esc(state) + '</span>' +
-      '<button class="staged-remove" type="button" data-remove-staged="' + esc(item.id) + '" aria-label="移除语音">×</button></div>';
+      '<button class="staged-remove" type="button" data-remove-staged="' + esc(item.id) + T('" aria-label="移除语音">×</button></div>');
   }
 
   function renderStaged() {
@@ -1884,8 +2301,8 @@
   }
 
   function contextShort(context) {
-    if (!context) return '上下文';
-    if (context.windowSize == null && context.used == null) return '上下文';
+    if (!context) return T('上下文');
+    if (context.windowSize == null && context.used == null) return T('上下文');
     return (context.used == null ? '?' : fmtTokens(context.used)) + ' / ' + (context.windowSize == null ? '?' : fmtTokens(context.windowSize));
   }
 
@@ -1929,9 +2346,9 @@
     document.getElementById('chip-effort-icon').innerHTML = icon('think');
     document.getElementById('chip-mode-icon').innerHTML = permissionIcon(c && c.mode ? c.mode.value : null, true);
     document.getElementById('chip-ctxtoggle-icon').innerHTML = icon('context-injection');
-    var modelTitle = '模型：' + (c && c.model ? c.model.name : '未选择');
-    var effortTitle = '推理强度：' + (c && c.effort ? c.effort.name : '默认');
-    var modeTitle = '访问模式：' + (c && c.mode ? permissionName(c.mode.value, c.mode.name) : '?');
+    var modelTitle = T('模型：') + (c && c.model ? c.model.name : T('未选择'));
+    var effortTitle = T('推理强度：') + (c && c.effort ? c.effort.name : T('默认'));
+    var modeTitle = T('访问模式：') + (c && c.mode ? permissionName(c.mode.value, c.mode.name) : '?');
     el.chipModel.title = modelTitle;
     el.chipModel.setAttribute('aria-label', modelTitle);
     el.chipEffort.title = effortTitle;
@@ -1942,7 +2359,7 @@
     var contextOff = state && state.context && state.context.off === true;
     el.chipCtxToggle.hidden = presetId !== 'chat';
     el.chipCtxToggle.classList.toggle('off', contextOff);
-    var toggleTitle = contextOff ? '上下文已关闭（点击恢复）' : '上下文：开启（点击关闭）';
+    var toggleTitle = contextOff ? T('上下文已关闭（点击恢复）') : T('上下文：开启（点击关闭）');
     el.chipCtxToggle.title = toggleTitle;
     el.chipCtxToggle.setAttribute('aria-label', toggleTitle);
   }
@@ -1984,22 +2401,22 @@
     for (var a = 0; a < ws.length; a++) archivedTotal += ((ws[a] && ws[a].archived) || []).length;
 
     if (!ws.length) {
-      html = '<div class="empty-hint">暂无工作区数据<br>等待机器人返回状态…</div>';
+      html = T('<div class="empty-hint">暂无工作区数据<br>等待机器人返回状态…</div>');
     } else {
       for (var i = 0; i < ws.length; i++) {
         var w = ws[i] || {};
         var wi = (typeof w.index === 'number') ? w.index : (i + 1);
-        var wtitle = w.title ? String(w.title) : ('工作区 ' + wi);
+        var wtitle = w.title ? String(w.title) : (T('工作区 ') + wi);
         var exp = isExpanded(wi);
         html += '<div class="ws-head" data-ws="' + wi + '"><span>' + esc(wtitle) + '</span><span class="chev">' + (exp ? '▾' : '▸') + '</span></div>';
 
         if (exp) {
-          html += '<div class="srow news" data-ws="' + wi + '" data-news="1"><span class="sidx">0.</span><span class="sname">新会话</span></div>';
+          html += '<div class="srow news" data-ws="' + wi + T('" data-news="1"><span class="sidx">0.</span><span class="sname">新会话</span></div>');
           var ss = w.sessions || [];
           for (var j = 0; j < ss.length; j++) {
             var s = ss[j] || {};
             var si = (typeof s.index === 'number') ? s.index : (j + 1);
-            var name = s.title ? String(s.title) : ('会话 ' + si);
+            var name = s.title ? String(s.title) : (T('会话 ') + si);
             var age = s.age ? String(s.age) : '';
             var mark = '';
             if (curId && s.id && s.id === curId) mark += '✅';
@@ -2010,7 +2427,7 @@
               '<span class="sname">' + esc(name) + '</span>' +
               (age ? '<span class="sage">· ' + esc(age) + '</span>' : '') +
               (mark ? '<span class="smark">' + mark + '</span>' : '') +
-              '<button class="smore" type="button" data-menu="1" data-ws="' + wi + '" data-id="' + esc(s.id || '') + '" aria-label="会话操作">' + icon('ellipsis') + '</button>' +
+              '<button class="smore" type="button" data-menu="1" data-ws="' + wi + '" data-id="' + esc(s.id || '') + T('" aria-label="会话操作">') + icon('ellipsis') + '</button>' +
               '</div>';
           }
         }
@@ -2018,7 +2435,7 @@
     }
 
     if (archivedTotal > 0) {
-      html += '<div class="ws-head arch-head"><span>已归档（' + archivedTotal + '）</span><span class="chev">' + (showArchived ? '▾' : '▸') + '</span></div>';
+    html += T('<div class="ws-head arch-head"><span>已归档（') + archivedTotal + T('）') + '</span><span class="chev">' + (showArchived ? '▾' : '▸') + '</span></div>';
       if (showArchived) {
         for (var k = 0; k < ws.length; k++) {
           var aw = ws[k] || {};
@@ -2028,9 +2445,9 @@
             var ar = arr[m] || {};
             html += '<div class="srow arch" data-ws="' + awi + '" data-archid="' + esc(ar.id || '') + '">' +
               '<span class="sidx">' + icon('archive') + '</span>' +
-              '<span class="sname">' + esc(ar.title ? String(ar.title) : (ar.id || '会话')) + '</span>' +
+              '<span class="sname">' + esc(ar.title ? String(ar.title) : (ar.id || T('会话'))) + '</span>' +
               (ar.age ? '<span class="sage">· ' + esc(ar.age) + '</span>' : '') +
-              '<button class="smore" type="button" data-menu="1" data-ws="' + awi + '" data-id="' + esc(ar.id || '') + '" aria-label="会话操作">' + icon('ellipsis') + '</button>' +
+              '<button class="smore" type="button" data-menu="1" data-ws="' + awi + '" data-id="' + esc(ar.id || '') + T('" aria-label="会话操作">') + icon('ellipsis') + '</button>' +
               '</div>';
           }
         }
@@ -2057,36 +2474,36 @@
 
   function sheetTitle() {
     if (!sheet) return '';
-    if (sheet.kind === 'menu') return sheet.from === 'plus' ? '添加与指令' : '菜单';
-    if (sheet.kind === 'more') return '菜单';
-    if (sheet.kind === 'timeline') return '时间线';
-    if (sheet.kind === 'settings') return '设置';
-    if (sheet.kind === 'plugins') return '插件';
-    if (sheet.kind === 'goal') return '目标';
-    if (sheet.kind === 'compact-confirm') return '压缩上下文';
-    if (sheet.kind === 'plugin-confirm') return sheet.op === 'install' ? '安装插件' : (sheet.enabled ? '启用插件' : '停用插件');
-    if (sheet.kind === 'context-usage') return '上下文已用';
-    if (sheet.kind === 'token-usage') return 'Token 用量';
-    if (sheet.kind === 'model') return '选择模型';
+    if (sheet.kind === 'menu') return sheet.from === 'plus' ? T('添加与指令') : T('菜单');
+    if (sheet.kind === 'more') return T('菜单');
+    if (sheet.kind === 'timeline') return T('时间线');
+    if (sheet.kind === 'settings') return T('设置');
+    if (sheet.kind === 'plugins') return T('插件');
+    if (sheet.kind === 'goal') return T('目标');
+    if (sheet.kind === 'compact-confirm') return T('压缩上下文');
+    if (sheet.kind === 'plugin-confirm') return sheet.op === 'install' ? T('安装插件') : (sheet.enabled ? T('启用插件') : T('停用插件'));
+    if (sheet.kind === 'context-usage') return T('上下文已用');
+    if (sheet.kind === 'token-usage') return T('Token 用量');
+    if (sheet.kind === 'model') return T('选择模型');
     if (sheet.kind === 'models') {
       var c0 = state && state.controls;
       var list0 = c0 && c0.providers ? c0.providers : [];
       for (var i = 0; i < list0.length; i++) if (list0[i].id === sheet.providerId) return list0[i].name || list0[i].id;
-      return '模型';
+      return T('模型');
     }
-    if (sheet.kind === 'effort') return '推理强度';
-    if (sheet.kind === 'mode') return '访问模式';
-    if (sheet.kind === 'context') return '上下文';
-    if (sheet.kind === 'status') return '状态';
-    if (sheet.kind === 'delivery') return '消息显示';
-    if (sheet.kind === 'about') return '关于';
-    if (sheet.kind === 'new-session') return '新建会话';
-    if (sheet.kind === 'session-menu') return '会话操作';
-    if (sheet.kind === 'session-rename') return '重命名会话';
-    if (sheet.kind === 'session-delete') return '删除会话';
-    if (sheet.kind === 'context-off') return '关闭上下文';
-    if (sheet.kind === 'context-restore') return '恢复上下文';
-    if (sheet.kind === 'mic-denied') return '无法录音';
+    if (sheet.kind === 'effort') return T('推理强度');
+    if (sheet.kind === 'mode') return T('访问模式');
+    if (sheet.kind === 'context') return T('上下文');
+    if (sheet.kind === 'status') return T('状态');
+    if (sheet.kind === 'delivery') return T('消息显示');
+    if (sheet.kind === 'about') return T('关于');
+    if (sheet.kind === 'new-session') return T('新建会话');
+    if (sheet.kind === 'session-menu') return T('会话操作');
+    if (sheet.kind === 'session-rename') return T('重命名会话');
+    if (sheet.kind === 'session-delete') return T('删除会话');
+    if (sheet.kind === 'context-off') return T('关闭上下文');
+    if (sheet.kind === 'context-restore') return T('恢复上下文');
+    if (sheet.kind === 'mic-denied') return T('无法录音');
     return 'DSH';
   }
 
@@ -2099,57 +2516,57 @@
     var plan = state && state.plan;
     var planEffective = !!(plan && (plan.pending ? !plan.active : plan.active));
     var html = '';
-    html += '<div class="sheet-section">添加</div>';
-    html += rowOpt('paperclip', '发送图片', '', ' data-act="attach-image"', false);
-    html += rowOpt('microphone', '录音', '发送语音消息；电脑端可改选音频文件', ' data-act="record-voice"', false);
-    html += rowOpt('agent-preset', '目标', goal ? goal.objective : '未设置', ' data-act="goal"', !!goal);
+    html += T('<div class="sheet-section">添加</div>');
+    html += rowOpt('paperclip', T('发送图片'), '', ' data-act="attach-image"', false);
+    html += rowOpt('microphone', T('录音'), T('发送语音消息；电脑端可改选音频文件'), ' data-act="record-voice"', false);
+    html += rowOpt('agent-preset', T('目标'), goal ? goal.objective : T('未设置'), ' data-act="goal"', !!goal);
     if (!caps || caps.plan !== false) {
-      html += rowOpt('think', '计划模式', plan ? (plan.pending ? (planEffective ? '开启等待生效' : '关闭等待生效') : (planEffective ? '已开启' : '关闭')) : '不可用', ' data-act="plan-toggle"', planEffective);
+      html += rowOpt('think', T('计划模式'), plan ? (plan.pending ? (planEffective ? T('开启等待生效') : T('关闭等待生效')) : (planEffective ? T('已开启') : T('关闭'))) : T('不可用'), ' data-act="plan-toggle"', planEffective);
     }
-    html += '<div class="sheet-section">会话</div>';
-    html += rowOpt('flat-list', '会话列表', '', ' data-act="sessions"', false);
-    html += rowOpt('new-chat', '新会话', '', ' data-act="new"', false);
-    html += '<div class="sheet-section">指令</div>';
+    html += T('<div class="sheet-section">会话</div>');
+    html += rowOpt('flat-list', T('会话列表'), '', ' data-act="sessions"', false);
+    html += rowOpt('new-chat', T('新会话'), '', ' data-act="new"', false);
+    html += T('<div class="sheet-section">指令</div>');
     if (c) {
-      html += rowOpt('data', '模型', c.model ? c.model.name : '', ' data-act="model"', false);
-      html += rowOpt('think', '推理强度', c.effort ? c.effort.name : '', ' data-act="effort"', false);
-      html += rowOpt(permissionKey(c.mode ? c.mode.value : null), '访问模式', c.mode ? permissionName(c.mode.value, c.mode.name) : '', ' data-act="mode"', false);
+      html += rowOpt('data', T('模型'), c.model ? c.model.name : '', ' data-act="model"', false);
+      html += rowOpt('think', T('推理强度'), c.effort ? c.effort.name : '', ' data-act="effort"', false);
+      html += rowOpt(permissionKey(c.mode ? c.mode.value : null), T('访问模式'), c.mode ? permissionName(c.mode.value, c.mode.name) : '', ' data-act="mode"', false);
     }
-    if (chatPreset) html += rowOpt('context-injection', contextOff ? '恢复上下文…' : '关闭上下文…', '', ' data-act="ctxtoggle"', false);
+    if (chatPreset) html += rowOpt('context-injection', contextOff ? T('恢复上下文…') : T('关闭上下文…'), '', ' data-act="ctxtoggle"', false);
     if (!caps || caps.compact !== false) {
-      html += rowOpt('data', '压缩上下文', state && state.session && state.session.busy ? '运行中暂不可用' : '先确认，再压缩较早历史', ' data-act="compact-open"', false);
+      html += rowOpt('data', T('压缩上下文'), state && state.session && state.session.busy ? T('运行中暂不可用') : T('先确认，再压缩较早历史'), ' data-act="compact-open"', false);
     }
-    html += rowOpt('stop', '停止当前轮次', '', ' data-act="stop"', false);
-    html += rowOpt('info', '状态', '', ' data-act="status"', false);
-    html += rowOpt('eye', '消息显示', '', ' data-act="delivery"', false);
-    html += rowOpt('info', '全部指令', '/help', ' data-act="help"', false);
-    html += rowOpt('info', '关于', '', ' data-act="about"', false);
+    html += rowOpt('stop', T('停止当前轮次'), '', ' data-act="stop"', false);
+    html += rowOpt('info', T('状态'), '', ' data-act="status"', false);
+    html += rowOpt('eye', T('消息显示'), '', ' data-act="delivery"', false);
+    html += rowOpt('info', T('全部指令'), '/help', ' data-act="help"', false);
+    html += rowOpt('info', T('关于'), '', ' data-act="about"', false);
     return html;
   }
 
   function moreMenuHtml() {
     var html = '';
-    html += rowOpt('flat-list', '对话', '回到聊天', ' data-act="go-chat"', false);
-    html += rowOpt('think', '时间线', '查看当前会话的轮次提纲', ' data-act="timeline"', false);
-    html += rowOpt('info', '状态', '', ' data-act="status"', false);
-    html += rowOpt('eye', '消息显示', '', ' data-act="delivery"', false);
-    html += rowOpt('info', '关于', '', ' data-act="about"', false);
+    html += rowOpt('flat-list', T('对话'), T('回到聊天'), ' data-act="go-chat"', false);
+    html += rowOpt('think', T('时间线'), T('查看当前会话的轮次提纲'), ' data-act="timeline"', false);
+    html += rowOpt('info', T('状态'), '', ' data-act="status"', false);
+    html += rowOpt('eye', T('消息显示'), '', ' data-act="delivery"', false);
+    html += rowOpt('info', T('关于'), '', ' data-act="about"', false);
     return html;
   }
 
   function timelineHtml() {
     var list = Array.isArray(state && state.timeline) ? state.timeline : [];
-    if (list.length === 0) return '<div class="sheet-empty">还没有时间线记录。发出第一条消息后，这里会按轮显示提示和回答的摘要。</div>';
+    if (list.length === 0) return T('<div class="sheet-empty">还没有时间线记录。发出第一条消息后，这里会按轮显示提示和回答的摘要。</div>');
     var stats = state && state.stats;
-    var html = '<div class="sheet-note">当前会话按轮摘要（最新在上）' +
-      (stats && typeof stats.turns === 'number' ? ' · ' + stats.turns + ' 轮 ' + (stats.steps || 0) + ' 步' : '') + '</div>';
+    var html = T('<div class="sheet-note">当前会话按轮摘要（最新在上）') +
+      (stats && typeof stats.turns === 'number' ? ' · ' + stats.turns + T(' 轮 ') + (stats.steps || 0) + T(' 步') : '') + '</div>';
     var rows = list.slice().reverse();
     for (var i = 0; i < rows.length; i++) {
       var entry = rows[i] || {};
       html += '<div class="timeline-row">' +
-        '<div class="timeline-head"><b>第 ' + esc(entry.turn == null ? '?' : entry.turn) + ' 轮</b><span>seq ' + esc(entry.seq == null ? '?' : entry.seq) + '</span></div>' +
-        '<div class="timeline-prompt">' + esc(entry.prompt || '（无文字提示）') + '</div>' +
-        '<div class="timeline-response">' + esc(entry.response || '尚无回答') + '</div>' +
+        T('<div class="timeline-head"><b>第 ') + esc(entry.turn == null ? '?' : entry.turn) + T(' 轮</b><span>seq ') + esc(entry.seq == null ? '?' : entry.seq) + '</span></div>' +
+        '<div class="timeline-prompt">' + esc(entry.prompt || T('（无文字提示）')) + '</div>' +
+        '<div class="timeline-response">' + esc(entry.response || T('尚无回答')) + '</div>' +
         '</div>';
     }
     return html;
@@ -2160,12 +2577,22 @@
     return rowOpt('', label, sub, ' data-act="theme" data-id="' + value + '"', cur === value);
   }
 
+  function languageRowHtml(value, label, sub) {
+    var cur = currentLanguageSetting();
+    return rowOpt('', label, sub, ' data-act="language" data-id="' + value + '"', cur === value);
+  }
+
   function settingsHtml() {
-    return '<div class="sheet-section">外观 · 主题</div>' +
-      themeRowHtml('light', '浅色', '当前的亮色界面') +
-      themeRowHtml('beige', '护眼米色', '暖米色底、深色字，低刺激') +
-      themeRowHtml('dark', '深色', '当前的深色界面') +
-      '<div class="sheet-note">选择后会立即应用到整个小程序，并在这条聊天里记住。</div>';
+    return T('<div class="sheet-section">语言</div>') +
+      languageRowHtml('auto', T('跟随 Delta Chat 的语言'), T('使用 Delta Chat 的界面语言；无法判断时使用中文')) +
+      languageRowHtml('zh', T('简体中文'), T('始终使用简体中文')) +
+      languageRowHtml('en', T('English'), T('始终使用英文')) +
+      T('<div class="sheet-note">语言选择会立即应用，并在这条聊天里记住；默认跟随 Delta Chat 的语言。</div>') +
+      T('<div class="sheet-section">外观 · 主题</div>') +
+      themeRowHtml('light', T('浅色'), T('当前的亮色界面')) +
+      themeRowHtml('beige', T('护眼米色'), T('暖米色底、深色字，低刺激')) +
+      themeRowHtml('dark', T('深色'), T('当前的深色界面')) +
+      T('<div class="sheet-note">选择后会立即应用到整个小程序，并在这条聊天里记住。</div>');
   }
 
   function pluginsHtml() {
@@ -2174,27 +2601,27 @@
     if (panel && panel.busy) html += '<div class="sheet-note">' + esc(panel.busy) + '</div>';
     if (panel && panel.error) html += '<div class="sheet-note">⚠ ' + esc(panel.error) + '</div>';
     if (!panel || !Array.isArray(panel.bundles)) {
-      return html + '<div class="sheet-empty">正在读取插件列表…</div>' +
-        '<div class="sheet-actions"><button class="primary-btn" type="button" data-act="plugins-refresh">刷新</button></div>';
+      return html + T('<div class="sheet-empty">正在读取插件列表…</div>') +
+        T('<div class="sheet-actions"><button class="primary-btn" type="button" data-act="plugins-refresh">刷新</button></div>');
     }
     var list = panel.bundles.slice().sort(function (left, right) {
       return Number(right.installed) - Number(left.installed) || String(left.title).localeCompare(String(right.title));
     });
-    html += '<div class="sheet-note">已安装与 DSH 官方目录 · 变更会立即尝试应用' + (panel.busy ? '（请稍候）' : '') + '</div>';
+    html += T('<div class="sheet-note">已安装与 DSH 官方目录 · 变更会立即尝试应用') + (panel.busy ? T('（请稍候）') : '') + '</div>';
     for (var i = 0; i < list.length; i++) {
       var bundle = list[i] || {};
       var badges = '';
-      if (bundle.installed) badges += '<span class="plugin-badge' + (bundle.enabled ? ' on' : '') + '">' + (bundle.enabled ? '已启用' : '已停用') + '</span>';
-      if (bundle.official) badges += '<span class="plugin-badge">官方</span>';
-      if (!bundle.installed) badges += '<span class="plugin-badge">可安装</span>';
+      if (bundle.installed) badges += '<span class="plugin-badge' + (bundle.enabled ? ' on' : '') + '">' + (bundle.enabled ? T('已启用') : T('已停用')) + '</span>';
+      if (bundle.official) badges += T('<span class="plugin-badge">官方</span>');
+      if (!bundle.installed) badges += T('<span class="plugin-badge">可安装</span>');
       var action = '';
       var disabled = panel.busy ? ' disabled' : '';
       if (bundle.installed) {
-        if (bundle.protected) action = '<span class="plugin-meta">小程序自身</span>';
-        else if (bundle.readOnlyReason) action = '<span class="plugin-meta">由 DSH 管理</span>';
-        else action = '<button class="plugin-btn" type="button" data-act="plugin-set" data-name="' + esc(bundle.name) + '" data-enabled="' + (bundle.enabled ? 'false' : 'true') + '"' + disabled + '>' + (bundle.enabled ? '停用' : '启用') + '</button>';
+        if (bundle.protected) action = T('<span class="plugin-meta">小程序自身</span>');
+        else if (bundle.readOnlyReason) action = T('<span class="plugin-meta">由 DSH 管理</span>');
+        else action = '<button class="plugin-btn" type="button" data-act="plugin-set" data-name="' + esc(bundle.name) + '" data-enabled="' + (bundle.enabled ? 'false' : 'true') + '"' + disabled + '>' + (bundle.enabled ? T('停用') : T('启用')) + '</button>';
       } else if (bundle.spec) {
-        action = '<button class="plugin-btn primary" type="button" data-act="plugin-install" data-spec="' + esc(bundle.spec) + '"' + disabled + '>安装</button>';
+        action = '<button class="plugin-btn primary" type="button" data-act="plugin-install" data-spec="' + esc(bundle.spec) + '"' + disabled + T('>安装</button>');
       }
       html += '<div class="plugin-row"><div class="plugin-main">' +
         '<div class="plugin-name">' + esc(bundle.title || bundle.name) + badges + '</div>' +
@@ -2202,54 +2629,54 @@
         '<div class="plugin-meta">' + esc(bundle.name) + (bundle.version ? ' · ' + esc(bundle.version) : '') + '</div>' +
         '</div><div class="plugin-actions">' + action + '</div></div>';
     }
-    html += '<div class="sheet-actions"><button class="primary-btn" type="button" data-act="plugins-refresh">刷新列表</button></div>';
+    html += T('<div class="sheet-actions"><button class="primary-btn" type="button" data-act="plugins-refresh">刷新列表</button></div>');
     return html;
   }
 
   function pluginConfirmHtml() {
-    var what = sheet.title || sheet.name || sheet.spec || '这个插件';
+    var what = sheet.title || sheet.name || sheet.spec || T('这个插件');
     var text;
-    if (sheet.op === 'install') text = '确认安装「' + esc(what) + '」？会从 DSH 官方目录下载并安装它。';
-    else text = '确认' + (sheet.enabled ? '启用' : '停用') + '「' + esc(what) + '」？';
-    return '<div class="sheet-empty">' + text + '<br><br>插件变更会触发热重载，小程序可能短暂重新连接。需要构建脚本授权的插件请在 DSH 插件页处理。</div>' +
+    if (sheet.op === 'install') text = T('确认安装「') + esc(what) + T('」？会从 DSH 官方目录下载并安装它。');
+      else text = (sheet.enabled ? T('确认启用「{what}」？') : T('确认停用「{what}」？')).replace('{what}', esc(what));
+    return '<div class="sheet-empty">' + text + T('<br><br>插件变更会触发热重载，小程序可能短暂重新连接。需要构建脚本授权的插件请在 DSH 插件页处理。</div>') +
       '<div class="sheet-actions"><button class="primary-btn" type="button" data-act="plugin-confirm-go">' +
-      (sheet.op === 'install' ? '确认安装' : (sheet.enabled ? '确认启用' : '确认停用')) + '</button></div>';
+      (sheet.op === 'install' ? T('确认安装') : (sheet.enabled ? T('确认启用') : T('确认停用'))) + '</button></div>';
   }
 
   function goalHtml() {
     var goal = state && state.goal;
     var objective = goal && typeof goal.objective === 'string' ? goal.objective : '';
-    var phaseNames = { active: '进行中', paused: '已暂停', complete: '已完成', blocked: '受阻' };
+    var phaseNames = { active: T('进行中'), paused: T('已暂停'), complete: T('已完成'), blocked: T('受阻') };
     var phase = goal && typeof goal.phase === 'string' ? (phaseNames[goal.phase] || goal.phase) : '';
-    var html = '<div class="sheet-note">' + (goal ? '当前目标（' + esc(phase) + '）' : '还没有设置目标。目标会让 DSH 持续朝它的方向推进。') + '</div>';
-    html += '<div class="sheet-actions"><input id="goal-input" class="rename-input" type="text" maxlength="1000" placeholder="写下目标…" value="' + esc(objective) + '">' +
-      '<button class="primary-btn" type="button" data-act="goal-save">' + (goal ? '保存目标' : '设置目标') + '</button></div>';
+    var html = '<div class="sheet-note">' + (goal ? T('当前目标（') + esc(phase) + T('）') : T('还没有设置目标。目标会让 DSH 持续朝它的方向推进。')) + '</div>';
+    html += T('<div class="sheet-actions"><input id="goal-input" class="rename-input" type="text" maxlength="1000" placeholder="写下目标…" value="') + esc(objective) + '">' +
+      '<button class="primary-btn" type="button" data-act="goal-save">' + (goal ? T('保存目标') : T('设置目标')) + '</button></div>';
     if (goal) {
-      html += '<div class="sheet-section">目标操作</div>';
-      if (goal.phase === 'active' && goal.activation === 'armed') html += rowOpt('', '暂停目标', '', ' data-act="goal-op" data-id="pause"', false);
-      else html += rowOpt('', '继续目标', '', ' data-act="goal-op" data-id="resume"', false);
-      html += rowOpt('', '清除目标', '', ' data-act="goal-op" data-id="clear"', false);
+      html += T('<div class="sheet-section">目标操作</div>');
+      if (goal.phase === 'active' && goal.activation === 'armed') html += rowOpt('', T('暂停目标'), '', ' data-act="goal-op" data-id="pause"', false);
+      else html += rowOpt('', T('继续目标'), '', ' data-act="goal-op" data-id="resume"', false);
+      html += rowOpt('', T('清除目标'), '', ' data-act="goal-op" data-id="clear"', false);
     }
     return html;
   }
 
   function compactHtml() {
     var context = state && state.controls && state.controls.context;
-    return '<div class="sheet-empty">压缩会把较早的对话历史替换成一段摘要，让上下文变短。不会删除当前会话。</div>' +
-      '<div class="sheet-note">当前上下文：' + esc(contextShort(context)) + '</div>' +
-      '<div class="sheet-actions"><button class="primary-btn" type="button" data-act="compact-run">压缩上下文</button></div>';
+    return T('<div class="sheet-empty">压缩会把较早的对话历史替换成一段摘要，让上下文变短。不会删除当前会话。</div>') +
+      T('<div class="sheet-note">当前上下文：') + esc(contextShort(context)) + '</div>' +
+      T('<div class="sheet-actions"><button class="primary-btn" type="button" data-act="compact-run">压缩上下文</button></div>');
   }
 
   function modelsHtml() {
     var c = state && state.controls;
-    if (!c || !c.providers || !c.providers.length) return '<div class="sheet-empty">暂无模型列表</div>';
+    if (!c || !c.providers || !c.providers.length) return T('<div class="sheet-empty">暂无模型列表</div>');
     var html = '';
     for (var i = 0; i < c.providers.length; i++) {
       var p = c.providers[i] || {};
       var cur = !!(c.model && c.model.provider === p.id);
-      html += rowOpt('', p.name || p.id, (p.models ? p.models.length : 0) + ' 个模型', ' data-act="provider" data-id="' + esc(p.id) + '"', cur);
+      html += rowOpt('', p.name || p.id, (p.models ? p.models.length : 0) + T(' 个模型'), ' data-act="provider" data-id="' + esc(p.id) + '"', cur);
     }
-    if (c.failures && c.failures.length) html += '<div class="sheet-note">不可用：' + esc(c.failures.join('、')) + '</div>';
+    if (c.failures && c.failures.length) html += T('<div class="sheet-note">不可用：') + esc(c.failures.join(T('、'))) + '</div>';
     return html;
   }
 
@@ -2258,9 +2685,9 @@
     var providers = (c && c.providers) || [];
     var p = null;
     for (var i = 0; i < providers.length; i++) if (providers[i].id === sheet.providerId) p = providers[i];
-    if (!p) return '<div class="sheet-empty">没有这个 provider</div>';
+    if (!p) return T('<div class="sheet-empty">没有这个 provider</div>');
     var ms = p.models || [];
-    if (!ms.length) return '<div class="sheet-empty">这个 provider 没有模型</div>';
+    if (!ms.length) return T('<div class="sheet-empty">这个 provider 没有模型</div>');
     var html = '';
     for (var j = 0; j < ms.length; j++) {
       var m = ms[j] || {};
@@ -2272,7 +2699,7 @@
 
   function effortHtml() {
     var c = state && state.controls;
-    if (!c || !c.efforts || !c.efforts.length) return '<div class="sheet-empty">这个模型没有推理强度设置</div>';
+    if (!c || !c.efforts || !c.efforts.length) return T('<div class="sheet-empty">这个模型没有推理强度设置</div>');
     var curId = c.effort ? c.effort.id : null;
     var html = '';
     for (var i = 0; i < c.efforts.length; i++) {
@@ -2285,7 +2712,7 @@
 
   function modeHtml() {
     var c = state && state.controls;
-    if (!c || !c.modes || !c.modes.length) return '<div class="sheet-empty">暂无访问模式</div>';
+    if (!c || !c.modes || !c.modes.length) return T('<div class="sheet-empty">暂无访问模式</div>');
     var cur = c.mode ? c.mode.value : null;
     var html = '';
     for (var i = 0; i < c.modes.length; i++) {
@@ -2298,26 +2725,26 @@
 
   function contextHtml() {
     var c = state && state.controls;
-    if (!c) return '<div class="sheet-empty">暂无控制项</div>';
+    if (!c) return T('<div class="sheet-empty">暂无控制项</div>');
     var ctx = c.context || {};
     var html = '';
-    html += infoRow('模型', c.model ? c.model.name : '未选择');
-    if (c.model) html += infoRow('标识', c.model.provider + ' / ' + c.model.model);
-    html += infoRow('推理强度', c.effort ? c.effort.name : '默认');
-    html += infoRow('访问模式', c.mode ? permissionName(c.mode.value, c.mode.name) : '?');
-    html += infoRow('窗口', ctx.windowSize == null ? '未知' : fmtTokens(ctx.windowSize));
-    html += infoRow('上次请求', ctx.used == null ? '未知' : fmtTokens(ctx.used));
+    html += infoRow(T('模型'), c.model ? c.model.name : T('未选择'));
+    if (c.model) html += infoRow(T('标识'), c.model.provider + ' / ' + c.model.model);
+    html += infoRow(T('推理强度'), c.effort ? c.effort.name : T('默认'));
+    html += infoRow(T('访问模式'), c.mode ? permissionName(c.mode.value, c.mode.name) : '?');
+    html += infoRow(T('窗口'), ctx.windowSize == null ? T('未知') : fmtTokens(ctx.windowSize));
+    html += infoRow(T('上次请求'), ctx.used == null ? T('未知') : fmtTokens(ctx.used));
     return html;
   }
 
   function contextUsageHtml() {
     var occupancy = contextOccupancy();
-    if (!occupancy) return '<div class="metric-panel"><div class="sheet-empty">暂无上下文数据</div></div>';
+    if (!occupancy) return T('<div class="metric-panel"><div class="sheet-empty">暂无上下文数据</div></div>');
     var breakdown = state && state.contextBreakdown;
     var defs = [
-      { key: 'systemTokens', label: '系统提示词', color: 'system' },
-      { key: 'toolsTokens', label: '工具定义', color: 'tools' },
-      { key: 'messageTokens', label: '对话消息', color: 'messages' },
+      { key: 'systemTokens', label: T('系统提示词'), color: 'system' },
+      { key: 'toolsTokens', label: T('工具定义'), color: 'tools' },
+      { key: 'messageTokens', label: T('对话消息'), color: 'messages' },
     ];
     var total = 0;
     if (breakdown) for (var i = 0; i < defs.length; i++) total += typeof breakdown[defs[i].key] === 'number' ? breakdown[defs[i].key] : 0;
@@ -2339,8 +2766,8 @@
       }
     }
     return '<div class="metric-panel">' +
-      '<button class="metric-close" type="button" data-act="close" aria-label="关闭">×</button>' +
-      '<div class="metric-head"><span class="metric-title">上下文已用</span><span class="metric-pct">' + occupancy.percent + '%</span>' +
+      T('<button class="metric-close" type="button" data-act="close" aria-label="关闭">×</button>') +
+      T('<div class="metric-head"><span class="metric-title">上下文已用</span><span class="metric-pct">') + occupancy.percent + '%</span>' +
       '<span class="metric-figures">~' + esc(fmtTokens(occupancy.usedTokens)) + ' / ' + esc(fmtTokens(occupancy.contextWindow)) + '</span></div>' +
       '<div class="metric-bar">' + bar + '</div>' +
       (rows ? '<div class="metric-rows">' + rows + '</div>' : '') +
@@ -2349,42 +2776,42 @@
 
   function tokenUsageHtml() {
     var usage = tokenUsageSummary();
-    if (!usage) return '<div class="metric-panel"><div class="sheet-empty">还没有 Token 用量。</div></div>';
+    if (!usage) return T('<div class="metric-panel"><div class="sheet-empty">还没有 Token 用量。</div></div>');
     var rows = '';
-    if (usage.cacheHitPercent !== null) rows += '<div class="metric-row"><span class="k">缓存命中</span><span class="v">' + usage.cacheHitPercent + '%</span></div>';
-    rows += '<div class="metric-row"><span class="k">未缓存输入</span><span class="v">' + fmtExactTokens(usage.uncachedInputTokens) + ' tok</span></div>';
-    rows += '<div class="metric-row"><span class="k">缓存读取</span><span class="v">' + fmtExactTokens(usage.cacheReadTokens) + ' tok</span></div>';
-    if (usage.cacheWriteTokens !== 0) rows += '<div class="metric-row"><span class="k">缓存写入</span><span class="v">' + fmtExactTokens(usage.cacheWriteTokens) + ' tok</span></div>';
-    rows += '<div class="metric-row"><span class="k">输出</span><span class="v">' + fmtExactTokens(usage.outputTokens) + ' tok</span></div>';
+    if (usage.cacheHitPercent !== null) rows += T('<div class="metric-row"><span class="k">缓存命中</span><span class="v">') + usage.cacheHitPercent + '%</span></div>';
+    rows += T('<div class="metric-row"><span class="k">未缓存输入</span><span class="v">') + fmtExactTokens(usage.uncachedInputTokens) + ' tok</span></div>';
+    rows += T('<div class="metric-row"><span class="k">缓存读取</span><span class="v">') + fmtExactTokens(usage.cacheReadTokens) + ' tok</span></div>';
+    if (usage.cacheWriteTokens !== 0) rows += T('<div class="metric-row"><span class="k">缓存写入</span><span class="v">') + fmtExactTokens(usage.cacheWriteTokens) + ' tok</span></div>';
+    rows += T('<div class="metric-row"><span class="k">输出</span><span class="v">') + fmtExactTokens(usage.outputTokens) + ' tok</span></div>';
     return '<div class="metric-panel">' +
-      '<button class="metric-close" type="button" data-act="close" aria-label="关闭">×</button>' +
-      '<div class="metric-usage-title"><span class="metric-name">Token 用量</span><span class="metric-figures">' + fmtExactTokens(usage.totalTokens) + ' tok</span></div>' +
+      T('<button class="metric-close" type="button" data-act="close" aria-label="关闭">×</button>') +
+      T('<div class="metric-usage-title"><span class="metric-name">Token 用量</span><span class="metric-figures">') + fmtExactTokens(usage.totalTokens) + ' tok</span></div>' +
       '<div class="metric-rows">' + rows + '</div></div>';
   }
 
   function fmtUptime(seconds) {
     if (typeof seconds !== 'number' || !isFinite(seconds) || seconds < 0) return '?';
     var m = Math.floor(seconds / 60);
-    if (m < 60) return m + ' 分钟';
-    return Math.floor(m / 60) + ' 小时 ' + (m % 60) + ' 分钟';
+    if (m < 60) return m + T(' 分钟');
+    return Math.floor(m / 60) + T(' 小时 ') + (m % 60) + T(' 分钟');
   }
 
   function statusHtml() {
     var st = state && state.status;
-    if (!st) return '<div class="sheet-empty">还没有状态</div>';
+    if (!st) return T('<div class="sheet-empty">还没有状态</div>');
     var html = '';
-    html += infoRow('运行', st.running ? '运行中' : (st.state || '未运行'));
-    if (st.primary) html += infoRow('地址', st.primary);
+    html += infoRow(T('运行'), st.running ? T('运行中') : (st.state || T('未运行')));
+    if (st.primary) html += infoRow(T('地址'), st.primary);
     if (st.relays && st.relays.length) {
       var domains = [];
       for (var i = 0; i < st.relays.length; i++) domains.push(String(st.relays[i]).split('@')[1] || st.relays[i]);
-      html += infoRow('中继', domains.join(' · '));
+      html += infoRow(T('中继'), domains.join(' · '));
     }
-    if (typeof st.uptimeSeconds === 'number') html += infoRow('运行时长', fmtUptime(st.uptimeSeconds));
-    if (typeof st.allowedUsers === 'number') html += infoRow('已授权', st.allowedUsers + ' 人');
-    if (typeof st.chats === 'number') html += infoRow('聊天', String(st.chats));
-    html += infoRow('连接', st.connectivity >= 4000 ? '已连接' : st.connectivity >= 3000 ? '连接中…' : '离线');
-    html += infoRow('版本', VERSION);
+    if (typeof st.uptimeSeconds === 'number') html += infoRow(T('运行时长'), fmtUptime(st.uptimeSeconds));
+    if (typeof st.allowedUsers === 'number') html += infoRow(T('已授权'), st.allowedUsers + T(' 人'));
+    if (typeof st.chats === 'number') html += infoRow(T('聊天'), String(st.chats));
+    html += infoRow(T('连接'), st.connectivity >= 4000 ? T('已连接') : st.connectivity >= 3000 ? T('连接中…') : T('离线'));
+    html += infoRow(T('版本'), VERSION);
     return html;
   }
 
@@ -2396,18 +2823,18 @@
   function deliveryHtml() {
     var cur = deliveryValue();
     var html = '';
-    html += rowOpt('', '两处都显示', '聊天页和小程序都能收到回复（默认）', ' data-act="pick-delivery" data-id="both"', cur === 'both');
-    html += rowOpt('', '只在小程序显示', '聊天页不再出现回复文字', ' data-act="pick-delivery" data-id="app"', cur === 'app');
-    html += rowOpt('', '只在聊天页显示', '小程序里不显示机器人回复', ' data-act="pick-delivery" data-id="chat"', cur === 'chat');
+    html += rowOpt('', T('两处都显示'), T('聊天页和小程序都能收到回复（默认）'), ' data-act="pick-delivery" data-id="both"', cur === 'both');
+    html += rowOpt('', T('只在小程序显示'), T('聊天页不再出现回复文字'), ' data-act="pick-delivery" data-id="app"', cur === 'app');
+    html += rowOpt('', T('只在聊天页显示'), T('小程序里不显示机器人回复'), ' data-act="pick-delivery" data-id="chat"', cur === 'chat');
     return html;
   }
 
   function aboutHtml() {
     return '<div class="about-body">' +
-      '<p><b>紫鲸 Purple Whale · DSH 小程序 ' + VERSION + '</b></p>' +
-      '<p>端到端加密 · update 通道</p>' +
-      '<p>气泡颜色：紫 = Web 端 · 蓝 = 小程序 · 淡绿 = Delta Chat</p>' +
-      '<p>控制项、会话列表和状态都来自机器人快照；界面操作通过 webxdc update 发给机器人执行。</p>' +
+      T('<p><b>紫鲸 Purple Whale · DSH 小程序 ') + VERSION + '</b></p>' +
+      T('<p>端到端加密 · update 通道</p>') +
+      T('<p>气泡颜色：紫 = Web 端 · 蓝 = 小程序 · 淡绿 = Delta Chat</p>') +
+      T('<p>控制项、会话列表和状态都来自机器人快照；界面操作通过 webxdc update 发给机器人执行。</p>') +
       '</div>';
   }
 
@@ -2426,26 +2853,26 @@
   }
 
   function openSessionMenu(sessionId) {
-    if (!sessionId) { showToast('会话 id 缺失'); return; }
+    if (!sessionId) { showToast(T('会话 id 缺失')); return; }
     var info = findSessionInfo(sessionId);
-    if (!info) { showToast('找不到这个会话，刷新后再试'); return; }
+    if (!info) { showToast(T('找不到这个会话，刷新后再试')); return; }
     openSheet({ kind: 'session-menu', sessionId: sessionId, archived: info.archived === true });
   }
 
   function sessionMenuHtml() {
     var info = findSessionInfo(sheet.sessionId);
-    if (!info) return '<div class="sheet-empty">找不到这个会话</div>';
+    if (!info) return T('<div class="sheet-empty">找不到这个会话</div>');
     var s = info.session || {};
     var html = '<div class="sheet-note">' + esc(s.title ? String(s.title) : sheet.sessionId) + '</div>';
     if (info.archived === true) {
-      html += rowOpt('archive-off', '取消归档', '', ' data-act="sa-unarchive"', false);
-      html += rowOpt('edit', '重命名', '', ' data-act="sa-rename"', false);
-      html += rowOpt('trash', '删除会话', '', ' data-act="sa-delete"', false);
+      html += rowOpt('archive-off', T('取消归档'), '', ' data-act="sa-unarchive"', false);
+      html += rowOpt('edit', T('重命名'), '', ' data-act="sa-rename"', false);
+      html += rowOpt('trash', T('删除会话'), '', ' data-act="sa-delete"', false);
     } else {
-      html += rowOpt('pin', s.pinned ? '取消置顶' : '置顶会话', '', ' data-act="' + (s.pinned ? 'sa-unpin' : 'sa-pin') + '"', false);
-      html += rowOpt('edit', '重命名', '', ' data-act="sa-rename"', false);
-      html += rowOpt('archive', '归档会话', '', ' data-act="sa-archive"', false);
-      html += rowOpt('trash', '删除会话', '', ' data-act="sa-delete"', false);
+      html += rowOpt('pin', s.pinned ? T('取消置顶') : T('置顶会话'), '', ' data-act="' + (s.pinned ? 'sa-unpin' : 'sa-pin') + '"', false);
+      html += rowOpt('edit', T('重命名'), '', ' data-act="sa-rename"', false);
+      html += rowOpt('archive', T('归档会话'), '', ' data-act="sa-archive"', false);
+      html += rowOpt('trash', T('删除会话'), '', ' data-act="sa-delete"', false);
     }
     return html;
   }
@@ -2453,18 +2880,18 @@
   function sessionRenameHtml() {
     var info = findSessionInfo(sheet.sessionId);
     var value = info && info.session && info.session.title ? String(info.session.title) : '';
-    return '<div class="sheet-note">输入新的会话标题</div>' +
+    return T('<div class="sheet-note">输入新的会话标题</div>') +
       '<div class="sheet-actions">' +
-      '<input id="rename-input" class="rename-input" type="text" maxlength="120" value="' + esc(value) + '" placeholder="会话标题" />' +
-      '<button class="primary-btn" type="button" data-act="sa-rename-save">保存</button>' +
+      '<input id="rename-input" class="rename-input" type="text" maxlength="120" value="' + esc(value) + T('" placeholder="会话标题" />') +
+      T('<button class="primary-btn" type="button" data-act="sa-rename-save">保存</button>') +
       '</div>';
   }
 
   function sessionDeleteHtml() {
     var info = findSessionInfo(sheet.sessionId);
     var name = info && info.session && info.session.title ? String(info.session.title) : sheet.sessionId;
-    return '<div class="sheet-empty">确定删除会话「' + esc(name) + '」吗？<br>会删除它的全部记录，无法恢复。</div>' +
-      '<div class="sheet-actions"><button class="primary-btn danger" type="button" data-act="sa-delete-confirm">删除</button></div>';
+    return T('<div class="sheet-empty">确定删除会话「') + esc(name) + T('」吗？<br>会删除它的全部记录，无法恢复。</div>') +
+      T('<div class="sheet-actions"><button class="primary-btn danger" type="button" data-act="sa-delete-confirm">删除</button></div>');
   }
 
   /* ---------------- 上下文开关 ---------------- */
@@ -2476,20 +2903,20 @@
   }
 
   function contextOffHtml() {
-    return '<div class="sheet-empty">关闭后，和模型对话时不发送本会话的上下文消息。<br>关闭期间的对话，在恢复时可选择是否加入。</div>' +
-      '<div class="sheet-actions"><button class="primary-btn" type="button" data-act="ctx-off">关闭上下文</button></div>';
+    return T('<div class="sheet-empty">关闭后，和模型对话时不发送本会话的上下文消息。<br>关闭期间的对话，在恢复时可选择是否加入。</div>') +
+      T('<div class="sheet-actions"><button class="primary-btn" type="button" data-act="ctx-off">关闭上下文</button></div>');
   }
 
   function contextRestoreHtml() {
-    return '<div class="sheet-note">恢复上下文时，关闭期间的对话怎么处理？</div>' +
-      rowOpt('context-injection', '全不加入', '关闭期间的对话不加入之后的上下文', ' data-act="ctx-restore" data-id="none"', false) +
-      rowOpt('context-injection', '全加入', '把关闭期间的全部对话加入上下文', ' data-act="ctx-restore" data-id="all"', false) +
-      rowOpt('context-injection', '只有最新 1 轮', '只把关闭期间最近一轮问答加入上下文', ' data-act="ctx-restore" data-id="last"', false);
+    return T('<div class="sheet-note">恢复上下文时，关闭期间的对话怎么处理？</div>') +
+      rowOpt('context-injection', T('全不加入'), T('关闭期间的对话不加入之后的上下文'), ' data-act="ctx-restore" data-id="none"', false) +
+      rowOpt('context-injection', T('全加入'), T('把关闭期间的全部对话加入上下文'), ' data-act="ctx-restore" data-id="all"', false) +
+      rowOpt('context-injection', T('只有最新 1 轮'), T('只把关闭期间最近一轮问答加入上下文'), ' data-act="ctx-restore" data-id="last"', false);
   }
 
   function micDeniedHtml() {
-    return '<div class="sheet-empty">电脑版 Delta Chat 没有把麦克风权限开放给小程序，也不会弹出授权提示（手机端由系统弹）。<br><br>可以在手机上录音发送；或者在电脑上用系统录音机录好，再选「选择音频文件…」发送（文件要在 webxdc 单条 update 上限内，约 128KB）。</div>' +
-      '<div class="sheet-actions"><button class="primary-btn" type="button" data-act="mic-pick-audio">选择音频文件…</button></div>';
+    return T('<div class="sheet-empty">电脑版 Delta Chat 没有把麦克风权限开放给小程序，也不会弹出授权提示（手机端由系统弹）。<br><br>可以在手机上录音发送；或者在电脑上用系统录音机录好，再选「选择音频文件…」发送（文件要在 webxdc 单条 update 上限内，约 128KB）。</div>') +
+      T('<div class="sheet-actions"><button class="primary-btn" type="button" data-act="mic-pick-audio">选择音频文件…</button></div>');
   }
 
   function workspaceByIndex(index) {
@@ -2500,7 +2927,7 @@
 
   /** 新建会话向导：先选工作区，再选 Agent 模式（预设）。 */
   function openNewSession(workspacePath) {
-    if (!state) { showToast('还没有连上机器人'); return; }
+    if (!state) { showToast(T('还没有连上机器人')); return; }
     var ws = state.workspaces || [];
     var presets = state.presets || [];
     var path = workspacePath;
@@ -2520,20 +2947,20 @@
     var ws = (state && state.workspaces) || [];
     var presets = (state && state.presets) || [];
     var html = '';
-    html += '<div class="sheet-section">工作区</div>';
-    if (!ws.length) html += '<div class="sheet-empty">没有可用的工作区</div>';
+    html += T('<div class="sheet-section">工作区</div>');
+    if (!ws.length) html += T('<div class="sheet-empty">没有可用的工作区</div>');
     for (var i = 0; i < ws.length; i++) {
       var w = ws[i] || {};
       var wp = w.path || '';
-      html += rowOpt('', w.title || wp || ('工作区 ' + (i + 1)), wp, ' data-act="ns-workspace" data-id="' + esc(wp) + '"', wp === sheet.workspace);
+      html += rowOpt('', w.title || wp || (T('工作区 ') + (i + 1)), wp, ' data-act="ns-workspace" data-id="' + esc(wp) + '"', wp === sheet.workspace);
     }
-    html += '<div class="sheet-section">模式</div>';
-    if (!presets.length) html += '<div class="sheet-empty">机器人没有提供模式列表</div>';
+    html += T('<div class="sheet-section">模式</div>');
+    if (!presets.length) html += T('<div class="sheet-empty">机器人没有提供模式列表</div>');
     for (var j = 0; j < presets.length; j++) {
       var p = presets[j] || {};
-      html += rowOpt('agent-preset', p.name || p.id, p.description || '', ' data-act="ns-preset" data-id="' + esc(p.id) + '"', p.id === sheet.preset);
+      html += rowOpt('agent-preset', presetDisplayName(p), p.description || '', ' data-act="ns-preset" data-id="' + esc(p.id) + '"', p.id === sheet.preset);
     }
-    html += '<div class="sheet-actions"><button class="primary-btn" type="button" data-act="ns-start"' + (sheet.workspace && sheet.preset ? '' : ' disabled') + '>开始新会话</button></div>';
+    html += '<div class="sheet-actions"><button class="primary-btn" type="button" data-act="ns-start"' + (sheet.workspace && sheet.preset ? '' : ' disabled') + T('>开始新会话</button></div>');
     return html;
   }
 
@@ -2627,27 +3054,27 @@
     if (act === 'pick-delivery') { post({ v: 1, id: uuid(), type: 'setting', key: 'delivery', value: id }); closeSheet(); return; }
     if (act === 'ns-workspace') { sheet.workspace = id; renderSheet(); return; }
     if (act === 'ns-preset') { sheet.preset = id; renderSheet(); return; }
-    if (act === 'ns-start') { post({ v: 1, id: uuid(), type: 'new-session', workspace: sheet.workspace, preset: sheet.preset }); closeSheet(); showToast('新会话已准备，发送消息开始'); return; }
+    if (act === 'ns-start') { post({ v: 1, id: uuid(), type: 'new-session', workspace: sheet.workspace, preset: sheet.preset }); closeSheet(); showToast(T('新会话已准备，发送消息开始')); return; }
     if (act === 'sa-pin' || act === 'sa-unpin' || act === 'sa-archive' || act === 'sa-unarchive') {
       post({ v: 1, id: uuid(), type: 'session-admin', op: act.slice(3), sessionId: sheet.sessionId });
       closeSheet();
-      showToast(act === 'sa-pin' ? '已置顶' : act === 'sa-unpin' ? '已取消置顶' : act === 'sa-archive' ? '已归档' : '已取消归档');
+      showToast(act === 'sa-pin' ? T('已置顶') : act === 'sa-unpin' ? T('已取消置顶') : act === 'sa-archive' ? T('已归档') : T('已取消归档'));
       return;
     }
     if (act === 'sa-rename') { openSheet({ kind: 'session-rename', sessionId: sheet.sessionId }); return; }
     if (act === 'sa-rename-save') {
       var input = document.getElementById('rename-input');
       var title = input ? String(input.value || '').trim() : '';
-      if (!title) { showToast('标题不能为空'); return; }
+      if (!title) { showToast(T('标题不能为空')); return; }
       post({ v: 1, id: uuid(), type: 'session-admin', op: 'rename', sessionId: sheet.sessionId, title: title });
       closeSheet();
-      showToast('已重命名');
+      showToast(T('已重命名'));
       return;
     }
     if (act === 'sa-delete') { openSheet({ kind: 'session-delete', sessionId: sheet.sessionId }); return; }
-    if (act === 'sa-delete-confirm') { post({ v: 1, id: uuid(), type: 'session-admin', op: 'delete', sessionId: sheet.sessionId }); closeSheet(); showToast('已删除会话'); return; }
-    if (act === 'ctx-off') { post({ v: 1, id: uuid(), type: 'context', off: true }); closeSheet(); showToast('上下文已关闭'); return; }
-    if (act === 'ctx-restore') { post({ v: 1, id: uuid(), type: 'context', off: false, restore: id }); closeSheet(); showToast('上下文已恢复'); return; }
+    if (act === 'sa-delete-confirm') { post({ v: 1, id: uuid(), type: 'session-admin', op: 'delete', sessionId: sheet.sessionId }); closeSheet(); showToast(T('已删除会话')); return; }
+    if (act === 'ctx-off') { post({ v: 1, id: uuid(), type: 'context', off: true }); closeSheet(); showToast(T('上下文已关闭')); return; }
+    if (act === 'ctx-restore') { post({ v: 1, id: uuid(), type: 'context', off: false, restore: id }); closeSheet(); showToast(T('上下文已恢复')); return; }
     if (act === 'mic-pick-audio') { closeSheet(); if (el.fileAudio) el.fileAudio.click(); return; }
     if (act === 'go-chat') { closeSheet(); jumpBottom(); return; }
     if (act === 'timeline') { openSheet({ kind: 'timeline' }); return; }
@@ -2658,32 +3085,42 @@
       renderAll();
       return;
     }
+    if (act === 'language') {
+      if (!['auto', 'zh', 'en'].includes(id)) return;
+      post({ v: 1, id: uuid(), type: 'setting', key: 'language', value: id });
+      if (state) {
+        if (!state.settings) state.settings = {};
+        state.settings.language = id;
+      }
+      renderAll();
+      return;
+    }
     if (act === 'goal') { openSheet({ kind: 'goal' }); return; }
     if (act === 'goal-save') {
       var goalInput = document.getElementById('goal-input');
       var objective = goalInput ? String(goalInput.value || '').trim() : '';
-      if (!objective) { showToast('目标不能为空'); return; }
+      if (!objective) { showToast(T('目标不能为空')); return; }
       closeSheet();
       sendCommand('goal', objective);
-      showToast('已提交目标');
+      showToast(T('已提交目标'));
       return;
     }
-    if (act === 'goal-op') { closeSheet(); sendCommand('goal', id); showToast('已提交目标操作'); return; }
+    if (act === 'goal-op') { closeSheet(); sendCommand('goal', id); showToast(T('已提交目标操作')); return; }
     if (act === 'plan-toggle') {
       var planNow = state && state.plan;
       var planOn = planNow ? (planNow.pending === true ? !planNow.active : planNow.active) : false;
       post({ v: 1, id: uuid(), type: 'plan', active: !planOn });
       closeSheet();
-      showToast(!planOn ? '正在开启计划模式…' : '正在关闭计划模式…');
+      showToast(!planOn ? T('正在开启计划模式…') : T('正在关闭计划模式…'));
       return;
     }
     if (act === 'compact-open') {
-      if (state && state.session && state.session.busy) { showToast('正在运行，等这一轮结束后再压缩'); return; }
+      if (state && state.session && state.session.busy) { showToast(T('正在运行，等这一轮结束后再压缩')); return; }
       openSheet({ kind: 'compact-confirm' });
       return;
     }
-    if (act === 'compact-run') { closeSheet(); post({ v: 1, id: uuid(), type: 'compact' }); showToast('正在压缩上下文…'); return; }
-    if (act === 'plugins-refresh') { post({ v: 1, id: uuid(), type: 'plugins', op: 'list' }); showToast('正在刷新插件列表…'); return; }
+    if (act === 'compact-run') { closeSheet(); post({ v: 1, id: uuid(), type: 'compact' }); showToast(T('正在压缩上下文…')); return; }
+    if (act === 'plugins-refresh') { post({ v: 1, id: uuid(), type: 'plugins', op: 'list' }); showToast(T('正在刷新插件列表…')); return; }
     if (act === 'plugin-set') {
       var pluginName = t.getAttribute('data-name') || '';
       var pluginEnabled = t.getAttribute('data-enabled') === 'true';
@@ -2703,12 +3140,12 @@
       var confirm = sheet;
       if (confirm.op === 'install') {
         post({ v: 1, id: uuid(), type: 'plugins', op: 'install', spec: confirm.spec });
-        showToast('正在安装 ' + (confirm.title || confirm.spec) + '…');
+        showToast(T('正在安装 ') + (confirm.title || confirm.spec) + '…');
       } else {
         post({ v: 1, id: uuid(), type: 'plugins', op: 'set', name: confirm.name, enabled: confirm.enabled === true });
-        showToast((confirm.enabled === true ? '正在启用 ' : '正在停用 ') + (confirm.title || confirm.name) + '…');
+        showToast((confirm.enabled === true ? T('正在启用 ') : T('正在停用 ')) + (confirm.title || confirm.name) + '…');
       }
-      if (state && state.plugins) state.plugins.busy = confirm.op === 'install' ? '正在安装 ' + (confirm.title || confirm.spec) + '…' : '正在切换 ' + (confirm.title || confirm.name) + '…';
+      if (state && state.plugins) state.plugins.busy = confirm.op === 'install' ? T('正在安装 ') + (confirm.title || confirm.spec) + '…' : T('正在切换 ') + (confirm.title || confirm.name) + '…';
       openSheet({ kind: 'plugins' });
       return;
     }
@@ -2727,7 +3164,9 @@
   }
 
   function renderAll() {
+    applyLanguageFromState();
     applyThemeFromState();
+    paintChrome();
     renderTopbar();
     renderStatus();
     renderAlerts();
@@ -2777,7 +3216,7 @@
     var stop = busy && text.length === 0 && !ready;
     el.send.disabled = !(text.length > 0 || ready || stop);
     el.send.classList.toggle('stop', stop);
-    var label = stop ? '停止' : '发送';
+    var label = stop ? T('停止') : T('发送');
     el.send.title = label;
     el.send.setAttribute('aria-label', label);
     el.send.innerHTML = icon(stop ? 'stop' : 'send');
@@ -2822,7 +3261,7 @@
   function onSendClick() {
     if (el.send.classList.contains('stop')) {
       sendCommand('stop', '');
-      showToast('已请求停止本轮');
+      showToast(T('已请求停止本轮'));
       return;
     }
     doSend();
@@ -2878,13 +3317,13 @@
         area.select();
         var ok = document.execCommand('copy');
         area.remove();
-        showToast(ok ? '已复制到剪贴板' : '复制失败，请手动选择文字');
+        showToast(ok ? T('已复制到剪贴板') : T('复制失败，请手动选择文字'));
       } catch (e) {
-        showToast('复制失败，请手动选择文字');
+        showToast(T('复制失败，请手动选择文字'));
       }
     };
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      navigator.clipboard.writeText(text).then(function () { showToast('已复制到剪贴板'); }, fallback);
+      navigator.clipboard.writeText(text).then(function () { showToast(T('已复制到剪贴板')); }, fallback);
     } else fallback();
   }
 
@@ -2902,7 +3341,7 @@
         var i = s.indexOf(',');
         resolve(i === -1 ? s : s.slice(i + 1));
       };
-      reader.onerror = function () { reject(reader.error || new Error('读取文件失败')); };
+      reader.onerror = function () { reject(reader.error || new Error(T('读取文件失败'))); };
       reader.readAsDataURL(blob);
     });
   }
@@ -2914,11 +3353,11 @@
     var size = JSON.stringify({ payload: payload }).length;
     var limit = uploadLimit();
     if (size > limit - 512) {
-      showToast('文件太大（' + Math.round(size / 1024) + 'KB，上限 ' + Math.round(limit / 1024) + 'KB），换一张/短一点再试');
+      showToast(T('文件太大（') + Math.round(size / 1024) + T('KB，上限 ') + Math.round(limit / 1024) + T('KB），换一张/短一点再试'));
       return false;
     }
     post(payload);
-    showToast(kind === 'voice' ? '语音已发出，等待机器人接收…' : '图片已发出，等待机器人接收…');
+    showToast(kind === 'voice' ? T('语音已发出，等待机器人接收…') : T('图片已发出，等待机器人接收…'));
     return true;
   }
 
@@ -2931,14 +3370,14 @@
       var url = URL.createObjectURL(file);
       var img = new Image();
       img.onload = function () { URL.revokeObjectURL(url); resolve(img); };
-      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('图片无法读取')); };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error(T('图片无法读取'))); };
       img.src = url;
     });
   }
 
   function canvasToBlob(canvas, type, quality) {
     return new Promise(function (resolve, reject) {
-      canvas.toBlob(function (blob) { if (blob) resolve(blob); else reject(new Error('压缩失败')); }, type, quality);
+      canvas.toBlob(function (blob) { if (blob) resolve(blob); else reject(new Error(T('压缩失败'))); }, type, quality);
     });
   }
 
@@ -2976,7 +3415,7 @@
     try { event.target.value = ''; } catch (e) { /* 忽略 */ }
     if (!file) return;
     try {
-      if (file.size === 0) { showToast('图片是空的'); return; }
+      if (file.size === 0) { showToast(T('图片是空的')); return; }
       var limit = uploadLimit() - 2048;
       var mime = String(file.type || '').toLowerCase();
       var name = file.name || 'image.jpg';
@@ -2985,9 +3424,9 @@
         base64 = await blobToBase64(file);
       }
       if (!base64 || base64.length > limit) {
-        showToast('图片较大，正在压缩…');
+        showToast(T('图片较大，正在压缩…'));
         var small = await shrinkImage(file, limit);
-        if (!small) { showToast('图片太大，压缩后仍然超过 webxdc 上限'); return; }
+        if (!small) { showToast(T('图片太大，压缩后仍然超过 webxdc 上限')); return; }
         base64 = small.base64;
         name = small.name;
         mime = small.mime;
@@ -2995,9 +3434,9 @@
       staged.push({ id: uuid(), kind: 'image', name: name, mime: mime || 'image/jpeg', data: base64, status: 'ready' });
       renderStaged();
       updateSendState();
-      showToast('图片已加入附件，点发送键发送');
+      showToast(T('图片已加入附件，点发送键发送'));
     } catch (error) {
-      showToast('图片发送失败：' + (error && error.message ? error.message : String(error)));
+      showToast(T('图片发送失败：') + (error && error.message ? error.message : String(error)));
     }
   }
 
@@ -3025,16 +3464,16 @@
       var base64 = await blobToBase64(file);
       var limit = uploadLimit() - 2048;
       if (base64.length > limit) {
-        showToast('音频文件太大（' + Math.round(base64.length / 1024) + 'KB，上限 ' + Math.round(limit / 1024) + 'KB）：换一个短一点的录音');
+        showToast(T('音频文件太大（') + Math.round(base64.length / 1024) + T('KB，上限 ') + Math.round(limit / 1024) + T('KB）：换一个短一点的录音'));
         return;
       }
       var seconds = await audioSeconds(file);
       staged.push({ id: uuid(), kind: 'voice', name: file.name || ('voice-' + Date.now() + '.webm'), mime: file.type || 'audio/webm', data: base64, seconds: seconds ? Math.max(1, Math.round(seconds)) : undefined, status: 'ready' });
       renderStaged();
       updateSendState();
-      showToast('语音已加入附件，点发送键发送');
+      showToast(T('语音已加入附件，点发送键发送'));
     } catch (error) {
-      showToast('发送音频文件失败：' + (error && error.message ? error.message : String(error)));
+      showToast(T('发送音频文件失败：') + (error && error.message ? error.message : String(error)));
     }
   }
 
@@ -3054,7 +3493,7 @@
 
   function startRecording() {
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function' || typeof window.MediaRecorder === 'undefined') {
-      showToast('这个环境不支持录音');
+      showToast(T('这个环境不支持录音'));
       return;
     }
     navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
@@ -3066,7 +3505,7 @@
         try { rec = new window.MediaRecorder(stream); }
         catch (e2) {
           stream.getTracks().forEach(function (t) { t.stop(); });
-          showToast('无法开始录音：' + e2.message);
+          showToast(T('无法开始录音：') + e2.message);
           return;
         }
       }
@@ -3075,14 +3514,14 @@
       rec.ondataavailable = function (e) {
         if (e.data && e.data.size > 0) { r.chunks.push(e.data); r.total += e.data.size; }
         if (r.total > uploadLimit() * 0.62) {
-          showToast('录音已到大小上限，自动结束');
+          showToast(T('录音已到大小上限，自动结束'));
           try { rec.stop(); } catch (err) { /* 已经停了 */ }
         }
       };
       rec.onstop = function () { finishRecording(r); };
       rec.onerror = function () { cancelRecording(); };
       try { rec.start(1000); }
-      catch (e) { showToast('无法开始录音：' + e.message); cancelRecording(); return; }
+      catch (e) { showToast(T('无法开始录音：') + e.message); cancelRecording(); return; }
       el.mic.classList.add('recording');
       el.recbar.hidden = false;
       el.recTime.textContent = '0:00';
@@ -3097,11 +3536,11 @@
       if (name === 'NotAllowedError' || name === 'SecurityError' || /permission|denied/i.test(msg)) {
         openSheet({ kind: 'mic-denied' });
       } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
-        showToast('没有找到麦克风设备');
+        showToast(T('没有找到麦克风设备'));
       } else if (name === 'NotReadableError' || name === 'TrackStartError') {
-        showToast('麦克风被其他程序占用或无法读取，请关闭占用它的程序后重试');
+        showToast(T('麦克风被其他程序占用或无法读取，请关闭占用它的程序后重试'));
       } else {
-        showToast('无法录音：' + (name ? name + ' · ' : '') + msg);
+        showToast(T('无法录音：') + (name ? name + ' · ' : '') + msg);
       }
     });
   }
@@ -3136,9 +3575,9 @@
       staged.push({ id: uuid(), kind: 'voice', name: 'voice-' + Date.now() + '.' + ext, mime: mime, data: base64, seconds: seconds, status: 'ready' });
       renderStaged();
       updateSendState();
-      showToast('语音已加入附件，点发送键发送');
+      showToast(T('语音已加入附件，点发送键发送'));
     }).catch(function (error) {
-      showToast('语音发送失败：' + (error && error.message ? error.message : String(error)));
+      showToast(T('语音发送失败：') + (error && error.message ? error.message : String(error)));
     });
   }
 
@@ -3204,7 +3643,7 @@
       }
       var row = t.closest('.srow');
       if (row) {
-        if (row.getAttribute('data-archid')) { showToast('已归档的会话：先用 ⋯ 取消归档'); return; }
+        if (row.getAttribute('data-archid')) { showToast(T('已归档的会话：先用 ⋯ 取消归档')); return; }
         var w = row.getAttribute('data-ws');
         if (row.getAttribute('data-news')) {
           var picked = workspaceByIndex(w);
@@ -3235,7 +3674,7 @@
       var retryButton = t.closest ? t.closest('[data-msg-retry]') : null;
       if (retryButton) {
         post({ v: 1, id: uuid(), type: 'retry' });
-        showToast('正在重试上一条提问…');
+        showToast(T('正在重试上一条提问…'));
         return;
       }
       var fid = t.getAttribute('data-fail');
@@ -3298,6 +3737,7 @@
   /* ---------------- 启动 ---------------- */
 
   loadCache();
+  applyLanguageFromState();
   bind();
   paintChrome();
   renderAll();

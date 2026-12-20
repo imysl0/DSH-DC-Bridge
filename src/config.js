@@ -41,6 +41,12 @@ export const Config = z.object({
   deleteDeviceAfterDays: z.number().min(0).default(14).volatile(),
   /** Name the bot shows in Delta Chat. */
   displayName: z.string().default('DSH').volatile(),
+  /**
+   * Language of the plugin's DSH settings UI: `auto` follows DeepSeek
+   * Harness, `zh` and `en` override it. Unknown UI languages fall back to
+   * Chinese.
+   */
+  language: z.union(['auto', 'zh', 'en']).default('auto').volatile(),
   /** Absolute path of a picture used as the bot's avatar; empty keeps the current one. */
   avatar: z.string().default('').volatile(),
   /**

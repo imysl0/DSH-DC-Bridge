@@ -7,7 +7,7 @@ const html = await readFile(new URL('../webxdc/index.html', import.meta.url), 'u
 test('mini-app composer has a plus button that opens the add/command sheet', () => {
   assert.match(html, /<button id="btn-plus"[^>]*aria-label="添加与指令"[^>]*><\/button>/)
   assert.match(html, /el\.plus\.addEventListener\('click', function \(\) \{ openSheet\(\{ kind: 'menu', from: 'plus' \}\); \}\);/)
-  assert.match(html, /if \(sheet\.kind === 'menu'\) return sheet\.from === 'plus' \? '添加与指令' : '菜单';/)
+  assert.match(html, /if \(sheet\.kind === 'menu'\) return sheet\.from === 'plus' \? T\('添加与指令'\) : T\('菜单'\);/, 'the sheet title goes through the language helper')
 })
 
 test('the add/command sheet exposes attach, voice and command actions', () => {
@@ -37,7 +37,7 @@ test('drawer, settings themes, goal/plan/compact, plugins, timeline and todos ar
   assert.match(html, /<div id="drawer-mask" hidden>/)
   assert.match(html, /id="sessions-foot"[\s\S]*?id="drawer-plugins"[\s\S]*?id="drawer-settings"/)
   assert.match(html, /document\.getElementById\('btn-menu'\)\.addEventListener\('click', openSessions\)/)
-  assert.match(html, /themeRowHtml\('beige', '护眼米色'/)
+  assert.match(html, /themeRowHtml\('beige', T\('护眼米色'\), T\('暖米色底、深色字，低刺激'\)\)/)
   assert.match(html, /data-act="goal"/)
   assert.match(html, /data-act="plan-toggle"/)
   assert.match(html, /data-act="compact-open"/)
@@ -64,7 +64,7 @@ test('access modes use DSH\'s Chinese labels and permission glyphs', () => {
     ['workspace-write', '工作区内修改'],
     ['danger-full-access', '完全权限'],
     ['auto', '自动审查'],
-  ]) assert.ok(html.includes("'" + value + "'") && html.includes("return '" + label + "'"), value + ' label missing')
+  ]) assert.ok(html.includes("'" + value + "'") && html.includes("return T('" + label + "')"), value + ' label missing')
   assert.match(html, /rowOpt\(permissionKey\(entry\.value\), permissionName\(entry\.value, entry\.name\), ''/)
   assert.match(html, /entry\.value === 'auto' \? 'EXP' : ''/)
   assert.match(html, /permissionIcon\(c && c\.mode \? c\.mode\.value : null, true\)/)
