@@ -1,0 +1,74 @@
+# GitHub 侧只负责「打 tag 后构建 + 发布同名 Release」；代码由 CNB 流水线
+# （.cnb.yml 的「同步到 GitHub」）同步过来，这里不部署、也不回写任何分支。
+# 产物与 CNB 的 tag_push 流水线对齐：Windows / Linux 离线包 + 独立的小程序 .xdc
+# + SHA256SUMS.txt，一起挂到同名 Release。
+name: Release
+
+on:
+  push:
+    # 与 CNB 侧 tag 格式校验（v<package.json version>）对齐
+    tags:
+      - 'v[0-9]*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 使用 Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 校验 tag 与 package.json 版本
+        shell: bash
+        run: |
+          set -e
+          node -e "const v=require('./package.json').version, t=process.env.GITHUB_REF_NAME; if (t !== 'v'+v) { console.error('tag '+t+' 与 package.json version '+v+' 不一致（应为 v'+v+'）'); process.exit(1) }"
+
+      # 仓库不带 node_modules；测试会加载这三个依赖。与 .cnb.yml 的「安装测试依赖」一致。
+      - name: 安装测试依赖
+        run: npm install --no-save --no-package-lock --no-audit --no-fund @deepseek-ai/schemastery@3.19.0 @deltachat/jsonrpc-client@2.69.0 @deltachat/stdio-rpc-server@2.69.0
+
+      - name: 运行测试
+        env:
+          NODE_ENV: test
+        run: node --import ./test/home.js --test --test-force-exit test/*.test.js
+
+      - name: 构建 webxdc 小程序（dsh-deltachat.xdc）
+        run: node scripts/build-xdc.mjs
+
+      - name: 打包 Windows x64 离线版
+        run: node scripts/package-offline.mjs win32-x64
+
+      - name: 打包 Linux x64 离线版
+        run: node scripts/package-offline.mjs linux-x64
+
+      - name: 生成 SHA256 校验和
+        run: node scripts/release-checksums.mjs
+
+      - name: 创建或更新 GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -e
+          title="紫鲸 Purple Whale $GITHUB_REF_NAME"
+          assets=(dist/dsh-deltachat-*.zip dist/dsh-deltachat-*.xdc dist/SHA256SUMS.txt)
+          ls -lh "${assets[@]}"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --title "$title" --notes-file dist/RELEASE_NOTES.md --latest
+            gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${assets[@]}" --title "$title" --notes-file dist/RELEASE_NOTES.md --latest
+          fi

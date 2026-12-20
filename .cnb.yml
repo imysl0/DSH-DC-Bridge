@@ -69,3 +69,30 @@ $:
               - ./dist/dsh-deltachat-*-offline-linux-x64.zip
               - ./dist/dsh-deltachat-*.xdc
               - ./dist/SHA256SUMS.txt
+
+        # 把远端分支实体化成真正的本地分支，供下一步 git-sync 推送。
+        # tag_push 下 CNB 检出的是 detached HEAD，refs/heads/ 里没有分支的话
+        # git-sync 一个分支都推不过去（参考 linshi-2026/wavedrom-gui 的用法）。
+        - name: 准备待同步的分支
+          image: tencentcom/git-sync
+          script: |
+            set -eu
+            git fetch origin '+refs/heads/*:refs/heads/*' --no-tags
+            echo "本地分支："
+            git for-each-ref --format='  %(refname:short) %(objectname:short)' refs/heads/
+
+        # 同步 main 分支与 tag 到 GitHub；GitHub 侧的 Actions（.github/workflows/release.yml）
+        # 收到 tag 后会自己打包并发布同名 Release。
+        - name: 同步到 GitHub
+          image: tencentcom/git-sync
+          imports:
+            - https://cnb.cool/linshi-2026/env/-/blob/main/tencent_edgeone.yml
+          settings:
+            target_url: https://github.com/imysl0/DSH-DC-Bridge.git
+            auth_type: https
+            username: $GIT_USERNAME
+            password: $GIT_ACCESS_TOKEN
+            branch: main
+            push_tags: true
+            # 默认是浅克隆，推到 GitHub 会报 "shallow update not allowed"
+            fetch_options: --unshallow

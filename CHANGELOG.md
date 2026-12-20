@@ -2,6 +2,11 @@
 
 This is a fork of `@soffits/dsh-deltachat-bot` `v0.2.0` (MIT), repackaged as `dsh-deltachat` and named 紫鲸 / Purple Whale. Section `1.2.0` below lists the changes made in this fork (multi-chat shared sessions, the webxdc mini-app v2.x — image/voice upload, voice bubbles, session management, context switch and more); earlier sections are carried over from upstream.
 
+## 1.2.1
+
+- **CNB → GitHub sync**: the `.cnb.yml` `tag_push` pipeline now ends with two `tencentcom/git-sync` stages (same approach as `linshi-2026/wavedrom-gui`): first materialise the remote branches (`git fetch origin '+refs/heads/*:refs/heads/*' --no-tags`), then push `main` and tags to `https://github.com/imysl0/DSH-DC-Bridge.git` with the shared `GIT_USERNAME` / `GIT_ACCESS_TOKEN` from the `linshi-2026/env` secret file (`branch: main`, `push_tags: true`, `fetch_options: --unshallow`).
+- **GitHub Actions release**: new `.github/workflows/release.yml` runs on `v*` tag pushes and does the same packaging as CNB — version check → install test deps → tests → `build-xdc.mjs` → `package-offline.mjs win32-x64` + `linux-x64` → `release-checksums.mjs` → `gh release create` (or update) with the two offline zips, the standalone `.xdc` and `SHA256SUMS.txt`.
+
 ## 1.2.0
 
 A graphical mini-app for the chat, talking to the bot over webxdc status updates:

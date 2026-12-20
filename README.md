@@ -247,11 +247,11 @@ npm run e2e       # 真实中继：一个机器人和两个一次性账号，结
 
 ### 发布（CNB 流水线）
 
-推送 `v<version>` tag 会自动跑 [.cnb.yml](.cnb.yml) 的 `tag_push` 流水线：校验 tag 与 `package.json` 的 `version` 一致（`v1.2.0` ↔ `1.2.0`）→ 跑全部测试 → `node scripts/build-xdc.mjs` 构建 webxdc 小程序 → 分别打包 Windows x64 / Linux x64 离线包 → `git:release` 创建 Release → `cnbcool/attachments` 把产物挂成 Release 附件。
+推送 `v<version>` tag 会自动跑 [.cnb.yml](.cnb.yml) 的 `tag_push` 流水线：校验 tag 与 `package.json` 的 `version` 一致（`v1.2.1` ↔ `1.2.1`）→ 跑全部测试 → `node scripts/build-xdc.mjs` 构建 webxdc 小程序 → 分别打包 Windows x64 / Linux x64 离线包 → `git:release` 创建 Release → `cnbcool/attachments` 把产物挂成 Release 附件 → `tencentcom/git-sync` 把 `main` 和 tag 同步到 <https://github.com/imysl0/DSH-DC-Bridge>（凭据来自 `linshi-2026/env` 的 `GIT_USERNAME` / `GIT_ACCESS_TOKEN`）。GitHub 侧收到 tag 后，[.github/workflows/release.yml](.github/workflows/release.yml) 在 `ubuntu-latest` 上用同样的脚本再打包一次，并用 `gh release` 发布同名 GitHub Release。
 
 ```sh
-git tag v1.2.0
-git push origin v1.2.0
+git tag v1.2.1
+git push origin v1.2.1
 ```
 
 | Release 附件 | 说明 |

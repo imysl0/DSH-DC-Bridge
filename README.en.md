@@ -247,11 +247,11 @@ Each `npm run e2e` run creates fresh accounts on public relays; run it when mess
 
 ### Releases (CNB pipeline)
 
-Pushing a `v<version>` tag runs the `tag_push` pipeline in [.cnb.yml](.cnb.yml): check that the tag matches `package.json` `version` (`v1.2.0` ↔ `1.2.0`) → run all tests → `node scripts/build-xdc.mjs` builds the webxdc mini-app → package the Windows x64 and Linux x64 offline bundles → `git:release` creates the Release → `cnbcool/attachments` uploads the assets.
+Pushing a `v<version>` tag runs the `tag_push` pipeline in [.cnb.yml](.cnb.yml): check that the tag matches `package.json` `version` (`v1.2.1` ↔ `1.2.1`) → run all tests → `node scripts/build-xdc.mjs` builds the webxdc mini-app → package the Windows x64 and Linux x64 offline bundles → `git:release` creates the Release → `cnbcool/attachments` uploads the assets → `tencentcom/git-sync` mirrors `main` and the tag to <https://github.com/imysl0/DSH-DC-Bridge> (credentials `GIT_USERNAME` / `GIT_ACCESS_TOKEN` from `linshi-2026/env`). On GitHub the tag then runs [.github/workflows/release.yml](.github/workflows/release.yml) on `ubuntu-latest`, which repeats the same packaging and publishes a same-named GitHub Release with `gh release`.
 
 ```sh
-git tag v1.2.0
-git push origin v1.2.0
+git tag v1.2.1
+git push origin v1.2.1
 ```
 
 | Release asset | What it is |
