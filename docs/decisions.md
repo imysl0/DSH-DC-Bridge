@@ -106,3 +106,4 @@
 - 小程序导航与设置（v2.13）：左上改为左栏抽屉（会话列表 + 底部插件/设置），右上是菜单（对话/时间线/状态/消息显示/关于）；主题三选一为浅色/护眼米色/深色，选择存 webxdcPrefs.theme（未选时沿用系统媒体查询）。
 - 小程序图片与插件（v2.13）：图片缩略图用 attachments.readImageRequest 生成（最多 4 张、总字符预算 30k），全量快照仍受 90KB 限制；插件页通过宿主 pluginManager 的 listBundles/setBundleEnabled/installBundle，只接受目录中提供的 spec，并保护 dsh-deltachat 自身与 build-script 审批。
 - 插件确认（v1.3.1）：插件页的启用/停用、安装均为两步操作——第一下打开确认弹层（说明插件与热重载影响），第二下确认才发送 action；不会自动同意构建脚本或绕过 DSH 的版本约束。
+- 权限选项文案（v1.3.2）：小程序不再显示 permission preset 的原始 id，按 DSH 的四个标准值映射中文（仅可查看 / 工作区内修改 / 完全权限 / 自动审查，自动审查带 EXP 徽标），并使用 DSH permission-presets UI 的四个 PermissionIcon 路径（菜单 regular 1px，触发 chip medium 1.3px）。未知自定义 preset 仍回退到宿主提供的 name。

@@ -57,3 +57,17 @@ test('reply copy/retry actions and image lightbox hooks are present', () => {
   assert.match(html, /class="msg-image"/)
   assert.match(html, /function openImageView\(src\)/)
 })
+
+test('access modes use DSH\'s Chinese labels and permission glyphs', () => {
+  for (const [value, label] of [
+    ['read-only', '仅可查看'],
+    ['workspace-write', '工作区内修改'],
+    ['danger-full-access', '完全权限'],
+    ['auto', '自动审查'],
+  ]) assert.ok(html.includes("'" + value + "'") && html.includes("return '" + label + "'"), value + ' label missing')
+  assert.match(html, /rowOpt\(permissionKey\(entry\.value\), permissionName\(entry\.value, entry\.name\), ''/)
+  assert.match(html, /entry\.value === 'auto' \? 'EXP' : ''/)
+  assert.match(html, /permissionIcon\(c && c\.mode \? c\.mode\.value : null, true\)/)
+  assert.match(html, /permissionName\(c\.mode\.value, c\.mode\.name\)/)
+  assert.match(html, /\.so-badge \{/)
+})

@@ -2,6 +2,10 @@
 
 This is a fork of `@soffits/dsh-deltachat-bot` `v0.2.0` (MIT), repackaged as `dsh-deltachat` and named 紫鲸 / Purple Whale. Section `1.2.0` below lists the changes made in this fork (multi-chat shared sessions, the webxdc mini-app v2.x — image/voice upload, voice bubbles, session management, context switch and more); earlier sections are carried over from upstream.
 
+## 1.3.2
+
+- **Mini-app v2.15 — access modes match DSH**: the four permission choices now use DSH's Chinese names — **仅可查看** (`read-only`), **工作区内修改** (`workspace-write`), **完全权限** (`danger-full-access`) and **自动审查** (`auto`, with DSH's `EXP` badge) — and show DSH's permission glyphs in the picker. The access-mode chip now uses the same medium-stroke glyph variant as DSH's composer trigger, and its tooltip, the plus-menu subtitle and the context/status rows use the Chinese name instead of the raw preset id.
+
 ## 1.3.1
 
 - **Mini-app v2.14 — plugin confirmation step**: tapping Enable/Disable or Install in the Plugins page now opens a confirmation sheet describing the bundle and the hot-reload note; only the sheet's primary button sends the `plugins` action. This keeps the agreed two-step, official-catalog-only plugin flow and never auto-approves build scripts. The previous v2.13 flow sent the toggle/install immediately.

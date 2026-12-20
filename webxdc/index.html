@@ -641,6 +641,7 @@
   .so-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
   .so-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .so-sub { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+  .so-badge { margin-left: 4px; font-size: 8px; letter-spacing: .2px; font-weight: 500; color: var(--muted); vertical-align: 2px; }
   .so-check { flex: none; display: inline-flex; align-items: center; color: var(--primary); }
   .sopt.current .so-name { color: var(--primary); }
   .sheet-empty { padding: 26px 20px; text-align: center; color: var(--muted); font-size: 13.5px; line-height: 1.6; }
@@ -980,7 +981,7 @@
   var STORAGE_KEY = 'dsh-xdc-state';
   var ACK_TIMEOUT_1 = 6000;
   var ACK_TIMEOUT_2 = 6000;
-  var VERSION = 'v2.14';
+  var VERSION = 'v2.15';
 
   /* DSH 图标的 SVG artwork（取自安装的 dsh-client-ui-primitives，SVG 内联）。 */
   var ICONS = {
@@ -1136,6 +1137,21 @@
     if (value === 'danger-full-access' || value === 'full-access') return 'perm-full';
     if (value === 'auto' || value === 'auto-review') return 'perm-auto';
     return 'perm-workspace';
+  }
+
+  /** DSH's own Chinese names for the four standard permission presets. */
+  function permissionName(value, fallback) {
+    if (value === 'read-only') return '仅可查看';
+    if (value === 'workspace-write') return '工作区内修改';
+    if (value === 'danger-full-access' || value === 'full-access') return '完全权限';
+    if (value === 'auto' || value === 'auto-review') return '自动审查';
+    return fallback || value || '?';
+  }
+
+  /** DSH uses the regular 1px artwork in menus and the 1.3px variant on the trigger chip. */
+  function permissionIcon(value, medium) {
+    var svg = icon(permissionKey(value));
+    return medium ? svg.replace('stroke-width="1"', 'stroke-width="1.3"') : svg;
   }
 
   /** 上下文用量环：和 DSH 的 ContextMeter 同形的圆环，只是不显示百分数字。 */
@@ -1820,12 +1836,12 @@
     var c = state && state.controls;
     document.getElementById('chip-model-icon').innerHTML = icon('data');
     document.getElementById('chip-effort-icon').innerHTML = icon('think');
-    document.getElementById('chip-mode-icon').innerHTML = icon(permissionKey(c && c.mode ? c.mode.value : null));
+    document.getElementById('chip-mode-icon').innerHTML = permissionIcon(c && c.mode ? c.mode.value : null, true);
     document.getElementById('chip-context-icon').innerHTML = contextIcon(c ? c.context : null);
     document.getElementById('chip-ctxtoggle-icon').innerHTML = icon('context-injection');
     var modelTitle = '模型：' + (c && c.model ? c.model.name : '未选择');
     var effortTitle = '推理强度：' + (c && c.effort ? c.effort.name : '默认');
-    var modeTitle = '访问模式：' + (c && c.mode ? c.mode.name : '?');
+    var modeTitle = '访问模式：' + (c && c.mode ? permissionName(c.mode.value, c.mode.name) : '?');
     var contextTitle = '上下文：' + (c ? contextShort(c.context) : '未知');
     el.chipModel.title = modelTitle;
     el.chipModel.setAttribute('aria-label', modelTitle);
@@ -1939,10 +1955,10 @@
 
   /* ---------------- 底部弹层 ---------------- */
 
-  function rowOpt(iconName, label, sub, attrs, checked) {
+  function rowOpt(iconName, label, sub, attrs, checked, badge) {
     return '<button class="sopt' + (checked ? ' current' : '') + '" type="button"' + attrs + '>' +
       (iconName ? '<span class="so-ico">' + icon(iconName) + '</span>' : '') +
-      '<span class="so-main"><span class="so-name">' + esc(label) + '</span>' +
+      '<span class="so-main"><span class="so-name">' + esc(label) + (badge ? '<span class="so-badge">' + esc(badge) + '</span>' : '') + '</span>' +
       (sub ? '<span class="so-sub">' + esc(sub) + '</span>' : '') + '</span>' +
       (checked ? '<span class="so-check">' + icon('check') + '</span>' : '') +
       '</button>';
@@ -2008,7 +2024,7 @@
     if (c) {
       html += rowOpt('data', '模型', c.model ? c.model.name : '', ' data-act="model"', false);
       html += rowOpt('think', '推理强度', c.effort ? c.effort.name : '', ' data-act="effort"', false);
-      html += rowOpt(permissionKey(c.mode ? c.mode.value : null), '访问模式', c.mode ? c.mode.name : '', ' data-act="mode"', false);
+      html += rowOpt(permissionKey(c.mode ? c.mode.value : null), '访问模式', c.mode ? permissionName(c.mode.value, c.mode.name) : '', ' data-act="mode"', false);
     }
     if (chatPreset) html += rowOpt('context-injection', contextOff ? '恢复上下文…' : '关闭上下文…', '', ' data-act="ctxtoggle"', false);
     if (!caps || caps.compact !== false) {
@@ -2185,7 +2201,8 @@
     var html = '';
     for (var i = 0; i < c.modes.length; i++) {
       var entry = c.modes[i] || {};
-      html += rowOpt('', entry.name || entry.value, '', ' data-act="pick-mode" data-id="' + esc(entry.value) + '"', entry.value === cur);
+      html += rowOpt(permissionKey(entry.value), permissionName(entry.value, entry.name), '',
+        ' data-act="pick-mode" data-id="' + esc(entry.value) + '"', entry.value === cur, entry.value === 'auto' ? 'EXP' : '');
     }
     return html;
   }
@@ -2198,7 +2215,7 @@
     html += infoRow('模型', c.model ? c.model.name : '未选择');
     if (c.model) html += infoRow('标识', c.model.provider + ' / ' + c.model.model);
     html += infoRow('推理强度', c.effort ? c.effort.name : '默认');
-    html += infoRow('访问模式', c.mode ? c.mode.name : '?');
+    html += infoRow('访问模式', c.mode ? permissionName(c.mode.value, c.mode.name) : '?');
     html += infoRow('窗口', ctx.windowSize == null ? '未知' : fmtTokens(ctx.windowSize));
     html += infoRow('上次请求', ctx.used == null ? '未知' : fmtTokens(ctx.used));
     return html;
