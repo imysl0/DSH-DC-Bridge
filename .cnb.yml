@@ -82,45 +82,19 @@ $:
             git for-each-ref --format='  %(refname:short) %(objectname:short)' refs/heads/
 
         # 同步 main 分支与 tag 到 GitHub；GitHub 侧的 Actions（.github/workflows/release.yml）
-        # 收到 tag 后会自己打包并发布同名 Release。
-        # 临时诊断：把 git push 的输出写到 sync-diagnostics.txt，下一步挂到 Release 附件。
-        - name: 同步到 GitHub（诊断）
+        # 收到 tag 后会自己打包并发布同名 Release。用法参考 linshi-2026/wavedrom-gui。
+        # 注意：这一步需要 GIT_ACCESS_TOKEN 对 imysl0/DSH-DC-Bridge 有写权限；
+        # 若返回 "Permission to ... denied to imysl0" (403)，请把该仓库加入 token 授权。
+        - name: 同步到 GitHub
           image: tencentcom/git-sync
-          allowFailure: true
           imports:
             - https://cnb.cool/linshi-2026/env/-/blob/main/tencent_edgeone.yml
-          script: |
-            set -u
-            export GIT_TERMINAL_PROMPT=0
-            OUT=sync-diagnostics.txt
-            {
-              echo "GIT_USERNAME set: $([ -n "${GIT_USERNAME:-}" ] && echo yes || echo no)"
-              echo "GIT_ACCESS_TOKEN set: $([ -n "${GIT_ACCESS_TOKEN:-}" ] && echo yes || echo no)"
-              echo "shallow: $(git rev-parse --is-shallow-repository)"
-              echo "branch: $CNB_BRANCH"
-              echo "--- local refs"
-              git for-each-ref --format='%(refname:short) %(objectname:short) %(objecttype)' | head -30
-              echo "--- ls-remote github before"
-              git ls-remote https://github.com/imysl0/DSH-DC-Bridge.git 2>&1 | head -20
-              echo "--- auth setup"
-              git config --global credential.helper store
-              printf 'https://%s:%s@github.com\n' "${GIT_USERNAME:-}" "${GIT_ACCESS_TOKEN:-}" > "$HOME/.git-credentials"
-              git remote remove github 2>/dev/null || true
-              git remote add github https://github.com/imysl0/DSH-DC-Bridge.git
-              echo "--- push main"
-              git push github main 2>&1
-              echo "push main exit: $?"
-              echo "--- push --tags"
-              git push github --tags 2>&1
-              echo "push tags exit: $?"
-              echo "--- ls-remote github after"
-              git ls-remote github 2>&1 | head -20
-            } > "$OUT" 2>&1
-            cat "$OUT"
-            exit 0
-
-        - name: 上传同步诊断
-          image: cnbcool/attachments:latest
           settings:
-            attachments:
-              - ./sync-diagnostics.txt
+            target_url: https://github.com/imysl0/DSH-DC-Bridge.git
+            auth_type: https
+            username: $GIT_USERNAME
+            password: $GIT_ACCESS_TOKEN
+            branch: main
+            push_tags: true
+            # 默认是浅克隆，推到 GitHub 会报 "shallow update not allowed"
+            fetch_options: --unshallow
