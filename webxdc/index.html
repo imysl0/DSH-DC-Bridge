@@ -1160,7 +1160,8 @@
   var STORAGE_KEY = 'dsh-xdc-state';
   var ACK_TIMEOUT_1 = 6000;
   var ACK_TIMEOUT_2 = 6000;
-  var VERSION = 'v2.24';
+  var VERSION = 'v2.25';
+  var MAX_UPLOAD_BATCH = 30;  /* Keep in sync with the bot's ACK_LIMIT / upload-batch.js. */
   var APP_LANG = 'zh';
   /* English UI strings; keys are the Chinese source literals. */
   var I18N_EN = {
@@ -1447,6 +1448,7 @@
     "复制失败，请手动选择文字": "Copy failed; select the text manually",
     "读取文件失败": "Failed to read file",
     "文件太大（": "File too large (",
+    "一次最多发送 30 个附件，请分几次发送。": "You can send up to 30 attachments at a time; please send them in smaller groups.",
     "KB，上限 ": "KB, limit ",
     "KB），换一张/短一点再试": "KB). Try a different image or a shorter recording",
     "语音已发出，等待机器人接收…": "Voice message sent. Waiting for the bot to receive it…",
@@ -4323,12 +4325,40 @@
   }
 
   function sendStagedItems(items, caption) {
+    if (items.length > 1) {
+      if (items.length > MAX_UPLOAD_BATCH) {
+        showToast(T('一次最多发送 30 个附件，请分几次发送。'));
+        return;
+      }
+      var batchId = uuid();
+      var extras = [];
+      var i;
+      // 整批先校验，再发送；任何一张放不下都不能留下半批。
+      for (i = 0; i < items.length; i++) {
+        var batchExtra = items[i].seconds === undefined ? {} : { seconds: items[i].seconds };
+        batchExtra.batchId = batchId;
+        batchExtra.index = i;
+        batchExtra.total = items.length;
+        if (i === 0 && caption) batchExtra.text = caption;
+        extras.push(batchExtra);
+        if (!sendUpload(items[i].kind, items[i].name, items[i].mime, items[i].data, batchExtra, items[i].id, true)) return;
+      }
+      for (i = 0; i < items.length; i++) {
+        items[i].status = 'sending';
+        sendUpload(items[i].kind, items[i].name, items[i].mime, items[i].data, extras[i], items[i].id);
+      }
+      el.input.value = '';
+      autoGrow();
+      renderStaged();
+      updateSendState();
+      return;
+    }
     var sent = 0;
-    for (var i = 0; i < items.length; i++) {
-      var item = items[i];
+    for (var j = 0; j < items.length; j++) {
+      var item = items[j];
       item.status = 'sending';
       var extra = item.seconds === undefined ? undefined : { seconds: item.seconds };
-      if (i === 0 && caption) {
+      if (j === 0 && caption) {
         extra = extra || {};
         extra.text = caption;
       }
@@ -4447,7 +4477,7 @@
   }
 
   /** 上传走 webxdc update：base64 数据在 payload 里，大小必须低于 sendUpdateMaxSize。 */
-  function sendUpload(kind, name, mime, base64, extra, actionId) {
+  function sendUpload(kind, name, mime, base64, extra, actionId, checkOnly) {
     var payload = { v: 1, id: actionId || uuid(), type: 'upload', kind: kind, name: name, mime: mime, data: base64 };
     if (extra) for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k)) payload[k] = extra[k];
     var size = JSON.stringify({ payload: payload }).length;
@@ -4456,6 +4486,7 @@
       showToast(T('文件太大（') + Math.round(size / 1024) + T('KB，上限 ') + Math.round(limit / 1024) + T('KB），换一张/短一点再试'));
       return false;
     }
+    if (checkOnly) return true;
     post(payload);
     showToast(kind === 'voice' ? T('语音已发出，等待机器人接收…') : T('图片已发出，等待机器人接收…'));
     return true;

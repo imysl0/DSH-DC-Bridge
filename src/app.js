@@ -7,7 +7,7 @@ import { accountsDir, ACCOUNT_ADDRESS_REF, ACCOUNT_PASSWORD_REF, dataDir, name, 
 import * as realCore from './core.js'
 import { createHelpers } from './helpers.js'
 import { allowedEntry, normalizeFingerprint, shortFingerprint } from './identity.js'
-import { composePrompt, composeUpload } from './inbound.js'
+import { composePrompt, composeUpload, composeUploadBatch } from './inbound.js'
 import { createModelCatalog } from './models.js'
 import { createOperations, primaryAddress } from './operations.js'
 import { createOutbound } from './outbound.js'
@@ -20,6 +20,7 @@ import { clip } from './text.js'
 import { createTurns } from './turns.js'
 import { createPeopleFile, showsPlaceholder, syncTitle } from './titles.js'
 import { createWebxdc } from './webxdc.js'
+import { createUploadBatchQueue } from './upload-batch.js'
 
 /**
  * Read a Config field that may be a plain value or a volatile reference.
@@ -416,24 +417,15 @@ export function createBridge(ctx, config, core) {
     return admitPrompt(ctx, agent, { requestId, text, attachments: [], mode }, lifetime.signal)
   }
 
-  /**
-   * Hand an image or a voice recording uploaded from the mini-app to the
-   * session, with the same voice settings the chat uses.
-   * @param chatId - chat id.
-   * @param upload - `{ kind, name, mime, data, seconds?, text? }`.
-   * @param actionId - the app action id.
-   * @returns whether the prompt was admitted.
-   */
-  async function dispatchAppUpload(chatId, upload, actionId) {
-    await storeReady
-    const requestId = `${REQUEST_PREFIX}${chatId}:xdc:${actionId}`
-    const agent = await ensureAgent(chatId)
-    const sessionId = agent.session?.id ?? agent.id
-    if (await unarchive(ctx, sessionId)) info(`unarchived session ${sessionId} for an upload from chat ${chatId}`)
-    const running = agent.status !== undefined && agent.status !== 'idle'
-    const steer = setting('busyMessages', 'steer') !== 'queue'
-    const mode = running && steer ? 'steer' : 'queue'
-    const prompt = await composeUpload(upload, {
+  const uploadBatches = createUploadBatchQueue({
+    submit: submitUploadBatch,
+    onTimeout: ({ chatId, received, total }) => {
+      void Promise.resolve(notice(chatId, `❌ 附件没有到齐（${received}/${total}），整批未发送给智能体。请重新发送。`)).catch(() => {})
+    },
+  })
+
+  function uploadPromptOptions() {
+    return {
       attachments: ctx.get('attachments'),
       voice: {
         mode: setting('transcriber', 'dsh'),
@@ -444,7 +436,55 @@ export function createBridge(ctx, config, core) {
       },
       signal: lifetime.signal,
       warn,
-    })
+    }
+  }
+
+  /**
+   * Hand an image or a voice recording uploaded from the mini-app to the
+   * session, with the same voice settings the chat uses.
+   * @param chatId - chat id.
+   * @param upload - `{ kind, name, mime, data, seconds?, text? }`, optionally
+   *   labeled as one part of a multi-attachment batch.
+   * @param actionId - the app action id.
+   * @returns whether the prompt was admitted.
+   */
+  async function dispatchAppUpload(chatId, upload, actionId) {
+    await storeReady
+    if (upload !== null && typeof upload === 'object'
+      && ('batchId' in upload || 'index' in upload || 'total' in upload)) {
+      // Keep the batch pending until every part arrives, then submit once.
+      return uploadBatches.add(chatId, upload, actionId)
+    }
+    const requestId = `${REQUEST_PREFIX}${chatId}:xdc:${actionId}`
+    const agent = await ensureAgent(chatId)
+    const sessionId = agent.session?.id ?? agent.id
+    if (await unarchive(ctx, sessionId)) info(`unarchived session ${sessionId} for an upload from chat ${chatId}`)
+    const running = agent.status !== undefined && agent.status !== 'idle'
+    const steer = setting('busyMessages', 'steer') !== 'queue'
+    const mode = running && steer ? 'steer' : 'queue'
+    const prompt = await composeUpload(upload, uploadPromptOptions())
+    return admitPrompt(ctx, agent, { requestId, text: prompt.text, attachments: prompt.attachments, mode }, lifetime.signal)
+  }
+
+  /**
+   * Submit one complete multi-attachment batch as a single user prompt.
+   * @param batch - `{ chatId, batchId, caption, uploads }` in app order.
+   * @returns whether the prompt was admitted.
+   */
+  async function submitUploadBatch({ chatId, batchId, caption, uploads }) {
+    await storeReady
+    if (lifetime.signal.aborted) return false
+    const agent = await ensureAgent(chatId)
+    if (lifetime.signal.aborted) return false
+    const sessionId = agent.session?.id ?? agent.id
+    if (await unarchive(ctx, sessionId)) info(`unarchived session ${sessionId} for an upload batch from chat ${chatId}`)
+    if (lifetime.signal.aborted) return false
+    const running = agent.status !== undefined && agent.status !== 'idle'
+    const steer = setting('busyMessages', 'steer') !== 'queue'
+    const mode = running && steer ? 'steer' : 'queue'
+    const prompt = await composeUploadBatch(uploads, uploadPromptOptions(), caption)
+    if (lifetime.signal.aborted) return false
+    const requestId = `${REQUEST_PREFIX}${chatId}:xdc:batch-${batchId}`
     return admitPrompt(ctx, agent, { requestId, text: prompt.text, attachments: prompt.attachments, mode }, lifetime.signal)
   }
 
@@ -1325,6 +1365,7 @@ export function createBridge(ctx, config, core) {
       if (retryTimer !== undefined) clearTimeout(retryTimer)
       prompts.cancelAll()
       helpers.dispose()
+      uploadBatches.dispose()
       stopRuntime()
     }
   }, 'dsh-deltachat-bot: runtime')

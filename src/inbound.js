@@ -158,3 +158,35 @@ export async function composeUpload(upload, options) {
   if (caption.length > 0) lines.push(caption)
   return { text: lines.join('\n'), attachments: blocks }
 }
+
+/**
+ * Turn several mini-app uploads into one prompt. The uploads are already in
+ * the order the user staged them, so their text lines and attachment blocks
+ * are emitted in that same order. A caption belongs to the whole batch and is
+ * appended once, after the per-image labels.
+ * @param uploads - ordered upload objects from the mini-app.
+ * @param options - the same options as {@link composeUpload}.
+ * @param caption - text typed when the batch was sent.
+ * @returns `{ text, attachments }` for one DSH user message.
+ */
+export async function composeUploadBatch(uploads, options, caption = '') {
+  if (!Array.isArray(uploads) || uploads.length === 0) throw new Error('the upload batch is empty')
+  const imageTotal = uploads.reduce((count, upload) => count + (upload?.kind === 'image' ? 1 : 0), 0)
+  let imageIndex = 0
+  const lines = []
+  const blocks = []
+  for (const upload of uploads) {
+    const { text: _discardCaption, ...part } = upload ?? {}
+    const composed = await composeUpload(part, options)
+    let text = composed.text
+    if (upload?.kind === 'image') {
+      imageIndex += 1
+      if (text.startsWith('[Picture "')) text = `[Picture ${imageIndex}/${imageTotal} ${text.slice('[Picture '.length)}`
+    }
+    if (text.length > 0) lines.push(text)
+    blocks.push(...composed.attachments)
+  }
+  const body = String(caption ?? '').trim()
+  if (body.length > 0) lines.push(body)
+  return { text: lines.join('\n'), attachments: blocks }
+}

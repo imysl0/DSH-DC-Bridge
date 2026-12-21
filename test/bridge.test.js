@@ -207,6 +207,42 @@ test('the mini-app new-session action chooses the workspace and preset of the ne
   host.dispose()
 })
 
+test('a multi-image mini-app batch becomes one ordered prompt only after every part arrives', async () => {
+  const { host, chat } = await start()
+  await chat.handled(chat.addIncoming({ text: 'hello' }))
+  const agent = host.agents.get(host.prompts[0].sessionId)
+  const instId = await chat.handled(chat.addIncoming({ viewType: 'Webxdc', file: 'x.xdc', fileName: 'x.xdc' }))
+  const image = (id, index, name, extra = {}) => ({
+    v: 1, id, type: 'upload', kind: 'image', name, mime: 'image/jpeg',
+    data: Buffer.from(name).toString('base64'), batchId: 'batch-1', index, total: 2, ...extra,
+  })
+  const updates = [
+    { serial: 1, payload: image('batch-part-2', 1, 'second.jpg') },
+    { serial: 2, payload: image('batch-part-1', 0, 'first.jpg', { text: '一起看这两张' }) },
+  ]
+  chat.handlers.getWebxdcStatusUpdates = async () => JSON.stringify(updates)
+
+  chat.emit('WebxdcStatusUpdate', 1, { msgId: instId, statusUpdateSerial: 1 })
+  await settle(120)
+  assert.equal(host.prompts.length, 1, 'the first part is held while the other part is missing')
+
+  chat.emit('WebxdcStatusUpdate', 1, { msgId: instId, statusUpdateSerial: 2 })
+  await until(() => agent.received.length + agent.steered.length === 1, 'one combined batch prompt', 1_000)
+  const message = agent.received[0] ?? agent.steered[0]
+  assert.equal(message.source.rpcId, 'deltachat:10:xdc:batch-batch-1')
+  const text = message.content.find((block) => block.type === 'text')?.text
+  assert.equal(text, [
+    '[Picture 1/2 "first.jpg" from the DSH mini-app]',
+    '[Picture 2/2 "second.jpg" from the DSH mini-app]',
+    '一起看这两张',
+  ].join('\n'))
+  assert.deepEqual(
+    message.content.filter((block) => block.type === 'image').map((block) => block.attachment.id),
+    ['img-first.jpg', 'img-second.jpg'],
+  )
+  host.dispose()
+})
+
 test('/fork opens a group with the allowed members, bound to the forked session', async () => {
   const { host, chat } = await start()
   await chat.handled(chat.addIncoming({ text: 'hello' }))

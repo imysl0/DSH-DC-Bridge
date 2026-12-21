@@ -330,6 +330,31 @@ test('an image uploaded from the mini-app becomes a picture attachment', async (
   assert.equal(saved[0].mediaType, 'image/jpeg')
 })
 
+test('a multi-image upload becomes one ordered prompt with one caption', async () => {
+  const { composeUploadBatch } = await import('../src/inbound.js')
+  const saved = []
+  const image = (name, text) => ({
+    kind: 'image', name, mime: 'image/jpeg', data: Buffer.from(name).toString('base64'), ...(text === undefined ? {} : { text }),
+  })
+  const out = await composeUploadBatch([
+    image('first.jpg', 'caption from the mini-app'),
+    image('second.jpg', 'should not be repeated'),
+  ], {
+    attachments: {
+      saveImage: async (entry) => { saved.push(entry); return { id: `img-${entry.name}` } },
+      saveFile: async () => ({ id: 'unused' }),
+    },
+    voice: { mode: 'off' },
+  }, '  图片说明  ')
+  assert.equal(out.text, [
+    '[Picture 1/2 "first.jpg" from the DSH mini-app]',
+    '[Picture 2/2 "second.jpg" from the DSH mini-app]',
+    '图片说明',
+  ].join('\n'))
+  assert.deepEqual(out.attachments.map((block) => block.attachment.id), ['img-first.jpg', 'img-second.jpg'])
+  assert.deepEqual(saved.map((entry) => entry.name), ['first.jpg', 'second.jpg'])
+})
+
 test('a voice upload from the mini-app is transcribed and attached as a file', async () => {
   const { composeUpload } = await import('../src/inbound.js')
   const out = await composeUpload(

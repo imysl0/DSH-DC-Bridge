@@ -22,6 +22,7 @@ import { formatMoney, usageLine } from './usage.js'
 import { voicePromptInfo } from './voice.js'
 import { createRealtimeBridge } from './realtime.js'
 import { compactTimelineView, runTimelineAction, shrinkTaskTimelineForSnapshot } from './timeline.js'
+import { MAX_UPLOAD_BATCH_PARTS } from './upload-batch.js'
 import { readFile, stat } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
@@ -29,7 +30,7 @@ import { fileURLToPath } from 'node:url'
 const SEEN_LIMIT = 200
 /** Notices and acked ids kept in a snapshot. */
 const NOTICE_LIMIT = 10
-const ACK_LIMIT = 30
+const ACK_LIMIT = Math.max(30, MAX_UPLOAD_BATCH_PARTS)
 /** Most messages one snapshot carries, and the JSON size it may reach. */
 const MESSAGE_LIMIT = 40
 const SNAPSHOT_MAX_BYTES = 90_000
