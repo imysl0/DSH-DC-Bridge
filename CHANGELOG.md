@@ -2,6 +2,10 @@
 
 This is a fork of `@soffits/dsh-deltachat-bot` `v0.2.0` (MIT), repackaged as `dsh-deltachat` and named 紫鲸 / Purple Whale. Section `1.2.0` below lists the changes made in this fork (multi-chat shared sessions, the webxdc mini-app v2.x — image/voice upload, voice bubbles, session management, context switch and more); earlier sections are carried over from upstream.
 
+## 1.11.0
+
+- **Mini-app v2.26 — multi-image selection**: the paperclip picker now allows selecting several images at once (`multiple`). The picked `FileList` is copied before the input is reset, then every image is converted and appended in selection order; one failed image shows its error without dropping the others, and a single final toast reports the result. The composer tooltip and add sheet now mention multi-select. Tests: 160 pass.
+
 ## 1.10.0
 
 - **Mini-app v2.25 — ordered multi-attachment uploads**: when more than one attachment is staged, the mini-app gives every webxdc upload the same `batchId`, its original `index`, the `total`, and keeps the caption on the batch rather than relying on arrival order. It preflights all payload sizes before posting any part, so an oversized picture cannot create a half-sent batch; a send with more than 30 attachments is refused in favour of smaller sends so the 30-id ack ring cannot evict parts of a completed batch. The bot collects parts per chat/batch (new `src/upload-batch.js`) and waits for every index; only then does it call `composeUploadBatch` once and submit one user prompt with the combined text (pictures are labeled `Picture 1/N`), attachment blocks in original order, and the caption once. Batch parts are not acked until that submission (or the two-minute timeout); a missing part sends one notice and never submits partial content. A single attachment keeps the existing immediate path. Batch state is in memory, and plugin disposal aborts a submission even if composition was already in flight. Tests: 157 pass.

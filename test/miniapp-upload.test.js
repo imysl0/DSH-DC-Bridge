@@ -97,3 +97,61 @@ test('more than 30 attachments are refused client-side instead of overflowing th
   assert.equal(sandbox.el.input.value, 'caption')
   assert.match(sandbox.toasts[0], /一次最多发送 30 个附件/)
 })
+
+const pickerStart = html.indexOf('  async function addImageFile(')
+const pickerEnd = html.indexOf('  /** Duration of an audio file', pickerStart)
+assert.ok(pickerStart > 0 && pickerEnd > pickerStart, 'the image picker handlers exist')
+const picker = html.slice(pickerStart, pickerEnd)
+
+function pickerPage(blobToBase64) {
+  const toasts = []
+  const staged = []
+  const counts = { renders: 0, updates: 0 }
+  const sandbox = {
+    staged,
+    toasts,
+    T: (text) => text,
+    showToast: (text) => toasts.push(text),
+    uuid: () => `image-${staged.length + 1}`,
+    uploadLimit: () => 100_000,
+    blobToBase64,
+    shrinkImage: async () => null,
+    renderStaged: () => { counts.renders += 1 },
+    updateSendState: () => { counts.updates += 1 },
+  }
+  vm.createContext(sandbox)
+  vm.runInContext(picker + '\nthis.addImageFile = addImageFile;this.onImagePicked = onImagePicked', sandbox)
+  return { sandbox, staged, toasts, counts }
+}
+
+const imageFile = (name, size = 100) => ({ name, type: 'image/jpeg', size })
+
+test('the image picker accepts multiple files', () => {
+  assert.match(html, /<input id="file-image"[^>]*\bmultiple\b/)
+})
+
+test('one image pick stages every selected image in FileList order', async () => {
+  const { sandbox, staged, toasts, counts } = pickerPage(async (file) => `base64:${file.name}`)
+  const target = { files: [imageFile('first.jpg'), imageFile('second.jpg'), imageFile('third.jpg')], value: 'picked' }
+  await sandbox.onImagePicked({ target })
+
+  assert.deepEqual(Array.from(staged, (item) => item.name), ['first.jpg', 'second.jpg', 'third.jpg'])
+  assert.deepEqual(Array.from(staged, (item) => item.data), ['base64:first.jpg', 'base64:second.jpg', 'base64:third.jpg'])
+  assert.deepEqual(Array.from(staged, (item) => item.status), ['ready', 'ready', 'ready'])
+  assert.equal(counts.renders, 3, 'the staged list is refreshed as images finish converting')
+  assert.equal(counts.updates, 3)
+  assert.equal(target.value, '', 'the same files can be picked again')
+  assert.deepEqual(Array.from(toasts), ['已选择多张图片，点发送键发送'])
+})
+
+test('one failed image does not prevent the other selected images from being staged', async () => {
+  const { sandbox, staged, toasts } = pickerPage(async (file) => {
+    if (file.name === 'bad.jpg') throw new Error('boom')
+    return `base64:${file.name}`
+  })
+  const target = { files: [imageFile('first.jpg'), imageFile('bad.jpg'), imageFile('third.jpg')], value: 'picked' }
+  await sandbox.onImagePicked({ target })
+
+  assert.deepEqual(Array.from(staged, (item) => item.name), ['first.jpg', 'third.jpg'])
+  assert.deepEqual(Array.from(toasts), ['图片发送失败：boom', '部分图片已加入附件，点发送键发送'])
+})

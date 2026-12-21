@@ -1093,7 +1093,7 @@
       <div id="composer-tools">
         <div class="tool-group tool-left">
           <button id="btn-plus" class="tool-btn" type="button" aria-label="添加与指令" title="添加与指令" aria-haspopup="dialog"></button>
-          <button id="btn-attach" class="tool-btn" type="button" aria-label="发送图片" title="发送图片"></button>
+          <button id="btn-attach" class="tool-btn" type="button" aria-label="发送图片（可多选）" title="发送图片（可多选）"></button>
         </div>
         <div class="tool-group tool-right" aria-label="会话控制">
           <button class="chip" id="chip-model" data-chip="model" type="button" title="模型"><span class="chip-ico" id="chip-model-icon"></span><span class="chip-caret"></span></button>
@@ -1114,7 +1114,7 @@
         <button class="dock-stat" id="dock-context" type="button" aria-label="上下文已用" title="上下文已用" aria-haspopup="dialog" hidden><span id="dock-context-ico"></span><span id="dock-context-pct"></span></button>
       </span>
     </div>
-    <input id="file-image" type="file" accept="image/*" hidden />
+    <input id="file-image" type="file" accept="image/*" multiple hidden />
     <input id="file-audio" type="file" accept="audio/*" hidden />
   </footer>
 
@@ -1160,7 +1160,7 @@
   var STORAGE_KEY = 'dsh-xdc-state';
   var ACK_TIMEOUT_1 = 6000;
   var ACK_TIMEOUT_2 = 6000;
-  var VERSION = 'v2.25';
+  var VERSION = 'v2.26';
   var MAX_UPLOAD_BATCH = 30;  /* Keep in sync with the bot's ACK_LIMIT / upload-batch.js. */
   var APP_LANG = 'zh';
   /* English UI strings; keys are the Chinese source literals. */
@@ -1263,6 +1263,8 @@
     "无法录音": "Cannot record",
     "<div class=\"sheet-section\">添加</div>": "<div class=\"sheet-section\">Add</div>",
     "发送图片": "Send image",
+    "发送图片（可多选）": "Send images (multiple)",
+    "一次可选择多张图片": "Choose several images at once",
     "录音": "Record voice",
     "发送语音消息；电脑端可改选音频文件": "Send a voice message; choose an audio file on desktop instead",
     "未设置": "Not set",
@@ -1459,6 +1461,8 @@
     "图片较大，正在压缩…": "Image is large. Compressing…",
     "图片太大，压缩后仍然超过 webxdc 上限": "The image is too large; it still exceeds the webxdc limit after compression",
     "图片已加入附件，点发送键发送": "Image attached. Tap the send button to send it",
+    "已选择多张图片，点发送键发送": "Multiple images attached. Tap the send button to send them",
+    "部分图片已加入附件，点发送键发送": "Some images were attached. Tap the send button to send them",
     "图片发送失败：": "Failed to send image: ",
     "音频文件太大（": "Audio file too large (",
     "KB）：换一个短一点的录音": "KB). Choose a shorter recording",
@@ -1866,7 +1870,7 @@
     label('btn-sessions', '更多');
     label('btn-rec-cancel', '取消录音');
     label('btn-plus', '添加与指令');
-    label('btn-attach', '发送图片');
+    label('btn-attach', '发送图片（可多选）');
     label('btn-mic', '语音');
     label('btn-send', '发送');
     label('dock-usage', 'Token 用量');
@@ -3455,7 +3459,7 @@
     var planEffective = !!(plan && (plan.pending ? !plan.active : plan.active));
     var html = '';
     html += T('<div class="sheet-section">添加</div>');
-    html += rowOpt('paperclip', T('发送图片'), '', ' data-act="attach-image"', false);
+    html += rowOpt('paperclip', T('发送图片'), T('一次可选择多张图片'), ' data-act="attach-image"', false);
     html += rowOpt('microphone', T('录音'), T('发送语音消息；电脑端可改选音频文件'), ' data-act="record-voice"', false);
     html += rowOpt('agent-preset', T('目标'), goal ? goal.objective : T('未设置'), ' data-act="goal"', !!goal);
     if (!caps || caps.plan !== false) {
@@ -4541,12 +4545,9 @@
     return null;
   }
 
-  async function onImagePicked(event) {
-    var file = event.target.files && event.target.files[0];
-    try { event.target.value = ''; } catch (e) { /* 忽略 */ }
-    if (!file) return;
+  async function addImageFile(file) {
     try {
-      if (file.size === 0) { showToast(T('图片是空的')); return; }
+      if (file.size === 0) { showToast(T('图片是空的')); return false; }
       var limit = uploadLimit() - 2048;
       var mime = String(file.type || '').toLowerCase();
       var name = file.name || 'image.jpg';
@@ -4557,7 +4558,7 @@
       if (!base64 || base64.length > limit) {
         showToast(T('图片较大，正在压缩…'));
         var small = await shrinkImage(file, limit);
-        if (!small) { showToast(T('图片太大，压缩后仍然超过 webxdc 上限')); return; }
+        if (!small) { showToast(T('图片太大，压缩后仍然超过 webxdc 上限')); return false; }
         base64 = small.base64;
         name = small.name;
         mime = small.mime;
@@ -4565,9 +4566,28 @@
       staged.push({ id: uuid(), kind: 'image', name: name, mime: mime || 'image/jpeg', data: base64, status: 'ready' });
       renderStaged();
       updateSendState();
-      showToast(T('图片已加入附件，点发送键发送'));
+      return true;
     } catch (error) {
       showToast(T('图片发送失败：') + (error && error.message ? error.message : String(error)));
+      return false;
+    }
+  }
+
+  async function onImagePicked(event) {
+    var picked = event.target.files || [];
+    var files = [];
+    for (var i = 0; i < picked.length; i++) files.push(picked[i]);
+    try { event.target.value = ''; } catch (e) { /* 忽略 */ }
+    if (!files.length) return;
+    var added = 0;
+    var failed = 0;
+    for (var j = 0; j < files.length; j++) {
+      if (await addImageFile(files[j])) added += 1;
+      else failed += 1;
+    }
+    if (added > 0) {
+      showToast(failed > 0 ? T('部分图片已加入附件，点发送键发送')
+        : added > 1 ? T('已选择多张图片，点发送键发送') : T('图片已加入附件，点发送键发送'));
     }
   }
 
