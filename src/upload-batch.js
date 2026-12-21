@@ -109,7 +109,6 @@ export function createUploadBatchQueue({ submit, onTimeout, timeoutMs = UPLOAD_B
         done, resolve, reject, timer: undefined, completing: false,
       }
       batch.timer = setTimeout(() => timeoutBatch(key, batch), timeoutMs)
-      batch.timer.unref?.()
       batches.set(key, batch)
     } else if (batch.total !== upload.total) {
       throw new Error('同一批附件的数量不一致')
