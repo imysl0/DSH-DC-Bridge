@@ -434,6 +434,32 @@ test('manual mode passes the stored credentials to the account setup', async () 
   host.dispose()
 })
 
+test('manual mode with stored credentials starts even when an older setupDone flag is false', async () => {
+  let captured
+  const { host } = await start({
+    config: { accountMode: 'manual', setupDone: false },
+    services: {
+      credentials: {
+        resolve: async (ref) => ({ value: ref === 'DELTACHAT_ACCOUNT_ADDRESS' ? 'me@example.org' : 'hunter2', source: 'file' }),
+      },
+    },
+    wrapCore: (core) => {
+      const original = core.ensureAccount
+      core.ensureAccount = async (dc, options) => {
+        captured = options
+        return original(dc, options)
+      }
+    },
+  })
+  await until(() => captured !== undefined, 'the manual account setup despite the stale flag', 500)
+  assert.equal(captured.mode, 'manual')
+  assert.equal(captured.address, 'me@example.org')
+  assert.equal(captured.password, 'hunter2')
+  for (let attempt = 0; attempt < 100 && (await statusFile()).state !== 'running'; attempt += 1) await settle(10)
+  assert.equal((await statusFile()).state, 'running')
+  host.dispose()
+})
+
 test('a manual account reads its credentials again while the store is still loading', async () => {
   let reads = 0
   let captured

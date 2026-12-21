@@ -97,6 +97,21 @@ const install = spawnSync(npm.cmd, [...npm.prefix, 'install', '--no-save', '--no
 })
 if (install.status !== 0) throw new Error(`npm install failed with status ${install.status}`)
 
+// npm installs these through yerpc's type-generation dependencies, but no
+// runtime file imports them. Keep them out of the offline bundle; also drop
+// the TypeScript bin shims that would otherwise point at a missing package.
+const typeOnlyModules = ['typescript', '@types', 'undici-types']
+for (const name of typeOnlyModules) {
+  rmSync(join(inner, 'node_modules', name), { recursive: true, force: true })
+  if (existsSync(join(inner, 'node_modules', name))) throw new Error(`failed to prune type-only package: ${name}`)
+}
+const binDir = join(inner, 'node_modules', '.bin')
+if (existsSync(binDir)) {
+  for (const name of readdirSync(binDir)) {
+    if (/^(?:tsc|tsserver)(?:\.cmd|\.ps1)?$/.test(name)) rmSync(join(binDir, name), { force: true })
+  }
+}
+
 // Keep only the target platform's Delta Chat core package.
 const dcDir = join(inner, 'node_modules', '@deltachat')
 for (const name of readdirSync(dcDir)) {

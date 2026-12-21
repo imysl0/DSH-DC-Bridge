@@ -900,11 +900,13 @@ export function createBridge(ctx, config, core) {
       await publishStatus({ state: 'disabled', detail: '' })
       return
     }
-    if (setting('setupDone', false) === false) {
+    const mode = setting('accountMode', 'relay')
+    // A manual account with both credentials is already an explicit first-run
+    // choice. Older profiles could have the mode without the setupDone flag.
+    if (mode !== 'manual' && setting('setupDone', false) === false) {
       await publishStatus({ state: 'needs-setup', detail: '尚未完成初始设置：请在 设置 → Delta Chat 中选择中继或手动账号。' })
       return
     }
-    const mode = setting('accountMode', 'relay')
     let manual
     if (mode === 'manual') {
       manual = await readManualCredentials()

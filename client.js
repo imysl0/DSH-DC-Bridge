@@ -441,6 +441,15 @@ window.__ModuleLoader__.load({
         }
       }, [ctx, config, applyNamespace, loadConfig, refreshSoon, t])
 
+      const manualCredentials = credInfo[ADDRESS_REF]?.configured === true && credInfo[PASSWORD_REF]?.configured === true
+      // A stored manual login means the old profile already made its first-run
+      // choice, even if an earlier client save left setupDone false.
+      React.useEffect(() => {
+        if (!manualCredentials) return
+        if (config?.value?.accountMode !== 'manual' || config.value.setupDone === true) return
+        void saveConfig({ setupDone: true })
+      }, [manualCredentials, config, saveConfig])
+
       /**
        * Store the manual account's address and password as credentials.
        * @returns whether both writes went through.
@@ -459,6 +468,10 @@ window.__ModuleLoader__.load({
           }
           setDraft((current) => ({ ...current, address: '', password: '' }))
           await loadCredentials()
+          if (config?.value?.accountMode === 'manual' && config.value.setupDone !== true) {
+            const completed = await saveConfig({ setupDone: true })
+            if (!completed) return false
+          }
           if (mounted.current) setNotice(t('credsSaved'))
           refreshSoon()
           return true
@@ -468,7 +481,7 @@ window.__ModuleLoader__.load({
         } finally {
           if (mounted.current) setBusy(false)
         }
-      }, [ctx, draft, loadCredentials, refreshSoon, t])
+      }, [ctx, draft, loadCredentials, refreshSoon, t, config, saveConfig])
 
       /**
        * Delete the account and create a fresh one through the reset route.
@@ -849,7 +862,7 @@ window.__ModuleLoader__.load({
                 h('button', {
                   style: css.primary, disabled: busy || modeChoice === null,
                   onClick: () => {
-                    void bot.saveConfig({ accountMode: mode }).then((ok) => {
+                    void bot.saveConfig({ accountMode: mode, setupDone: true }).then((ok) => {
                       if (ok) {
                         setModeChoice(null)
                         bot.setNotice(t('modeApplied'))

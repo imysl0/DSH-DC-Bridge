@@ -35,3 +35,17 @@ test('the plugin UI language can follow DSH or be overridden, with Chinese fallb
   assert.match(source, /h\('option', \{ value: 'zh' \}, t\('languageZh'\)\)/)
   assert.match(source, /h\('option', \{ value: 'en' \}, t\('languageEn'\)\)/)
 })
+
+test('saving the manual mode or its credentials completes first-run setup', () => {
+  const modeWrites = source.match(/saveConfig\(\{ accountMode: mode, setupDone: true \}\)/g) ?? []
+  assert.equal(modeWrites.length, 2, 'both the onboarding choice and the settings save mark setupDone')
+  assert.match(
+    source,
+    /if \(config\?\.value\?\.accountMode === 'manual' && config\.value\.setupDone !== true\) \{\s*const completed = await saveConfig\(\{ setupDone: true \}\)/,
+  )
+})
+
+test('stored manual credentials repair a stale setupDone flag', () => {
+  assert.match(source, /const manualCredentials = credInfo\[ADDRESS_REF\]\?\.configured === true && credInfo\[PASSWORD_REF\]\?\.configured === true/)
+  assert.match(source, /if \(!manualCredentials\) return[\s\S]{0,200}void saveConfig\(\{ setupDone: true \}\)/)
+})

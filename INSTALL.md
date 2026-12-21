@@ -28,7 +28,7 @@ Talk to your DeepSeek Harness sessions from Delta Chat on your phone.
 ### 方式 B：tarball / From the tarball
 
 ```sh
-dsh plugin --profile "$DSH_PROFILE" add ./dsh-deltachat-1.11.0.tgz
+dsh plugin --profile "$DSH_PROFILE" add ./dsh-deltachat-1.11.1.tgz
 ```
 
 依赖（`@deltachat/stdio-rpc-server`、`@deltachat/jsonrpc-client`、`@deepseek-ai/schemastery`）由 DSH 插件管理器自动安装，**不需要**手工 `npm install`。

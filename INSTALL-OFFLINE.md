@@ -1,6 +1,6 @@
 # 内网 / 离线安装说明（Offline install）
 
-这个包是 **离线版**：Delta Chat 原生核心（`deltachat-rpc-server`）和全部依赖都已装进 `node_modules/`，**安装时不需要访问 npm 或 GitHub**。
+这个包是 **离线版**：Delta Chat 原生核心（`deltachat-rpc-server`）和全部运行时依赖都已装进 `node_modules/`，**安装时不需要访问 npm 或 GitHub**。打包时已去掉只在类型检查/生成时使用的 TypeScript 等包，运行不需要它们。
 
 This is the **offline bundle**: the Delta Chat core binary and every dependency are vendored inside `node_modules/`, so installation needs no network access.
 

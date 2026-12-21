@@ -2,6 +2,11 @@
 
 This is a fork of `@soffits/dsh-deltachat-bot` `v0.2.0` (MIT), repackaged as `dsh-deltachat` and named 紫鲸 / Purple Whale. Section `1.2.0` below lists the changes made in this fork (multi-chat shared sessions, the webxdc mini-app v2.x — image/voice upload, voice bubbles, session management, context switch and more); earlier sections are carried over from upstream.
 
+## 1.11.1
+
+- **Fix `setupDone` for manual setup from the settings page**: saving the manual mode now records the first-run choice, and successfully saving manual credentials also sets `setupDone`. Older manual profiles with both credentials are repaired automatically on the client, and the bot treats stored manual credentials as a completed setup choice, so they no longer remain stuck in `needs-setup`.
+- **Smaller offline bundles**: TypeScript and the type-only `@types` / `undici-types` packages (installed through `yerpc`'s type-generation dependencies) are pruned after `npm install`; no runtime module imports them, and the TypeScript bin shims are removed too. The Windows bundle drops from about 24.4 MB to 12.0 MB. Tests: 164 pass.
+
 ## 1.11.0
 
 - **Mini-app v2.26 — multi-image selection**: the paperclip picker now allows selecting several images at once (`multiple`). The picked `FileList` is copied before the input is reset, then every image is converted and appended in selection order; one failed image shows its error without dropping the others, and a single final toast reports the result. The composer tooltip and add sheet now mention multi-select. Tests: 160 pass.

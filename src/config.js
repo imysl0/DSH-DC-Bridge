@@ -14,8 +14,9 @@ export const Config = z.object({
   accountMode: z.union(['relay', 'manual']).default('relay').volatile(),
   /**
    * Whether the first-run choice (relay or manual account) has been made.
-   * While false the bot waits in `needs-setup` and the settings onboarding
-   * asks for it.
+   * While false a relay account waits in `needs-setup` and the settings
+   * onboarding asks for it. A manual account with stored credentials also
+   * counts as chosen, so an older missing flag cannot block startup.
    */
   setupDone: z.boolean().default(false).volatile(),
   /**
