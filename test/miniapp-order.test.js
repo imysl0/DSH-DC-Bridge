@@ -59,6 +59,19 @@ test('file cards are merged by timestamp and keep their metadata', () => {
   assert.deepEqual(merged[1], { id: 'file-1', name: 'report.txt', size: 12, at: 200, downloadable: true, tooLarge: false, role: 'file' })
 })
 
+test('old image cards return to their own place even when the snapshot has no notices', () => {
+  const merged = JSON.parse(JSON.stringify(merge(
+    [
+      { role: 'assistant', text: 'new answer', at: 900 },
+      { role: 'user', text: 'new question', at: 800 },
+    ],
+    [],
+    [],
+    [{ id: 'old-image', name: 'mockup-chat.png', size: 12, at: 100, downloadable: true, tooLarge: false }],
+  )))
+  assert.deepEqual(merged.map((item) => item.role), ['file', 'user', 'assistant'])
+})
+
 test('file-only snapshots still render without timestamps', () => {
   const merged = JSON.parse(JSON.stringify(merge([], [], [], [{ id: 'file-1', name: 'a.bin', size: 1 }])))
   assert.deepEqual(merged.map((item) => item.role), ['file'])

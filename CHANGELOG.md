@@ -2,6 +2,10 @@
 
 This is a fork of `@soffits/dsh-deltachat-bot` `v0.2.0` (MIT), repackaged as `dsh-deltachat` and named 紫鲸 / Purple Whale. Section `1.2.0` below lists the changes made in this fork (multi-chat shared sessions, the webxdc mini-app v2.x — image/voice upload, voice bubbles, session management, context switch and more); earlier sections are carried over from upstream.
 
+## 1.11.9
+
+- **Mini-app v2.33 — old image cards return to their own place**: chronological merging was only enabled when notices existed, so with no notices an old image file card (now auto-previewed since v2.31) was appended below the newest answer and looked pinned there. File cards, messages and notices now all sort by their timestamps whenever the snapshot has them. Tests: 218 pass.
+
 ## 1.11.8
 
 - **Mini-app v2.32 — fullscreen takes the retry slot**: the last answer's action row is now Copy → Fullscreen → compact usage. The redundant retry button is gone; the fullscreen reader is unchanged (mini-app top bar and composer hidden, floating bottom-right exit). Tests: 217 pass.

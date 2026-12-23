@@ -1232,7 +1232,7 @@
   var STORAGE_KEY = 'dsh-xdc-state';
   var ACK_TIMEOUT_1 = 6000;
   var ACK_TIMEOUT_2 = 6000;
-  var VERSION = 'v2.32';
+  var VERSION = 'v2.33';
   var MAX_UPLOAD_BATCH = 30;  /* Keep in sync with the bot's ACK_LIMIT / upload-batch.js. */
   var MAX_UPLOAD_FILE_CHUNKS = 64;  /* Keep in sync with src/upload-chunks.js. */
   var APP_LANG = 'zh';
@@ -2616,7 +2616,10 @@
     var nts = Array.isArray(noticeTimes) ? noticeTimes : [];
     var fs = Array.isArray(files) ? files : [];
     var out = [];
-    var canSort = msgs.length > 0 && ns.length > 0;
+    // Files and messages both have their own timestamps. Sorting only when a
+    // notice existed used to leave old file cards pinned under the newest
+    // answer whenever there were no notices in the snapshot.
+    var canSort = (msgs.length + ns.length + fs.length) > 1;
     for (var i = 0; i < msgs.length; i++) {
       out.push(msgs[i]);
       if (typeof msgs[i].at !== 'number') canSort = false;
