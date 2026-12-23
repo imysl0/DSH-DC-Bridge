@@ -457,6 +457,38 @@ test('the mini-app new-session action chooses the workspace and preset of the ne
   host.dispose()
 })
 
+test('the mini-app can add an existing directory as a workspace and gets clear path errors', async () => {
+  const { host, chat } = await start()
+  const before = host.services.workspaceRegistry.list()
+  const added = []
+  host.services.workspaceRegistry.list = () => [...before, ...added]
+  host.services.workspaceRegistry.create = async (path) => {
+    const workspace = { id: 'w-new', path, title: 'new', sessionIds: [], attachSession: async () => {} }
+    added.push(workspace)
+    return workspace
+  }
+  const updates = []
+  chat.handlers.sendWebxdcStatusUpdate = async (_account, _msgId, json) => { updates.push(JSON.parse(json).payload) }
+  let serial = 0
+  let payload
+  chat.handlers.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial, payload }])
+  const instId = await chat.handled(chat.addIncoming({ viewType: 'Webxdc', file: 'x.xdc', fileName: 'x.xdc' }))
+
+  payload = { v: 1, id: 'ws-add-1', type: 'workspace-create', path: '/work/new' }
+  serial += 1
+  chat.emit('WebxdcStatusUpdate', 1, { msgId: instId, statusUpdateSerial: serial })
+  await until(() => updates.some((item) => item.type === 'state' && item.acked?.includes('ws-add-1')), 'the workspace add ack', 1_500)
+  assert.deepEqual(added.map((workspace) => workspace.path), ['/work/new'])
+  assert.ok(updates.some((item) => item.workspaces?.some((workspace) => workspace.path === '/work/new')), 'the new workspace appears in the picker')
+
+  payload = { v: 1, id: 'ws-add-bad', type: 'workspace-create', path: 'relative/folder' }
+  serial += 1
+  chat.emit('WebxdcStatusUpdate', 1, { msgId: instId, statusUpdateSerial: serial })
+  await until(() => updates.some((item) => item.notices?.some((text) => text.includes('绝对路径'))), 'a clear absolute-path error', 1_500)
+  assert.equal(added.length, 1, 'an invalid path never creates a workspace')
+  host.dispose()
+})
+
 test('a multi-image mini-app batch becomes one ordered prompt only after every part arrives', async () => {
   const { host, chat } = await start()
   await chat.handled(chat.addIncoming({ text: 'hello' }))

@@ -1232,7 +1232,7 @@
   var STORAGE_KEY = 'dsh-xdc-state';
   var ACK_TIMEOUT_1 = 6000;
   var ACK_TIMEOUT_2 = 6000;
-  var VERSION = 'v2.33';
+  var VERSION = 'v2.34';
   var MAX_UPLOAD_BATCH = 30;  /* Keep in sync with the bot's ACK_LIMIT / upload-batch.js. */
   var MAX_UPLOAD_FILE_CHUNKS = 64;  /* Keep in sync with src/upload-chunks.js. */
   var APP_LANG = 'zh';
@@ -1509,6 +1509,13 @@
     "还没有连上机器人": "Not connected to the bot yet",
     "<div class=\"sheet-section\">工作区</div>": "<div class=\"sheet-section\">Workspace</div>",
     "<div class=\"sheet-empty\">没有可用的工作区</div>": "<div class=\"sheet-empty\">No workspaces available</div>",
+    "添加工作区": "Add workspace",
+    "添加工作区…": "Add workspace…",
+    "<div class=\"sheet-note\">输入电脑上已有目录的绝对路径（例如 D:/code/my-project）。目录不会自动创建。</div>": "<div class=\"sheet-note\">Enter the absolute path of an existing directory on the computer (for example D:/code/my-project). The directory is not created automatically.</div>",
+    "电脑上的绝对路径": "Absolute path on the computer",
+    "请输入目录路径": "Enter a directory path",
+    "正在添加工作区…": "Adding workspace…",
+    "<button class=\"primary-btn\" type=\"button\" data-act=\"ws-add-save\">添加工作区</button></div>": "<button class=\"primary-btn\" type=\"button\" data-act=\"ws-add-save\">Add workspace</button></div>",
     "<div class=\"sheet-section\">模式</div>": "<div class=\"sheet-section\">Mode</div>",
     "<div class=\"sheet-empty\">机器人没有提供模式列表</div>": "<div class=\"sheet-empty\">The bot did not provide a mode list</div>",
     ">开始新会话</button></div>": ">Start new session</button></div>",
@@ -3072,8 +3079,6 @@
     var keep = el.chatMain.scrollTop;
     var html = '';
     var lastRole = null;
-    var lastAssistant = -1;
-    for (var a = 0; a < list.length; a++) if (list[a] && list[a].role === 'assistant') lastAssistant = a;
 
     for (var i = 0; i < list.length; i++) {
       var m = list[i] || {};
@@ -3122,7 +3127,7 @@
         html += '<div class="msg user' + srcClass + groupClass + '"><div class="col">' + bubble + meta + '</div>' + avatar + '</div>';
       } else {
         var actions = '';
-        if (role === 'assistant' && i === lastAssistant && m.id !== undefined) {
+        if (role === 'assistant' && m.id !== undefined) {
           actions = '<div class="msg-actions"><button class="msg-act" type="button" data-msg-copy="' + esc(m.id) + '">' + icon('copy') + T('<span>复制</span></button>') +
             '<button class="msg-act msg-act-full" type="button" data-msg-full="' + esc(m.id) + '">' +
             icon('expand') + T('<span>全屏</span>') + '</button>';
@@ -4054,6 +4059,7 @@
     if (sheet.kind === 'status') return T('状态');
     if (sheet.kind === 'delivery') return T('消息显示');
     if (sheet.kind === 'about') return T('关于');
+    if (sheet.kind === 'new-workspace') return T('添加工作区');
     if (sheet.kind === 'new-session') return T('新建会话');
     if (sheet.kind === 'session-menu') return T('会话操作');
     if (sheet.kind === 'session-rename') return T('重命名会话');
@@ -4604,6 +4610,7 @@
       var wp = w.path || '';
       html += rowOpt('', w.title || wp || (T('工作区 ') + (i + 1)), wp, ' data-act="ns-workspace" data-id="' + esc(wp) + '"', wp === sheet.workspace);
     }
+    html += rowOpt('plus', T('添加工作区…'), '', ' data-act="ns-workspace-add"', false);
     html += T('<div class="sheet-section">模式</div>');
     if (!presets.length) html += T('<div class="sheet-empty">机器人没有提供模式列表</div>');
     for (var j = 0; j < presets.length; j++) {
@@ -4614,10 +4621,19 @@
     return html;
   }
 
+  function newWorkspaceHtml() {
+    var path = sheet && typeof sheet.workspacePath === 'string' ? sheet.workspacePath : '';
+    return T('<div class="sheet-note">输入电脑上已有目录的绝对路径（例如 D:/code/my-project）。目录不会自动创建。</div>') +
+      '<div class="sheet-actions"><input id="workspace-path" class="rename-input" type="text" maxlength="4096" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' +
+      esc(T('电脑上的绝对路径')) + '" value="' + esc(path) + '">' +
+      T('<button class="primary-btn" type="button" data-act="ws-add-save">添加工作区</button></div>');
+  }
+
   function renderSheet() {
     if (!sheet) return;
     el.sheetTitle.textContent = sheetTitle();
-    if (sheet.kind === 'timeline-annotate' && document.activeElement && document.activeElement.id === 'timeline-annotation-text') return;
+    if ((sheet.kind === 'timeline-annotate' && document.activeElement && document.activeElement.id === 'timeline-annotation-text') ||
+        (sheet.kind === 'new-workspace' && document.activeElement && document.activeElement.id === 'workspace-path')) return;
     el.sheetBack.style.visibility = sheet.kind === 'models' || sheet.back ? 'visible' : 'hidden';
     el.sheet.classList.toggle('tall', sheet.kind === 'plugins' || sheet.kind === 'settings' || sheet.kind === 'timeline' || sheet.kind === 'timeline-task' || sheet.kind === 'goal');
     el.sheet.classList.toggle('metric', sheet.kind === 'context-usage' || sheet.kind === 'token-usage' || sheet.kind === 'session-stats');
@@ -4645,6 +4661,7 @@
     else if (sheet.kind === 'status') el.sheetBody.innerHTML = statusHtml();
     else if (sheet.kind === 'delivery') el.sheetBody.innerHTML = deliveryHtml();
     else if (sheet.kind === 'about') el.sheetBody.innerHTML = aboutHtml();
+    else if (sheet.kind === 'new-workspace') el.sheetBody.innerHTML = newWorkspaceHtml();
     else if (sheet.kind === 'new-session') el.sheetBody.innerHTML = newSessionHtml();
     else if (sheet.kind === 'session-menu') el.sheetBody.innerHTML = sessionMenuHtml();
     else if (sheet.kind === 'session-rename') el.sheetBody.innerHTML = sessionRenameHtml();
@@ -4729,6 +4746,24 @@
       return;
     }
     if (act === 'ns-workspace') { sheet.workspace = id; renderSheet(); return; }
+    if (act === 'ns-workspace-add') {
+      openSheet({
+        kind: 'new-workspace',
+        workspacePath: '',
+        back: { kind: 'new-session', workspace: sheet.workspace, preset: sheet.preset },
+      });
+      return;
+    }
+    if (act === 'ws-add-save') {
+      var wsInput = document.getElementById('workspace-path');
+      var wsPath = wsInput ? String(wsInput.value || '').trim() : '';
+      wsPath = wsPath.replace(/^"(.*)"$/u, '$1').trim();
+      if (!wsPath) { showToast(T('请输入目录路径')); return; }
+      post({ v: 1, id: uuid(), type: 'workspace-create', path: wsPath });
+      closeSheet();
+      showToast(T('正在添加工作区…'));
+      return;
+    }
     if (act === 'ns-preset') { sheet.preset = id; renderSheet(); return; }
     if (act === 'ns-start') { post({ v: 1, id: uuid(), type: 'new-session', workspace: sheet.workspace, preset: sheet.preset }); closeSheet(); showToast(T('新会话已准备，发送消息开始')); return; }
     if (act === 'sa-pin' || act === 'sa-unpin' || act === 'sa-archive' || act === 'sa-unarchive') {
@@ -5690,6 +5725,9 @@
       openSheet({ kind: 'model' });
     });
     el.sheetBody.addEventListener('click', onSheetClick);
+    el.sheetBody.addEventListener('input', function (e) {
+      if (sheet && sheet.kind === 'new-workspace' && e.target && e.target.id === 'workspace-path') sheet.workspacePath = e.target.value;
+    });
 
     var chips = document.querySelectorAll('[data-chip]');
     for (var i = 0; i < chips.length; i++) {

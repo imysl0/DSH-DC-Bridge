@@ -32,6 +32,7 @@ function setup({ events = [], records = [], surfaces = {}, usageTurns, agentPres
   const dispatched = []
   const uploaded = []
   const sessionsStarted = []
+  const workspacesAdded = []
   const adminCalls = []
   const contextCalls = []
   const switchCalls = []
@@ -115,6 +116,7 @@ function setup({ events = [], records = [], surfaces = {}, usageTurns, agentPres
     },
     switchSession: async (chatId, request) => { switchCalls.push({ chatId, request }) },
     newSession: async (chatId, choice) => { sessionsStarted.push({ chatId, choice }) },
+    addWorkspace: async (chatId, choice) => { workspacesAdded.push({ chatId, choice }) },
     adminSession: async (chatId, adminAction) => { adminCalls.push({ chatId, action: adminAction }) },
     setContext: async (chatId, payload) => { contextCalls.push({ chatId, payload }) },
     info: () => {},
@@ -126,7 +128,7 @@ function setup({ events = [], records = [], surfaces = {}, usageTurns, agentPres
     realtimeIntervalMs,
   })
   const flush = () => new Promise((resolve) => { setTimeout(resolve, 15) })
-  return { module, sent, realtimeSent, realtimeAdvertisements, dispatched, uploaded, sessionsStarted, adminCalls, contextCalls, switchCalls, realNotices, errors, dc, rpc, dcHandlers, store, flush, stream: (frame) => streamHandler({ agent: { session: { id: 'session-1' } }, frame }) }
+  return { module, sent, realtimeSent, realtimeAdvertisements, dispatched, uploaded, sessionsStarted, workspacesAdded, adminCalls, contextCalls, switchCalls, realNotices, errors, dc, rpc, dcHandlers, store, flush, stream: (frame) => streamHandler({ agent: { session: { id: 'session-1' } }, frame }) }
 }
 
 /** Feed one app action through the registered core event. */
@@ -295,6 +297,23 @@ test('a new-session action carries the picked workspace and preset and is acked'
   assert.deepEqual(t.sessionsStarted[0], { chatId: 11, choice: actionPayload })
   const snapshot = JSON.parse(t.sent[t.sent.length - 1].json).payload
   assert.ok(snapshot.acked.includes('ns-1'))
+})
+
+test('a workspace-create action carries the directory path and is acked', async () => {
+  const t = setup()
+  const read = { payload: undefined, serial: 1 }
+  lastRpc = read
+  t.rpc.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial: read.serial, payload: read.payload }])
+  t.module.start(t.dc, 7)
+  await t.module.onInstance({ chatId: 11, id: 555 })
+  await t.flush()
+
+  const actionPayload = { v: 1, id: 'ws-add-1', type: 'workspace-create', path: 'D:/code/new-project' }
+  action(t.dcHandlers, actionPayload)
+  await t.flush()
+  assert.deepEqual(t.workspacesAdded, [{ chatId: 11, choice: actionPayload }])
+  const snapshot = JSON.parse(t.sent[t.sent.length - 1].json).payload
+  assert.ok(snapshot.acked.includes('ws-add-1'))
 })
 
 test('a switch-session action carries the stable session id and is acked', async () => {

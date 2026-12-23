@@ -2,6 +2,10 @@
 
 This is a fork of `@soffits/dsh-deltachat-bot` `v0.2.0` (MIT), repackaged as `dsh-deltachat` and named 紫鲸 / Purple Whale. Section `1.2.0` below lists the changes made in this fork (multi-chat shared sessions, the webxdc mini-app v2.x — image/voice upload, voice bubbles, session management, context switch and more); earlier sections are carried over from upstream.
 
+## 1.11.10
+
+- **Mini-app v2.34 — action rows on every answer, add workspace from the wizard**: every assistant answer now gets its own Copy → Fullscreen → compact usage row, not only the newest one. The new-session wizard adds "Add workspace…": enter an absolute path to an existing directory on the computer and the bot registers it through DSH's `workspaceRegistry.create`; invalid or relative paths are rejected with a clear notice. Tests: 221 pass.
+
 ## 1.11.9
 
 - **Mini-app v2.33 — old image cards return to their own place**: chronological merging was only enabled when notices existed, so with no notices an old image file card (now auto-previewed since v2.31) was appended below the newest answer and looked pinned there. File cards, messages and notices now all sort by their timestamps whenever the snapshot has them. Tests: 218 pass.

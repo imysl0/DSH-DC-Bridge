@@ -1,7 +1,7 @@
 /** Host runtime: the Delta Chat profile, incoming messages and the wiring of the parts. */
 import { randomUUID } from 'node:crypto'
 import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname, isAbsolute, join } from 'node:path'
 import { parseCommand, runCommand } from './commands.js'
 import { accountsDir, ACCOUNT_ADDRESS_REF, ACCOUNT_PASSWORD_REF, dataDir, name, POST_SOURCE_KIND, RELAYS_ROUTE, REQUEST_PREFIX, RESET_ROUTE, SERVICE_NAME, STATUS_ROUTE } from './constants.js'
 import * as realCore from './core.js'
@@ -627,6 +627,30 @@ export function createBridge(ctx, config, core) {
     store.data.chats[String(chatId)] = { ...record, cwd: workspace.path, ...(presetId === undefined ? {} : { preset: presetId }) }
     await store.save()
     info(`chat ${chatId} prepared a new session in ${workspace.path}${presetId === undefined ? '' : ` with preset ${presetId}`}`)
+  }
+
+  /**
+   * Add an existing directory as a workspace from the mini-app.
+   * @param chatId - chat that asked.
+   * @param choice - `{ path }`: an absolute directory path on the host.
+   */
+  async function addAppWorkspace(chatId, choice) {
+    await storeReady
+    const registry = ctx.get('workspaceRegistry')
+    if (registry === undefined || typeof registry.create !== 'function') throw new Error('当前 DSH 没有工作区服务')
+    let path = typeof choice?.path === 'string' ? choice.path.trim() : ''
+    path = path.replace(/^"(.*)"$/u, '$1').trim()
+    if (path.length === 0) throw new Error('请输入工作区目录的路径')
+    if (path.length > 4096) throw new Error('工作区路径太长（最多 4096 个字符）')
+    if (!isAbsolute(path)) throw new Error('请输入工作区目录的绝对路径')
+    let workspace
+    try {
+      workspace = await registry.create(path)
+    } catch (error) {
+      throw new Error(`无法添加工作区：${messageOf(error)}`)
+    }
+    info(`chat ${chatId} added workspace ${workspace.path}`)
+    return workspace
   }
 
   // ------------------------------------------------------- session admin
@@ -1325,6 +1349,7 @@ export function createBridge(ctx, config, core) {
     dispatchUpload: dispatchAppUpload,
     switchSession: switchAppSession,
     newSession: startAppSession,
+    addWorkspace: addAppWorkspace,
     adminSession,
     setContext,
     info,

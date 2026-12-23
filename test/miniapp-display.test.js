@@ -22,10 +22,12 @@ test('assistant bubbles share a width ceiling, while short replies stay content-
   assert.ok(!/(?:^|;)\s*width\s*:/.test(rule), 'assistant bubbles must not be forced to a fixed width')
 })
 
-test('the latest answer action row shows compact usage and a fullscreen control', () => {
+test('every answer action row shows compact usage and a fullscreen control, not just the latest', () => {
   assert.match(html, /typeof m\.usage === 'string'/)
   assert.match(html, /class="msg-usage"/)
   assert.equal(html.includes('m.usageTitle'), false)
+  assert.equal(html.includes('lastAssistant'), false)
+  assert.match(html, /if \(role === 'assistant' && m\.id !== undefined\)/)
   assert.match(html, /data-msg-full="' \+ esc\(m\.id\)/)
   assert.match(html, /function openMessageView\(id\)/)
   assert.match(html, /messageImagesHtml\(found, 'msg-view-images', 'msg-view-image'\)/)
@@ -45,4 +47,13 @@ test('image file cards auto-fetch and the full-size viewer re-requests the origi
   assert.match(html, /class="file-image-preview"/)
   assert.match(html, /type: 'image-request', imageId: imageId/)
   assert.match(html, /data-image-id="' \+ esc\(img\.id\) \+ '"/)
+})
+
+test('the new-session workspace picker can add an existing host directory', () => {
+  assert.match(html, /data-act="ns-workspace-add"/)
+  assert.match(html, /function newWorkspaceHtml\(\)/)
+  assert.match(html, /id="workspace-path"/)
+  assert.match(html, /if \(act === 'ws-add-save'\)/)
+  assert.match(html, /type: 'workspace-create', path: wsPath/)
+  assert.match(html, /sheet\.workspacePath = e\.target\.value/)
 })

@@ -80,6 +80,8 @@ test('both mini-app language labels and the new switch copy have English strings
     '全屏', '退出', '退出全屏', '正在加载高清图片…',
     '原图加载失败，显示缩略图', '原图加载超时，显示缩略图',
     '当前客户端无法加载原图', '这条消息没有可显示的内容。',
+    '添加工作区', '添加工作区…', '电脑上的绝对路径', '请输入目录路径', '正在添加工作区…',
+    '<div class="sheet-note">输入电脑上已有目录的绝对路径（例如 D:/code/my-project）。目录不会自动创建。</div>',
   ]) assert.equal(typeof map[key], 'string', `missing English string for ${key}`)
   assert.equal(map['简体中文'], 'Simplified Chinese')
   assert.match(map['<div class="sheet-section">语言</div>'], />Language</)

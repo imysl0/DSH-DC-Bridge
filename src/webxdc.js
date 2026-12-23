@@ -416,7 +416,7 @@ async function pluginBundleView(pluginManager) {
  *   `minGapMs` tune the push coalescing (tests pass small values).
  * @returns `{ start, stop, onInstance, schedulePush, pushNow }`.
  */
-export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge, describe, getBusyMessages = () => 'steer', dispatchText, dispatchUpload, switchSession, newSession, adminSession, setContext, info, warn, reportError, messageOf, quietMs = PUSH_QUIET_MS, minGapMs = PUSH_MIN_GAP_MS, realtimeIntervalMs }) {
+export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge, describe, getBusyMessages = () => 'steer', dispatchText, dispatchUpload, switchSession, newSession, addWorkspace, adminSession, setContext, info, warn, reportError, messageOf, quietMs = PUSH_QUIET_MS, minGapMs = PUSH_MIN_GAP_MS, realtimeIntervalMs }) {
   /** chat id → instance message id, restored from the store at start. */
   const instances = new Map()
   /** Action ids already executed, in arrival order. */
@@ -1088,6 +1088,11 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     if (payload.type === 'new-session') {
       if (typeof newSession !== 'function') throw new Error('机器人还不支持在小程序里新建会话（请更新 dsh-deltachat）')
       await newSession(chatId, payload)
+      return
+    }
+    if (payload.type === 'workspace-create') {
+      if (typeof addWorkspace !== 'function') throw new Error('机器人还不支持在小程序里添加工作区（请更新 dsh-deltachat）')
+      await addWorkspace(chatId, payload)
       return
     }
     if (payload.type === 'session-admin') {
