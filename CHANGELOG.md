@@ -2,6 +2,10 @@
 
 This is a fork of `@soffits/dsh-deltachat-bot` `v0.2.0` (MIT), repackaged as `dsh-deltachat` and named 紫鲸 / Purple Whale. Section `1.2.0` below lists the changes made in this fork (multi-chat shared sessions, the webxdc mini-app v2.x — image/voice upload, voice bubbles, session management, context switch and more); earlier sections are carried over from upstream.
 
+## 1.11.3
+
+- **Offline bundle metadata cleanup**: after pruning TypeScript and the type-only packages, packaging now also removes `node_modules/.package-lock.json`. That npm hidden lockfile still named the deleted packages and is not needed at runtime. Tests: 182 pass.
+
 ## 1.11.2
 
 - **Snapshot JSON survives clipped emoji**: `clip()` now drops an incomplete UTF-16 surrogate at the cut, and `snapshotJson()` applies `toWellFormed()` to every string before `JSON.stringify`. All five snapshot shrink steps use it, so a preview boundary or any other lone surrogate cannot make Delta Chat's strict JSON parser reject the whole webxdc state update.

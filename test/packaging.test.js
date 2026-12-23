@@ -12,3 +12,10 @@ test('offline bundles prune TypeScript and the type-only packages installed for 
   )
   assert.match(packaging, /if \(existsSync\(join\(inner, 'node_modules', name\)\)\) throw new Error/)
 })
+
+test('offline bundles drop npm’s hidden lockfile after pruning packages', () => {
+  assert.match(
+    packaging,
+    /rmSync\(join\(inner, 'node_modules', '\.package-lock\.json'\), \{ force: true \}\)/,
+  )
+})

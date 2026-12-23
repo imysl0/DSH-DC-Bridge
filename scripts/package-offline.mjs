@@ -111,6 +111,10 @@ if (existsSync(binDir)) {
     if (/^(?:tsc|tsserver)(?:\.cmd|\.ps1)?$/.test(name)) rmSync(join(binDir, name), { force: true })
   }
 }
+// npm records the packages it installed in a hidden lockfile inside
+// node_modules. Drop it after pruning so the bundle does not carry metadata
+// that names packages no longer present.
+rmSync(join(inner, 'node_modules', '.package-lock.json'), { force: true })
 
 // Keep only the target platform's Delta Chat core package.
 const dcDir = join(inner, 'node_modules', '@deltachat')
