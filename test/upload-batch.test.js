@@ -59,3 +59,15 @@ test('a duplicate batch index is rejected, and submit errors reject every waiter
   await assert.rejects(Promise.all([first, second]), /boom/)
   queue.dispose()
 })
+
+test('a batch can mix a generic file with images', async () => {
+  const submitted = []
+  const queue = createUploadBatchQueue({ timeoutMs: 1_000, submit: async (batch) => { submitted.push(batch) } })
+  const file = { ...part(1, 'report.pdf'), kind: 'file', mime: 'application/pdf' }
+  await Promise.all([
+    queue.add(10, part(0, 'shot.jpg'), 'action-1'),
+    queue.add(10, file, 'action-2'),
+  ])
+  assert.deepEqual(submitted[0].uploads.map((upload) => upload.kind), ['image', 'file'])
+  queue.dispose()
+})

@@ -97,7 +97,7 @@ export function createUploadBatchQueue({ submit, onTimeout, timeoutMs = UPLOAD_B
     if (!Number.isSafeInteger(upload.index) || upload.index < 0 || upload.index >= upload.total) {
       throw new Error('无效的附件批次序号')
     }
-    if (upload.kind !== 'image' && upload.kind !== 'voice') throw new Error('无效的附件类型')
+    if (upload.kind !== 'image' && upload.kind !== 'voice' && upload.kind !== 'file') throw new Error('无效的附件类型')
     const key = keyOf(chatId, upload.batchId)
     let batch = batches.get(key)
     if (batch === undefined) {

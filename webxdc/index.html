@@ -883,7 +883,7 @@
   .staged-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .9; }
   .staged-remove { width: 18px; height: 18px; border: 0; border-radius: 50%; background: rgba(8, 10, 16, .75); color: #fff; display: inline-flex; align-items: center; justify-content: center; padding: 0; font-size: 13px; line-height: 1; }
   .staged-thumb .staged-remove { position: absolute; top: 3px; right: 3px; }
-  .staged-audio { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 7px; border: 1px solid var(--border); border-radius: 13px; background: var(--chip-bg); }
+  .staged-audio, .staged-file { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 7px; border: 1px solid var(--border); border-radius: 13px; background: var(--chip-bg); }
   .staged-aico { width: 30px; height: 30px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: var(--primary); background: rgba(79, 140, 255, .13); }
   .staged-aico .ic { width: 17px; height: 17px; }
   .staged-ameta { flex: 1; min-width: 0; }
@@ -892,7 +892,7 @@
   .staged-aprog { height: 3px; border-radius: 99px; background: var(--border); overflow: hidden; margin-top: 4px; }
   .staged-aprog i { display: block; height: 100%; background: var(--primary); border-radius: inherit; }
   .staged-apct { color: var(--muted); font-size: 10px; white-space: nowrap; flex: none; }
-  .staged-audio .staged-remove { flex: none; background: transparent; color: var(--muted); }
+  .staged-audio .staged-remove, .staged-file .staged-remove { flex: none; background: transparent; color: var(--muted); }
 
   #sessions-view { inset: 0 auto 0 0; width: 86%; max-width: 340px; z-index: 31; border-right: 1px solid var(--border); box-shadow: 8px 0 28px rgba(0, 0, 0, .24); }
   #drawer-mask { position: absolute; inset: 0; z-index: 30; background: rgba(0, 0, 0, .5); }
@@ -1116,6 +1116,7 @@
     </div>
     <input id="file-image" type="file" accept="image/*" multiple hidden />
     <input id="file-audio" type="file" accept="audio/*" hidden />
+    <input id="file-any" type="file" multiple hidden />
   </footer>
 
   <div id="drawer-mask" hidden></div>
@@ -1160,8 +1161,9 @@
   var STORAGE_KEY = 'dsh-xdc-state';
   var ACK_TIMEOUT_1 = 6000;
   var ACK_TIMEOUT_2 = 6000;
-  var VERSION = 'v2.26';
+  var VERSION = 'v2.27';
   var MAX_UPLOAD_BATCH = 30;  /* Keep in sync with the bot's ACK_LIMIT / upload-batch.js. */
+  var MAX_UPLOAD_FILE_CHUNKS = 64;  /* Keep in sync with src/upload-chunks.js. */
   var APP_LANG = 'zh';
   /* English UI strings; keys are the Chinese source literals. */
   var I18N_EN = {
@@ -1187,6 +1189,7 @@
     " · 可能有误": " · May contain errors",
     "我": "Me",
     "图片": "Image",
+    "文件": "File",
     "<div class=\"msg-image-note\">还有 ": "<div class=\"msg-image-note\">More images not loaded: ",
     " 张图片未加载</div>": "</div>",
     "<div class=\"meta\">⏳ 发送中</div>": "<div class=\"meta\">⏳ Sending</div>",
@@ -1218,6 +1221,7 @@
     "发送中…": "Sending…",
     "待发送": "Ready to send",
     "\" aria-label=\"移除图片\">×</button></div>": "\" aria-label=\"Remove image\">×</button></div>",
+    "\" aria-label=\"移除文件\">×</button></div>": "\" aria-label=\"Remove file\">×</button></div>",
     "语音": "Voice",
     "<div class=\"staged-ameta\"><div class=\"staged-atitle\"><span>语音</span><span>": "<div class=\"staged-ameta\"><div class=\"staged-atitle\"><span>Voice</span><span>",
     "\" aria-label=\"移除语音\">×</button></div>": "\" aria-label=\"Remove voice\">×</button></div>",
@@ -1265,6 +1269,8 @@
     "发送图片": "Send image",
     "发送图片（可多选）": "Send images (multiple)",
     "一次可选择多张图片": "Choose several images at once",
+    "发送文件": "Send file",
+    "一次可选择多个文件": "Choose several files at once",
     "录音": "Record voice",
     "发送语音消息；电脑端可改选音频文件": "Send a voice message; choose an audio file on desktop instead",
     "未设置": "Not set",
@@ -1453,20 +1459,27 @@
     "一次最多发送 30 个附件，请分几次发送。": "You can send up to 30 attachments at a time; please send them in smaller groups.",
     "KB，上限 ": "KB, limit ",
     "KB），换一张/短一点再试": "KB). Try a different image or a shorter recording",
+    "KB），换一个小一点的文件再试": "KB). Try a smaller file",
     "语音已发出，等待机器人接收…": "Voice message sent. Waiting for the bot to receive it…",
     "图片已发出，等待机器人接收…": "Image sent. Waiting for the bot to receive it…",
+    "文件已发出，等待机器人接收…": "File sent. Waiting for the bot to receive it…",
     "图片无法读取": "Could not read the image",
     "压缩失败": "Compression failed",
     "图片是空的": "The image is empty",
+    "文件是空的": "The file is empty",
     "图片较大，正在压缩…": "Image is large. Compressing…",
     "图片太大，压缩后仍然超过 webxdc 上限": "The image is too large; it still exceeds the webxdc limit after compression",
     "图片已加入附件，点发送键发送": "Image attached. Tap the send button to send it",
     "已选择多张图片，点发送键发送": "Multiple images attached. Tap the send button to send them",
     "部分图片已加入附件，点发送键发送": "Some images were attached. Tap the send button to send them",
     "图片发送失败：": "Failed to send image: ",
+    "文件发送失败：": "Failed to send file: ",
     "音频文件太大（": "Audio file too large (",
     "KB）：换一个短一点的录音": "KB). Choose a shorter recording",
     "语音已加入附件，点发送键发送": "Voice message attached. Tap the send button to send it",
+    "文件已加入附件，点发送键发送": "File attached. Tap the send button to send it",
+    "已选择多个文件，点发送键发送": "Multiple files attached. Tap the send button to send them",
+    "部分文件已加入附件，点发送键发送": "Some files were attached. Tap the send button to send them",
     "发送音频文件失败：": "Failed to send audio file: ",
     "这个环境不支持录音": "Recording is not supported in this environment",
     "无法开始录音：": "Could not start recording: ",
@@ -1687,6 +1700,7 @@
     "archive-off": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><mask id=\"dsw-icon-archive-off-outline-regular-mask\" maskUnits=\"userSpaceOnUse\" x=\"0\" y=\"0\" width=\"16\" height=\"16\"><rect x=\"0\" y=\"0\" width=\"16\" height=\"16\" fill=\"white\" stroke=\"none\"></rect><path d=\"m2.2 1.3 11.6 12.8\" stroke=\"black\" stroke-width=\"4\"></path></mask><g mask=\"url(#dsw-icon-archive-off-outline-regular-mask)\"><rect x=\"1.9\" y=\"2.1\" width=\"12.2\" height=\"3.4\" rx=\"1.1\"></rect><path d=\"M2.95 5.7v4.8a2.9 2.9 0 0 0 2.9 2.9h4.3a2.9 2.9 0 0 0 2.9-2.9V5.7\"></path></g><path d=\"m2.2 1.3 11.6 12.8\"></path></svg>",
     "ellipsis": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\"><path d=\"M3 9C3.55228 9 4 8.55228 4 8C4 7.44772 3.55228 7 3 7C2.44772 7 2 7.44772 2 8C2 8.55228 2.44772 9 3 9Z\" fill=\"currentColor\"></path><path d=\"M8 9C8.55228 9 9 8.55228 9 8C9 7.44772 8.55228 7 8 7C7.44772 7 7 7.44772 7 8C7 8.55228 7.44772 9 8 9Z\" fill=\"currentColor\"></path><path d=\"M13 9C13.5523 9 14 8.55228 14 8C14 7.44772 13.5523 7 13 7C12.4477 7 12 7.44772 12 8C12 8.55228 12.4477 9 13 9Z\" fill=\"currentColor\"></path></svg>",
     "context-injection": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\"><path vector-effect=\"non-scaling-stroke\" d=\"M5 2.5H3.5C3.23478 2.5 2.98043 2.60536 2.79289 2.79289C2.60536 2.98043 2.5 3.23478 2.5 3.5V13.5C2.5 13.7652 2.60536 14.0196 2.79289 14.2071C2.98043 14.3946 3.23478 14.5 3.5 14.5H12.5C12.7652 14.5 13.0196 14.3946 13.2071 14.2071C13.3946 14.0196 13.5 13.7652 13.5 13.5V3.5C13.5 3.23478 13.3946 2.98043 13.2071 2.79289C13.0196 2.60536 12.7652 2.5 12.5 2.5H11\" stroke=\"currentColor\"></path><path vector-effect=\"non-scaling-stroke\" d=\"M8 0.5V7.5\" stroke=\"currentColor\"></path><path vector-effect=\"non-scaling-stroke\" d=\"M5.5 5L8 7.5L10.5 5\" stroke=\"currentColor\"></path><path vector-effect=\"non-scaling-stroke\" d=\"M5.5 11H10.5\" stroke=\"currentColor\"></path></svg>",
+    "file": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path vector-effect=\"non-scaling-stroke\" d=\"M4 1.75h4.9l3.1 3.1v9.4H4z\"></path><path vector-effect=\"non-scaling-stroke\" d=\"M8.9 1.75v3.1H12\"></path><path d=\"M6 8h4M6 10.5h4\"></path></svg>",
   };
 
   var processedSeq = -1;
@@ -1775,6 +1789,7 @@
     mic: document.getElementById('btn-mic'),
     fileImage: document.getElementById('file-image'),
     fileAudio: document.getElementById('file-audio'),
+    fileAny: document.getElementById('file-any'),
     recbar: document.getElementById('recbar'),
     recTime: document.getElementById('rec-time'),
     recCancel: document.getElementById('btn-rec-cancel'),
@@ -3163,11 +3178,26 @@
       : T('输入消息…'));
   }
 
+  function fileSizeText(bytes) {
+    var n = Number(bytes);
+    if (!isFinite(n) || n < 0) return '';
+    if (n < 1024) return Math.round(n) + ' B';
+    if (n < 1024 * 1024) return Math.max(1, Math.round(n / 1024)) + ' KB';
+    return (Math.round(n / 1024 / 1024 * 10) / 10) + ' MB';
+  }
+
   function stagedHtml(item) {
     var state = item.status === 'sending' ? T('发送中…') : T('待发送');
     if (item.kind === 'image') {
       return '<div class="staged-thumb" title="' + esc(item.name || T('图片')) + '"><img src="data:' + esc(item.mime) + ';base64,' + esc(item.data) + '" alt="' + esc(item.name || T('图片')) + '">' +
         '<button class="staged-remove" type="button" data-remove-staged="' + esc(item.id) + T('" aria-label="移除图片">×</button></div>');
+    }
+    if (item.kind === 'file') {
+      return '<div class="staged-file" title="' + esc(item.name || T('文件')) + '">' +
+        '<span class="staged-aico">' + icon('file') + '</span>' +
+        '<div class="staged-ameta"><div class="staged-atitle"><span>' + esc(item.name || T('文件')) + '</span><span>' + esc(fileSizeText(item.size)) + '</span></div></div>' +
+        '<span class="staged-apct">' + esc(state) + '</span>' +
+        '<button class="staged-remove" type="button" data-remove-staged="' + esc(item.id) + T('" aria-label="移除文件">×</button></div>');
     }
     var dur = item.seconds ? Math.floor(item.seconds / 60) + ':' + String(item.seconds % 60).padStart(2, '0') : T('语音');
     return '<div class="staged-audio" title="' + esc(item.name || T('语音')) + '">' +
@@ -3460,6 +3490,7 @@
     var html = '';
     html += T('<div class="sheet-section">添加</div>');
     html += rowOpt('paperclip', T('发送图片'), T('一次可选择多张图片'), ' data-act="attach-image"', false);
+    html += rowOpt('file', T('发送文件'), T('一次可选择多个文件'), ' data-act="attach-file"', false);
     html += rowOpt('microphone', T('录音'), T('发送语音消息；电脑端可改选音频文件'), ' data-act="record-voice"', false);
     html += rowOpt('agent-preset', T('目标'), goal ? goal.objective : T('未设置'), ' data-act="goal"', !!goal);
     if (!caps || caps.plan !== false) {
@@ -4056,6 +4087,7 @@
     }
     if (act === 'sessions') { closeSheet(); openSessions(); return; }
     if (act === 'attach-image') { closeSheet(); pickImage(); return; }
+    if (act === 'attach-file') { closeSheet(); pickFile(); return; }
     if (act === 'record-voice') { closeSheet(); toggleRecording(); return; }
     if (act === 'ctxtoggle') { openContextSheet(); return; }
     if (act === 'help') { closeSheet(); sendCommand('help', ''); return; }
@@ -4480,24 +4512,83 @@
     });
   }
 
-  /** 上传走 webxdc update：base64 数据在 payload 里，大小必须低于 sendUpdateMaxSize。 */
-  function sendUpload(kind, name, mime, base64, extra, actionId, checkOnly) {
-    var payload = { v: 1, id: actionId || uuid(), type: 'upload', kind: kind, name: name, mime: mime, data: base64 };
+  function buildUploadPayload(kind, name, mime, base64, extra, id) {
+    var payload = { v: 1, id: id, type: 'upload', kind: kind, name: name, mime: mime, data: base64 };
     if (extra) for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k)) payload[k] = extra[k];
-    var size = JSON.stringify({ payload: payload }).length;
-    var limit = uploadLimit();
-    if (size > limit - 512) {
-      showToast(T('文件太大（') + Math.round(size / 1024) + T('KB，上限 ') + Math.round(limit / 1024) + T('KB），换一张/短一点再试'));
+    return payload;
+  }
+
+  function uploadPayloadSize(payload) {
+    return JSON.stringify({ payload: payload }).length;
+  }
+
+  function maxChunkedFileBytes() {
+    return Math.floor((uploadLimit() - 512) * 0.75 * MAX_UPLOAD_FILE_CHUNKS);
+  }
+
+  function showUploadTooLarge(kind, size, limit) {
+    var tail = kind === 'file' ? T('KB），换一个小一点的文件再试') : T('KB），换一张/短一点再试');
+    showToast(T('文件太大（') + Math.round(size / 1024) + T('KB，上限 ') + Math.round(limit / 1024) + tail);
+  }
+
+  /**
+   * 上传走 webxdc update：base64 数据在 payload 里，大小必须低于 sendUpdateMaxSize。
+   * 普通文件超过一条 update 的上限时按 4 字符对齐拆成分片，同一动作 id 等整份到达后一起确认。
+   */
+  function sendUpload(kind, name, mime, base64, extra, actionId, checkOnly) {
+    var id = actionId || uuid();
+    var limit = uploadLimit() - 512;
+    var payload = buildUploadPayload(kind, name, mime, base64, extra, id);
+    if (uploadPayloadSize(payload) <= limit) {
+      if (checkOnly) return true;
+      post(payload);
+      showToast(kind === 'voice' ? T('语音已发出，等待机器人接收…')
+        : kind === 'file' ? T('文件已发出，等待机器人接收…') : T('图片已发出，等待机器人接收…'));
+      return true;
+    }
+    if (kind !== 'file') {
+      showUploadTooLarge(kind, uploadPayloadSize(payload), limit);
       return false;
     }
+    var probe = buildUploadPayload(kind, name, mime, '', extra, id);
+    probe.chunkIndex = 0;
+    probe.chunkTotal = 9999;
+    var overhead = uploadPayloadSize(probe);
+    var chunkChars = Math.floor((limit - overhead) / 4) * 4;
+    var total = chunkChars >= 4 ? Math.ceil(base64.length / chunkChars) : Infinity;
+    if (total > MAX_UPLOAD_FILE_CHUNKS) {
+      showUploadTooLarge('file', base64.length * 0.75, maxChunkedFileBytes());
+      return false;
+    }
+    var chunks = [];
+    for (var i = 0; i < total; i++) {
+      var chunkExtra = {};
+      if (extra) for (var k in extra) {
+        if (!Object.prototype.hasOwnProperty.call(extra, k)) continue;
+        if (i > 0 && k === 'text') continue;
+        chunkExtra[k] = extra[k];
+      }
+      var chunk = buildUploadPayload(kind, name, mime, base64.slice(i * chunkChars, (i + 1) * chunkChars), chunkExtra, id);
+      chunk.chunkIndex = i;
+      chunk.chunkTotal = total;
+      if (uploadPayloadSize(chunk) > limit) {
+        showUploadTooLarge('file', base64.length * 0.75, maxChunkedFileBytes());
+        return false;
+      }
+      chunks.push(chunk);
+    }
     if (checkOnly) return true;
-    post(payload);
-    showToast(kind === 'voice' ? T('语音已发出，等待机器人接收…') : T('图片已发出，等待机器人接收…'));
+    for (var j = 0; j < chunks.length; j++) post(chunks[j]);
+    showToast(T('文件已发出，等待机器人接收…'));
     return true;
   }
 
   function pickImage() {
     if (el.fileImage) el.fileImage.click();
+  }
+
+  function pickFile() {
+    if (el.fileAny) el.fileAny.click();
   }
 
   function imageFromFile(file) {
@@ -4588,6 +4679,44 @@
     if (added > 0) {
       showToast(failed > 0 ? T('部分图片已加入附件，点发送键发送')
         : added > 1 ? T('已选择多张图片，点发送键发送') : T('图片已加入附件，点发送键发送'));
+    }
+  }
+
+  async function addGenericFile(file) {
+    try {
+      if (!file || !file.size) { showToast(T('文件是空的')); return false; }
+      var capacity = maxChunkedFileBytes();
+      if (file.size > capacity) {
+        showUploadTooLarge('file', file.size, capacity);
+        return false;
+      }
+      var base64 = await blobToBase64(file);
+      var mime = String(file.type || '').toLowerCase() || 'application/octet-stream';
+      staged.push({ id: uuid(), kind: 'file', name: file.name || T('文件'), mime: mime, data: base64, size: file.size, status: 'ready' });
+      renderStaged();
+      updateSendState();
+      return true;
+    } catch (error) {
+      showToast(T('文件发送失败：') + (error && error.message ? error.message : String(error)));
+      return false;
+    }
+  }
+
+  async function onFilePicked(event) {
+    var picked = event.target.files || [];
+    var files = [];
+    for (var i = 0; i < picked.length; i++) files.push(picked[i]);
+    try { event.target.value = ''; } catch (e) { /* 忽略 */ }
+    if (!files.length) return;
+    var added = 0;
+    var failed = 0;
+    for (var j = 0; j < files.length; j++) {
+      if (await addGenericFile(files[j])) added += 1;
+      else failed += 1;
+    }
+    if (added > 0) {
+      showToast(failed > 0 ? T('部分文件已加入附件，点发送键发送')
+        : added > 1 ? T('已选择多个文件，点发送键发送') : T('文件已加入附件，点发送键发送'));
     }
   }
 
@@ -4857,6 +4986,7 @@
     el.attach.addEventListener('click', pickImage);
     el.fileImage.addEventListener('change', onImagePicked);
     el.fileAudio.addEventListener('change', onAudioPicked);
+    el.fileAny.addEventListener('change', onFilePicked);
     el.mic.addEventListener('click', toggleRecording);
     el.recCancel.addEventListener('click', cancelRecording);
     el.newMsg.addEventListener('click', jumpBottom);

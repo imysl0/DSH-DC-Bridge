@@ -576,6 +576,15 @@ window.__ModuleLoader__.load({
             : 'auto'
           const [modeChoice, setModeChoice] = React.useState(null)
           const mode = modeChoice ?? configuredMode
+          // Choosing "manual" in the radio and then saving the credentials
+          // should finish setup in one go, even if "save mode" was skipped.
+          const saveManualCredentials = async () => {
+            if (!(await bot.saveCredentials())) return
+            const value = bot.config?.value
+            if (value?.accountMode !== 'manual' || value?.setupDone !== true) {
+              await bot.saveConfig({ accountMode: 'manual', setupDone: true })
+            }
+          }
           const allowed = Array.isArray(config?.value?.allowedUsers) ? config.value.allowedUsers : []
           const pending = Array.isArray(status?.pending) ? status.pending : []
           const stateKey = status === null
@@ -893,7 +902,7 @@ window.__ModuleLoader__.load({
                     onChange: (event) => setDraft((current) => ({ ...current, password: event.target.value })),
                   })),
                 h('div', { style: css.row },
-                  h('button', { style: css.primary, disabled: busy || (draft.address.trim().length === 0 && draft.password.length === 0), onClick: () => void bot.saveCredentials() }, t('saveCredentials'))))
+                  h('button', { style: css.primary, disabled: busy || (draft.address.trim().length === 0 && draft.password.length === 0), onClick: () => void saveManualCredentials() }, t('saveCredentials'))))
               : null,
 
             // ---- optional custom servers (manual accounts) ----

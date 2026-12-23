@@ -243,6 +243,37 @@ test('a multi-image mini-app batch becomes one ordered prompt only after every p
   host.dispose()
 })
 
+test('a chunked file from the mini-app is reassembled into one file prompt', async () => {
+  const { host, chat } = await start()
+  await chat.handled(chat.addIncoming({ text: 'hello' }))
+  const agent = host.agents.get(host.prompts[0].sessionId)
+  const instId = await chat.handled(chat.addIncoming({ viewType: 'Webxdc', file: 'x.xdc', fileName: 'x.xdc' }))
+  const chunk = (serial, index, data, extra = {}) => ({
+    serial,
+    payload: {
+      v: 1, id: 'file-1', type: 'upload', kind: 'file', name: 'notes.txt', mime: 'text/plain',
+      data, chunkIndex: index, chunkTotal: 2, ...extra,
+    },
+  })
+  const updates = [
+    chunk(1, 1, 'bG8='),
+    chunk(2, 0, 'aGVs', { text: 'please read' }),
+  ]
+  chat.handlers.getWebxdcStatusUpdates = async () => JSON.stringify(updates)
+
+  chat.emit('WebxdcStatusUpdate', 1, { msgId: instId, statusUpdateSerial: 1 })
+  await settle(120)
+  assert.equal(host.prompts.length, 1, 'the first chunk is held while the other chunk is missing')
+
+  chat.emit('WebxdcStatusUpdate', 1, { msgId: instId, statusUpdateSerial: 2 })
+  await until(() => agent.received.length + agent.steered.length === 1, 'one reassembled file prompt', 1_000)
+  const message = agent.received[0] ?? agent.steered[0]
+  assert.equal(message.source.rpcId, 'deltachat:10:xdc:file-1')
+  assert.equal(message.content.find((block) => block.type === 'text')?.text, '[File "notes.txt" from the DSH mini-app]\nplease read')
+  assert.deepEqual(message.content.filter((block) => block.type === 'file').map((block) => block.attachment.id), ['file-notes.txt'])
+  host.dispose()
+})
+
 test('/fork opens a group with the allowed members, bound to the forked session', async () => {
   const { host, chat } = await start()
   await chat.handled(chat.addIncoming({ text: 'hello' }))

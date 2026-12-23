@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFile } from 'node:fs/promises'
 import vm from 'node:vm'
+import { MAX_UPLOAD_FILE_CHUNKS } from '../src/upload-chunks.js'
 
 const html = await readFile(new URL('../webxdc/index.html', import.meta.url), 'utf8')
 const start = html.indexOf('  function sendStagedItems(')
@@ -154,4 +155,118 @@ test('one failed image does not prevent the other selected images from being sta
 
   assert.deepEqual(Array.from(staged, (item) => item.name), ['first.jpg', 'third.jpg'])
   assert.deepEqual(Array.from(toasts), ['图片发送失败：boom', '部分图片已加入附件，点发送键发送'])
+})
+
+const uploadStart = html.indexOf('  function buildUploadPayload(')
+const uploadEnd = html.indexOf('  function pickImage() {', uploadStart)
+assert.ok(uploadStart > 0 && uploadEnd > uploadStart, 'the upload sender exists')
+const uploadCode = html.slice(uploadStart, uploadEnd)
+
+function uploadPage(limit) {
+  const posted = []
+  const toasts = []
+  const sandbox = {
+    T: (text) => text,
+    showToast: (text) => toasts.push(text),
+    post: (payload) => posted.push(payload),
+    uuid: () => 'fallback-id',
+    uploadLimit: () => limit,
+    MAX_UPLOAD_FILE_CHUNKS,
+  }
+  vm.createContext(sandbox)
+  vm.runInContext(uploadCode + '\nthis.sendUpload = sendUpload', sandbox)
+  return { sandbox, posted, toasts }
+}
+
+test('the client chunk limit matches the host collector', () => {
+  const match = /var MAX_UPLOAD_FILE_CHUNKS = (\d+);/.exec(html)
+  assert.ok(match)
+  assert.equal(Number(match[1]), MAX_UPLOAD_FILE_CHUNKS)
+})
+
+test('a small file stays one upload action', () => {
+  const { sandbox, posted, toasts } = uploadPage(100_000)
+  assert.equal(sandbox.sendUpload('file', 'notes.md', 'text/markdown', 'aGVsbG8=', undefined, 'file-1', false), true)
+  assert.equal(posted.length, 1)
+  assert.equal(posted[0].kind, 'file')
+  assert.equal(posted[0].id, 'file-1')
+  assert.equal(posted[0].chunkTotal, undefined)
+  assert.deepEqual(Array.from(toasts), ['文件已发出，等待机器人接收…'])
+})
+
+test('an oversized file is split into ordered chunks sharing one action id', () => {
+  const original = Buffer.from('x'.repeat(40_000)).toString('base64')
+  const { sandbox, posted, toasts } = uploadPage(20_000)
+  const extra = { text: 'read this', batchId: 'batch-1', index: 0, total: 1 }
+
+  assert.equal(sandbox.sendUpload('file', 'big.bin', 'application/octet-stream', original, extra, 'file-big', true), true)
+  assert.equal(posted.length, 0, 'the size preflight sends nothing')
+  assert.equal(sandbox.sendUpload('file', 'big.bin', 'application/octet-stream', original, extra, 'file-big', false), true)
+
+  assert.ok(posted.length > 1)
+  assert.equal(posted.every((payload) => payload.id === 'file-big'), true)
+  assert.deepEqual(Array.from(posted, (payload) => payload.chunkIndex), Array.from({ length: posted.length }, (_, index) => index))
+  assert.equal(posted.every((payload) => payload.chunkTotal === posted.length), true)
+  assert.equal(posted.map((payload) => payload.data).join(''), original)
+  assert.equal(posted[0].text, 'read this')
+  assert.equal(posted.slice(1).every((payload) => !Object.hasOwn(payload, 'text')), true)
+  assert.equal(posted.every((payload) => payload.batchId === 'batch-1' && payload.index === 0 && payload.total === 1), true)
+  assert.equal(posted.every((payload) => JSON.stringify({ payload }).length <= 20_000 - 512), true)
+  assert.deepEqual(Array.from(toasts), ['文件已发出，等待机器人接收…'])
+})
+
+test('an oversized image is still rejected instead of being split', () => {
+  const { sandbox, posted, toasts } = uploadPage(2_000)
+  assert.equal(sandbox.sendUpload('image', 'huge.png', 'image/png', 'a'.repeat(3_000), undefined, 'img-huge', false), false)
+  assert.equal(posted.length, 0)
+  assert.match(toasts[0], /^文件太大（/)
+})
+
+const filePickerStart = html.indexOf('  async function addGenericFile(')
+const filePickerEnd = html.indexOf('  /** Duration of an audio file', filePickerStart)
+assert.ok(filePickerStart > 0 && filePickerEnd > filePickerStart, 'the file picker handlers exist')
+const filePicker = html.slice(filePickerStart, filePickerEnd)
+
+function filePickerPage() {
+  const staged = []
+  const toasts = []
+  const counts = { renders: 0, updates: 0 }
+  const sandbox = {
+    staged, toasts,
+    T: (text) => text,
+    showToast: (text) => toasts.push(text),
+    uuid: () => `file-${staged.length + 1}`,
+    maxChunkedFileBytes: () => 1_000_000,
+    showUploadTooLarge: (kind, size, limit) => toasts.push(`文件太大（${size}/${limit}）`),
+    blobToBase64: async (file) => `base64:${file.name}`,
+    renderStaged: () => { counts.renders += 1 },
+    updateSendState: () => { counts.updates += 1 },
+  }
+  vm.createContext(sandbox)
+  vm.runInContext(filePicker + '\nthis.addGenericFile = addGenericFile;this.onFilePicked = onFilePicked', sandbox)
+  return { sandbox, staged, toasts, counts }
+}
+
+test('the file picker stages readable files in order and rejects an oversized one', async () => {
+  const { sandbox, staged, toasts, counts } = filePickerPage()
+  const target = {
+    files: [
+      { name: 'notes.md', type: 'text/markdown', size: 5 },
+      { name: 'huge.bin', type: '', size: 1_000_001 },
+      { name: 'report.pdf', type: 'application/pdf', size: 12 },
+    ],
+    value: 'picked',
+  }
+  await sandbox.onFilePicked({ target })
+  assert.deepEqual(Array.from(staged, (item) => item.name), ['notes.md', 'report.pdf'])
+  assert.deepEqual(Array.from(staged, (item) => item.kind), ['file', 'file'])
+  assert.deepEqual(Array.from(staged, (item) => item.size), [5, 12])
+  assert.equal(staged[0].data, 'base64:notes.md')
+  assert.equal(staged[1].mime, 'application/pdf')
+  assert.equal(staged[0].status, 'ready')
+  assert.equal(target.value, '')
+  assert.equal(counts.renders, 2)
+  assert.equal(counts.updates, 2)
+  assert.match(toasts[0], /^文件太大（/)
+  assert.equal(toasts[1], '部分文件已加入附件，点发送键发送')
 })

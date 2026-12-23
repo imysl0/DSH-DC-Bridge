@@ -49,3 +49,11 @@ test('stored manual credentials repair a stale setupDone flag', () => {
   assert.match(source, /const manualCredentials = credInfo\[ADDRESS_REF\]\?\.configured === true && credInfo\[PASSWORD_REF\]\?\.configured === true/)
   assert.match(source, /if \(!manualCredentials\) return[\s\S]{0,200}void saveConfig\(\{ setupDone: true \}\)/)
 })
+
+test('saving credentials after choosing manual mode commits manual mode and setupDone together', () => {
+  assert.match(
+    source,
+    /const saveManualCredentials = async \(\) => \{[\s\S]{0,500}?if \(value\?\.accountMode !== 'manual' \|\| value\?\.setupDone !== true\) \{[\s\S]{0,200}?saveConfig\(\{ accountMode: 'manual', setupDone: true \}\)/,
+  )
+  assert.match(source, /onClick: \(\) => void saveManualCredentials\(\)/)
+})

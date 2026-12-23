@@ -101,19 +101,21 @@ export async function composePrompt(msg, options) {
 }
 
 /**
- * Build the prompt of a file uploaded from the mini-app: an image or a voice
- * recording. Its bytes arrive base64-encoded inside a webxdc update.
+ * Build the prompt of an attachment uploaded from the mini-app: an image, a
+ * voice recording or a generic file. Its bytes arrive base64-encoded inside
+ * one or more webxdc updates.
  * @param upload - `{ kind, name, mime, data, seconds?, text? }`.
  * @param options - `{ attachments, voice, signal, warn }` (like composePrompt's).
  * @returns `{ text, attachments }`.
  */
 export async function composeUpload(upload, options) {
   const { attachments: store, voice, signal, warn } = options
-  const kind = upload?.kind === 'voice' ? 'voice' : upload?.kind === 'image' ? 'image' : undefined
+  const kind = upload?.kind === 'voice' ? 'voice' : upload?.kind === 'image' ? 'image' : upload?.kind === 'file' ? 'file' : undefined
   if (kind === undefined) throw new Error(`unsupported upload kind ${upload?.kind}`)
   const data = Buffer.from(String(upload?.data ?? ''), 'base64')
   if (data.length === 0) throw new Error('the upload is empty')
-  const name = String(upload.name ?? '').trim() || (kind === 'image' ? 'image.jpg' : 'voice.webm')
+  if (kind === 'file' && data.length > MAX_FILE_BYTES) throw new Error('the uploaded file is too large')
+  const name = String(upload.name ?? '').trim() || (kind === 'image' ? 'image.jpg' : kind === 'voice' ? 'voice.webm' : 'file')
   const mime = String(upload.mime ?? '').toLowerCase()
   const lines = []
   const blocks = []
@@ -139,7 +141,7 @@ export async function composeUpload(upload, options) {
       await rm(dir, { recursive: true, force: true }).catch(() => {})
     }
     if (store !== undefined) blocks.push({ type: 'file', attachment: await store.saveFile({ data, name }) })
-  } else {
+  } else if (kind === 'image') {
     lines.push(`[Picture "${name}" from the DSH mini-app]`)
     if (store !== undefined) {
       let block
@@ -153,6 +155,9 @@ export async function composeUpload(upload, options) {
       block ??= { type: 'file', attachment: await store.saveFile({ data, name }) }
       blocks.push(block)
     }
+  } else {
+    lines.push(`[File "${name}" from the DSH mini-app]`)
+    if (store !== undefined) blocks.push({ type: 'file', attachment: await store.saveFile({ data, name }) })
   }
   const caption = String(upload.text ?? '').trim()
   if (caption.length > 0) lines.push(caption)
@@ -172,7 +177,9 @@ export async function composeUpload(upload, options) {
 export async function composeUploadBatch(uploads, options, caption = '') {
   if (!Array.isArray(uploads) || uploads.length === 0) throw new Error('the upload batch is empty')
   const imageTotal = uploads.reduce((count, upload) => count + (upload?.kind === 'image' ? 1 : 0), 0)
+  const fileTotal = uploads.reduce((count, upload) => count + (upload?.kind === 'file' ? 1 : 0), 0)
   let imageIndex = 0
+  let fileIndex = 0
   const lines = []
   const blocks = []
   for (const upload of uploads) {
@@ -182,6 +189,9 @@ export async function composeUploadBatch(uploads, options, caption = '') {
     if (upload?.kind === 'image') {
       imageIndex += 1
       if (text.startsWith('[Picture "')) text = `[Picture ${imageIndex}/${imageTotal} ${text.slice('[Picture '.length)}`
+    } else if (upload?.kind === 'file') {
+      fileIndex += 1
+      if (text.startsWith('[File "')) text = `[File ${fileIndex}/${fileTotal} ${text.slice('[File '.length)}`
     }
     if (text.length > 0) lines.push(text)
     blocks.push(...composed.attachments)

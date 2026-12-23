@@ -1,13 +1,27 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createWebxdc } from '../src/webxdc.js'
+import { createWebxdc, snapshotJson } from '../src/webxdc.js'
 import { createTurns } from '../src/turns.js'
 import { viewTypeOf } from '../src/core.js'
 import { parseCommand, COMMANDS } from '../src/commands.js'
 import { REALTIME_SCOPE } from '../src/realtime.js'
-import { mkdtemp, writeFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+
+test('snapshot JSON makes lone UTF-16 surrogates safe for the core parser', () => {
+  const json = snapshotJson({ text: 'x\ud83d', nested: ['ok', '\udc00'] })
+  assert.equal(json.includes('\\ud83d'), false)
+  const parsed = JSON.parse(json).payload
+  assert.equal(parsed.text, 'x\uFFFD')
+  assert.equal(parsed.nested[1], '\uFFFD')
+})
+
+test('every snapshot shrink step uses the safe serializer', async () => {
+  const source = await readFile(new URL('../src/webxdc.js', import.meta.url), 'utf8')
+  assert.equal(source.includes('JSON.stringify({ payload: snapshot })'), false)
+  assert.equal((source.match(/= snapshotJson\(snapshot\)/gu) ?? []).length, 5)
+})
 
 /** Build the module with mocked dependencies and captured side effects. */
 function setup({ events = [], records = [], surfaces = {}, usageTurns, agentPreset, services = {}, busyMessages, realtimeIntervalMs } = {}) {
@@ -236,6 +250,27 @@ test('an upload action reaches the upload dispatcher once and is acked', async (
   action(t.dcHandlers, upload)
   await t.flush()
   assert.equal(t.uploaded.length, 1, 'a resent upload runs once')
+})
+
+test('upload chunks sharing one action id are dispatched separately and acked once', async () => {
+  const t = setup()
+  const read = { payload: undefined, serial: 1 }
+  lastRpc = read
+  t.rpc.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial: read.serial, payload: read.payload }])
+  t.module.start(t.dc, 7)
+  await t.module.onInstance({ chatId: 11, id: 555 })
+  await t.flush()
+
+  const first = { v: 1, id: 'chunk-1', type: 'upload', kind: 'file', name: 'a.bin', mime: 'application/octet-stream', data: 'QQ==', chunkIndex: 0, chunkTotal: 2 }
+  action(t.dcHandlers, first, { serial: 2 })
+  await t.flush()
+  action(t.dcHandlers, { ...first, data: 'R0dH', chunkIndex: 1 }, { serial: 3 })
+  await t.flush()
+  assert.deepEqual(t.uploaded.map((item) => item.upload.chunkIndex), [0, 1])
+  assert.deepEqual(t.uploaded.map((item) => item.actionId), ['chunk-1', 'chunk-1'])
+
+  const snapshot = JSON.parse(t.sent[t.sent.length - 1].json).payload
+  assert.equal(snapshot.acked.filter((id) => id === 'chunk-1').length, 1, 'the shared ack id is stored once')
 })
 
 test('a new-session action carries the picked workspace and preset and is acked', async () => {

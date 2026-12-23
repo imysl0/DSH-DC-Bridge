@@ -55,6 +55,19 @@ const IMAGE_THUMB_TARGET = { width: 320, height: 320, maxImageBytes: 12_000, ima
 /** attachment id → `{ dataUrl, width, height, mime }`; capped by insertion order. */
 const imageThumbCache = new Map()
 
+/**
+ * Serialize one state update for the core's strict JSON parser. Text that
+ * came from a sliced string or an upstream message can still contain a lone
+ * UTF-16 surrogate; JSON.stringify would write it as `\ud83d`, which JS
+ * accepts but the core rejects for the whole update.
+ * @param snapshot - state snapshot payload.
+ * @returns the `StatusUpdateItem` JSON string.
+ */
+export function snapshotJson(snapshot) {
+  return JSON.stringify({ payload: snapshot }, (_key, value) =>
+    typeof value === 'string' ? value.toWellFormed() : value)
+}
+
 /** @returns the image type of a few common avatar formats, or undefined. */
 function avatarMime(data) {
   if (data.length >= 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) return 'image/jpeg'
@@ -382,6 +395,8 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
   /** Remember an action id as processed. */
   function acknowledge(chatId, id) {
     const ring = acked.get(chatId) ?? []
+    const previous = ring.indexOf(id)
+    if (previous !== -1) ring.splice(previous, 1)
     ring.push(id)
     while (ring.length > ACK_LIMIT) ring.shift()
     acked.set(chatId, ring)
@@ -703,25 +718,25 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
       },
     }
     // The core wants a `StatusUpdateItem`: the snapshot is its `payload`.
-    let json = JSON.stringify({ payload: snapshot })
+    let json = snapshotJson(snapshot)
     // Timeline detail is less important than the conversation: shrink it before
     // shedding any messages. The final fallback removes the optional Timeline.
     while (json.length > SNAPSHOT_MAX_BYTES && snapshot.taskTimeline) {
       if (!shrinkTaskTimelineForSnapshot(snapshot.taskTimeline)) {
         snapshot.taskTimeline = null
-        json = JSON.stringify({ payload: snapshot })
+        json = snapshotJson(snapshot)
         break
       }
-      json = JSON.stringify({ payload: snapshot })
+      json = snapshotJson(snapshot)
     }
     // Stay under the core's status-update size limit by shedding oldest messages.
     while (json.length > SNAPSHOT_MAX_BYTES && snapshot.messages.length > 0) {
       snapshot.messages.splice(0, Math.max(1, Math.ceil(snapshot.messages.length / 4)))
-      json = JSON.stringify({ payload: snapshot })
+      json = snapshotJson(snapshot)
     }
     while (json.length > SNAPSHOT_MAX_BYTES && Array.isArray(snapshot.plugins?.bundles) && snapshot.plugins.bundles.length > 0) {
       snapshot.plugins.bundles.splice(Math.floor(snapshot.plugins.bundles.length / 2))
-      json = JSON.stringify({ payload: snapshot })
+      json = snapshotJson(snapshot)
     }
     return json
   }
@@ -990,12 +1005,18 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     if (payload === null || typeof payload !== 'object' || payload.v !== 1 || typeof payload.id !== 'string') return
     // The bot's own snapshots travel back as updates too; they are not actions.
     if (payload.type === 'state') return
-    if (seen.has(payload.id)) {
+    // Chunks of one file share its action id so the app can remove the staged
+    // file only after the whole upload was received. Keep each chunk distinct
+    // for deduplication until the chunk collector releases the shared ack.
+    const actionKey = payload.type === 'upload' && Number.isSafeInteger(payload.chunkIndex)
+      ? `chunk\u0000${payload.id}\u0000${payload.chunkIndex}`
+      : payload.id
+    if (seen.has(actionKey)) {
       acknowledge(chatId, payload.id)
       pushNow(chatId)
       return
     }
-    seen.add(payload.id)
+    seen.add(actionKey)
     while (seen.size > SEEN_LIMIT) seen.delete(seen.values().next().value)
     try {
       await execute(chatId, payload)

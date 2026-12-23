@@ -11,14 +11,16 @@ test('mini-app composer has a plus button that opens the add/command sheet', () 
 })
 
 test('the add/command sheet exposes attach, voice and command actions', () => {
-  for (const act of ['attach-image', 'record-voice', 'ctxtoggle', 'help']) {
+  for (const act of ['attach-image', 'attach-file', 'record-voice', 'ctxtoggle', 'help']) {
     assert.ok(html.includes('data-act="' + act + '"'), act + ' row missing')
   }
   assert.match(html, /if \(act === 'attach-image'\) \{ closeSheet\(\); pickImage\(\); return; \}/)
+  assert.match(html, /if \(act === 'attach-file'\) \{ closeSheet\(\); pickFile\(\); return; \}/)
   assert.match(html, /if \(act === 'record-voice'\) \{ closeSheet\(\); toggleRecording\(\); return; \}/)
   assert.match(html, /if \(act === 'help'\) \{ closeSheet\(\); sendCommand\('help', ''\); return; \}/)
   assert.match(html, /'<div class="sheet-section">添加<\/div>'/)
   assert.match(html, /'<div class="sheet-section">指令<\/div>'/)
+  assert.match(html, /<input id="file-any" type="file" multiple hidden \/>/)
 })
 
 test('v2.13 composer has one rounded card, a dock and the stop/send toggle', () => {

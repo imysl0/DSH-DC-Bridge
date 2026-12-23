@@ -169,7 +169,13 @@ export function splitText(text, limit = MAX_MESSAGE_TEXT) {
 export function clip(text, max) {
   const value = String(text ?? '').trim()
   if (value.length <= max) return value
-  const cut = value.slice(0, max - 1)
+  let cut = value.slice(0, max - 1)
   const space = cut.lastIndexOf(' ')
-  return `${space > max * 0.6 ? cut.slice(0, space) : cut}…`
+  if (space > max * 0.6) cut = cut.slice(0, space)
+  // Slicing UTF-16 can leave the high half of an emoji at the edge. Delta
+  // Chat's JSON parser rejects that lone surrogate, taking the whole
+  // snapshot down with it, so drop the incomplete pair before the ellipsis.
+  const last = cut.charCodeAt(cut.length - 1)
+  if (last >= 0xd800 && last <= 0xdbff) cut = cut.slice(0, -1)
+  return `${cut}…`
 }

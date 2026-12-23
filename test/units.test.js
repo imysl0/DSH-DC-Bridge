@@ -112,6 +112,12 @@ test('long text is split on paragraph boundaries', () => {
   assert.equal(clip('hello world again', 12), 'hello world…')
 })
 
+test('clipping text never leaves a lone high surrogate at the ellipsis', () => {
+  const clipped = clip('a'.repeat(258) + '😀' + 'z'.repeat(50), 260)
+  assert.equal(clipped.isWellFormed(), true)
+  assert.equal(clipped, 'a'.repeat(258) + '…')
+})
+
 test('local images in an answer are found outside code', () => {
   assert.deepEqual(localImagePaths('![a](/tmp/a.png) `![b](/tmp/b.png)` ![c](file:///tmp/c%20d.png) ![d](https://x/d.png)\n```\n![e](/tmp/e.png)\n```'), ['/tmp/a.png', '/tmp/c d.png'])
 })
@@ -328,6 +334,50 @@ test('an image uploaded from the mini-app becomes a picture attachment', async (
   assert.equal(out.text, '[Picture "cat.jpg" from the DSH mini-app]\nlook')
   assert.deepEqual(out.attachments, [{ type: 'image', attachment: { id: 'img-1' } }])
   assert.equal(saved[0].mediaType, 'image/jpeg')
+})
+
+test('a generic file uploaded from the mini-app becomes a file attachment', async () => {
+  const { composeUpload } = await import('../src/inbound.js')
+  const saved = []
+  const data = Buffer.from('%PDF-1.7').toString('base64')
+  const out = await composeUpload(
+    { kind: 'file', name: 'report.pdf', mime: 'application/pdf', data, text: 'read this' },
+    {
+      attachments: {
+        saveImage: async () => { throw new Error('a file must not become an image') },
+        saveFile: async (file) => { saved.push(file); return { id: 'file-1' } },
+      },
+      voice: { mode: 'off' },
+    },
+  )
+  assert.equal(out.text, '[File "report.pdf" from the DSH mini-app]\nread this')
+  assert.deepEqual(out.attachments, [{ type: 'file', attachment: { id: 'file-1' } }])
+  assert.equal(saved[0].name, 'report.pdf')
+  assert.equal(saved[0].data.toString(), '%PDF-1.7')
+})
+
+test('files in a mixed batch keep their order and are numbered by kind', async () => {
+  const { composeUploadBatch } = await import('../src/inbound.js')
+  const saved = []
+  const out = await composeUploadBatch([
+    { kind: 'file', name: 'notes.md', mime: 'text/markdown', data: Buffer.from('notes').toString('base64') },
+    { kind: 'image', name: 'shot.png', mime: 'image/png', data: Buffer.from('png').toString('base64') },
+    { kind: 'file', name: 'data.csv', mime: 'text/csv', data: Buffer.from('a,b').toString('base64') },
+  ], {
+    attachments: {
+      saveImage: async () => ({ id: 'img-shot' }),
+      saveFile: async (file) => { saved.push(file.name); return { id: `file-${file.name}` } },
+    },
+    voice: { mode: 'off' },
+  }, 'take a look')
+  assert.equal(out.text, [
+    '[File 1/2 "notes.md" from the DSH mini-app]',
+    '[Picture 1/1 "shot.png" from the DSH mini-app]',
+    '[File 2/2 "data.csv" from the DSH mini-app]',
+    'take a look',
+  ].join('\n'))
+  assert.deepEqual(saved, ['notes.md', 'data.csv'])
+  assert.deepEqual(out.attachments.map((block) => block.attachment.id), ['file-notes.md', 'img-shot', 'file-data.csv'])
 })
 
 test('a multi-image upload becomes one ordered prompt with one caption', async () => {

@@ -21,6 +21,7 @@ import { createTurns } from './turns.js'
 import { createPeopleFile, showsPlaceholder, syncTitle } from './titles.js'
 import { createWebxdc } from './webxdc.js'
 import { createUploadBatchQueue } from './upload-batch.js'
+import { createUploadChunkQueue } from './upload-chunks.js'
 
 /**
  * Read a Config field that may be a plain value or a volatile reference.
@@ -423,6 +424,12 @@ export function createBridge(ctx, config, core) {
       void Promise.resolve(notice(chatId, `❌ 附件没有到齐（${received}/${total}），整批未发送给智能体。请重新发送。`)).catch(() => {})
     },
   })
+  const uploadChunks = createUploadChunkQueue({
+    submit: ({ chatId, actionId, upload }) => dispatchAppUpload(chatId, upload, actionId),
+    onTimeout: ({ chatId, received, total }) => {
+      void Promise.resolve(notice(chatId, `❌ 文件没有传完整（${received}/${total}），整份文件未发送给智能体。请重新发送。`)).catch(() => {})
+    },
+  })
 
   function uploadPromptOptions() {
     return {
@@ -440,7 +447,7 @@ export function createBridge(ctx, config, core) {
   }
 
   /**
-   * Hand an image or a voice recording uploaded from the mini-app to the
+   * Hand an image, voice recording or file uploaded from the mini-app to the
    * session, with the same voice settings the chat uses.
    * @param chatId - chat id.
    * @param upload - `{ kind, name, mime, data, seconds?, text? }`, optionally
@@ -450,6 +457,10 @@ export function createBridge(ctx, config, core) {
    */
   async function dispatchAppUpload(chatId, upload, actionId) {
     await storeReady
+    if (upload !== null && typeof upload === 'object'
+      && upload.kind === 'file' && Number.isSafeInteger(upload.chunkTotal)) {
+      return uploadChunks.add(chatId, upload, actionId)
+    }
     if (upload !== null && typeof upload === 'object'
       && ('batchId' in upload || 'index' in upload || 'total' in upload)) {
       // Keep the batch pending until every part arrives, then submit once.
@@ -1368,6 +1379,7 @@ export function createBridge(ctx, config, core) {
       prompts.cancelAll()
       helpers.dispose()
       uploadBatches.dispose()
+      uploadChunks.dispose()
       stopRuntime()
     }
   }, 'dsh-deltachat-bot: runtime')

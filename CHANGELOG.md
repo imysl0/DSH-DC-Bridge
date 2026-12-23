@@ -2,6 +2,12 @@
 
 This is a fork of `@soffits/dsh-deltachat-bot` `v0.2.0` (MIT), repackaged as `dsh-deltachat` and named 紫鲸 / Purple Whale. Section `1.2.0` below lists the changes made in this fork (multi-chat shared sessions, the webxdc mini-app v2.x — image/voice upload, voice bubbles, session management, context switch and more); earlier sections are carried over from upstream.
 
+## 1.11.2
+
+- **Snapshot JSON survives clipped emoji**: `clip()` now drops an incomplete UTF-16 surrogate at the cut, and `snapshotJson()` applies `toWellFormed()` to every string before `JSON.stringify`. All five snapshot shrink steps use it, so a preview boundary or any other lone surrogate cannot make Delta Chat's strict JSON parser reject the whole webxdc state update.
+- **Saving manual credentials finishes setup in one step**: after selecting the manual radio and saving only the credentials, the client now writes `accountMode: 'manual', setupDone: true` even when "save mode" was skipped. The previous stored-credential repair effect could not reach this case because the config still said `relay`.
+- **Mini-app v2.27 — send files**: `+` → Send file selects any files (multi-select). The composer stages each one with its name, size, icon and status; files become file attachments and can join an image/voice batch (numbered `File i/N`) with the caption preserved. A file within one webxdc update stays a single upload; a larger one is split on base64 4-character boundaries into at most 64 chunks sharing one action id. New `src/upload-chunks.js` reassembles the chunks in order before they enter the existing batch/submission flow, keeps each chunk distinct for dedupe, and acknowledges the shared id only after the complete file was accepted; an incomplete upload times out with a notice and is never handed to the agent. Tests: 181 pass.
+
 ## 1.11.1
 
 - **Fix `setupDone` for manual setup from the settings page**: saving the manual mode now records the first-run choice, and successfully saving manual credentials also sets `setupDone`. Older manual profiles with both credentials are repaired automatically on the client, and the bot treats stored manual credentials as a completed setup choice, so they no longer remain stuck in `needs-setup`.
