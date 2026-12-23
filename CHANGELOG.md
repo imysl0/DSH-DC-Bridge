@@ -2,6 +2,10 @@
 
 This is a fork of `@soffits/dsh-deltachat-bot` `v0.2.0` (MIT), repackaged as `dsh-deltachat` and named 紫鲸 / Purple Whale. Section `1.2.0` below lists the changes made in this fork (multi-chat shared sessions, the webxdc mini-app v2.x — image/voice upload, voice bubbles, session management, context switch and more); earlier sections are carried over from upstream.
 
+## 1.11.11
+
+- **Mini-app v2.35 — no more delayed jump away from the newest messages**: after the first render, auto-downloaded image cards (and embedded images) grow the chat height when they decode. The previous `scrollTop` then points higher in the conversation and the page appears to jump to older messages. A `ResizeObserver` on the message list and chat viewport plus a capture `load` listener now keep the bottom pinned while the reader was following it; if the reader scrolled up, nothing moves. Switching to another session also explicitly resets `stickBottom` so a newly opened session starts at its newest messages. Tests: 223 pass.
+
 ## 1.11.10
 
 - **Mini-app v2.34 — action rows on every answer, add workspace from the wizard**: every assistant answer now gets its own Copy → Fullscreen → compact usage row, not only the newest one. The new-session wizard adds "Add workspace…": enter an absolute path to an existing directory on the computer and the bot registers it through DSH's `workspaceRegistry.create`; invalid or relative paths are rejected with a clear notice. Tests: 221 pass.

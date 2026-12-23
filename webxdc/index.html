@@ -1232,7 +1232,7 @@
   var STORAGE_KEY = 'dsh-xdc-state';
   var ACK_TIMEOUT_1 = 6000;
   var ACK_TIMEOUT_2 = 6000;
-  var VERSION = 'v2.34';
+  var VERSION = 'v2.35';
   var MAX_UPLOAD_BATCH = 30;  /* Keep in sync with the bot's ACK_LIMIT / upload-batch.js. */
   var MAX_UPLOAD_FILE_CHUNKS = 64;  /* Keep in sync with src/upload-chunks.js. */
   var APP_LANG = 'zh';
@@ -2414,6 +2414,8 @@
       fileTransfers = {};
       closeMessageView();
       closeImageView();
+      stickBottom = true;
+      newWhileUp = false;
     }
     processedSeq = p.seq;
     state = p;
@@ -5297,6 +5299,11 @@
     }
   }
 
+  /** A decoded image or a resized composer can change the chat height after a render. */
+  function keepBottomAfterLayout() {
+    if (stickBottom) scrollToBottomInstant();
+  }
+
   /* ---------------- 图片 / 语音上传 ---------------- */
 
   function showToast(text) {
@@ -5882,6 +5889,12 @@
       }
     });
     el.chatMain.addEventListener('scroll', onChatScroll, { passive: true });
+    el.messages.addEventListener('load', keepBottomAfterLayout, true);
+    if (typeof ResizeObserver === 'function') {
+      var followBottomObserver = new ResizeObserver(keepBottomAfterLayout);
+      followBottomObserver.observe(el.messages);
+      followBottomObserver.observe(el.chatMain);
+    }
     window.addEventListener('resize', autoGrow);
     window.addEventListener('resize', paintAvatarBubbles);
 
