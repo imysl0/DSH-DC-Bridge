@@ -11,8 +11,8 @@ import { composePrompt, describeQuote } from '../src/inbound.js'
 import { ensureSpeechReady, voicePromptInfo } from '../src/voice.js'
 import { parseAnswer, questionText } from '../src/prompts.js'
 import { openState } from '../src/state.js'
-import { clip, localImagePaths, messageAnswer, splitText, stripSilent, toPlainText } from '../src/text.js'
-import { formatMoney, formatTokens, usageLine } from '../src/usage.js'
+import { clip, localImagePaths, messageAnswer, splitText, stripLocalImageMarkdown, stripSilent, toPlainText } from '../src/text.js'
+import { formatMoney, formatTokens, usageLine, usageSummary } from '../src/usage.js'
 import { TESTER_VCARD } from './fake.js'
 
 test('the fingerprint of a vCard key matches the one Delta Chat shows', () => {
@@ -50,6 +50,8 @@ test('the usage trailer reads the token-cost projection and formats like its pil
   const withView = (value) => ({ get: (name) => name === 'sessionProjections' ? { snapshot: () => ({ values: { tokenCost: value } }) } : undefined })
   const view = { currency: 'CNY', turns: [{ turn: 2, tokens: 12_345, amount: 0.0021 }] }
   assert.equal(usageLine(withView(view), {}, 2), '用量 12.3k tok · 本轮消费 ≈ ¥0.0021')
+  assert.equal(usageSummary(withView(view), {}, 2).label, '12.3k · ¥0.0021')
+  assert.equal(usageSummary(withView(view), {}, 2).costText, '¥0.0021')
   assert.equal(usageLine(withView(view), {}, 3), undefined, 'a turn without an entry has no trailer')
   assert.equal(usageLine(withView({ currency: 'CNY', turns: [] }), {}, 2), undefined)
   assert.equal(usageLine({ get: () => undefined }, {}, 2), undefined, 'without the plugin there is no trailer')
@@ -120,6 +122,19 @@ test('clipping text never leaves a lone high surrogate at the ellipsis', () => {
 
 test('local images in an answer are found outside code', () => {
   assert.deepEqual(localImagePaths('![a](/tmp/a.png) `![b](/tmp/b.png)` ![c](file:///tmp/c%20d.png) ![d](https://x/d.png)\n```\n![e](/tmp/e.png)\n```'), ['/tmp/a.png', '/tmp/c d.png'])
+})
+
+test('local images accept Windows paths and file URLs with a drive', () => {
+  assert.deepEqual(
+    localImagePaths('![w](C:/tmp/a.png) ![x](<D:\\Pictures\\b c.png>) ![y](file:///C:/tmp/d.png)'),
+    ['C:/tmp/a.png', 'D:\\Pictures\\b c.png', 'C:/tmp/d.png'],
+  )
+  assert.equal(toPlainText('before ![a](C:/tmp/a.png) after'), 'before [a] after')
+})
+
+test('local image Markdown is removed for the mini-app without touching code', () => {
+  const text = 'Before\n![a](C:/tmp/a.png)\n`![b](C:/tmp/b.png)`\n```\n![c](C:/tmp/c.png)\n```\nAfter'
+  assert.equal(stripLocalImageMarkdown(text), 'Before\n`![b](C:/tmp/b.png)`\n```\n![c](C:/tmp/c.png)\n```\nAfter')
 })
 
 test('only known commands are commands, so a path stays a message', () => {

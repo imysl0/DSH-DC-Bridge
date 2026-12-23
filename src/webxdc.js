@@ -17,8 +17,8 @@
 import { runCommand, COMMANDS } from './commands.js'
 import { applyControl, controlFacts } from './controls.js'
 import { archivedSessionsInWorkspace, listWorkspaces, sessionsInWorkspace, sessionTitle } from './sessions.js'
-import { clip } from './text.js'
-import { formatMoney, usageLine } from './usage.js'
+import { clip, localImagePaths, stripLocalImageMarkdown } from './text.js'
+import { formatMoney, usageSummary } from './usage.js'
 import { voicePromptInfo } from './voice.js'
 import { createRealtimeBridge } from './realtime.js'
 import { compactTimelineView, runTimelineAction, shrinkTaskTimelineForSnapshot } from './timeline.js'
@@ -27,6 +27,7 @@ import { FILE_APP_MAX_BYTES, preferencesOf } from './delivery.js'
 import { readFile, stat } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
+import { basename, extname } from 'node:path'
 
 /** Actions remembered for deduplication; older ids fall out first. */
 const SEEN_LIMIT = 200
@@ -58,6 +59,20 @@ const IMAGE_THUMB_COUNT = 4
 const IMAGE_THUMB_TARGET = { width: 320, height: 320, maxImageBytes: 12_000, imageTargetBytes: 9_000 }
 /** attachment id → `{ dataUrl, width, height, mime }`; capped by insertion order. */
 const imageThumbCache = new Map()
+/** attachment id → the durable ref used for an on-demand full-size image request. */
+const imageRefs = new Map()
+/** chat id → image ids present in that chat's latest snapshot. */
+const chatImageIds = new Map()
+/** path+mtime+size → the ImageAttachmentRef saved for a Markdown-local image. */
+const localImageRefCache = new Map()
+const LOCAL_IMAGE_CACHE_LIMIT = 80
+const LOCAL_IMAGE_TYPES = new Map([
+  ['.png', 'image/png'],
+  ['.jpg', 'image/jpeg'],
+  ['.jpeg', 'image/jpeg'],
+  ['.webp', 'image/webp'],
+  ['.gif', 'image/gif'],
+])
 
 /**
  * Serialize one state update for the core's strict JSON parser. Text that
@@ -196,10 +211,27 @@ function contentImages(content) {
     .map((block) => block.attachment)
 }
 
+/**
+ * Remove the prompt-side `[Picture …]` labels from a displayed user bubble;
+ * the picture itself is already shown from the message images.
+ * @param text - prompt text.
+ * @returns visible text without attachment labels.
+ */
+function stripPicturePrompts(text) {
+  return String(text ?? '')
+    .split('\n')
+    .filter((line) => !/^\[Picture(?: \d+\/\d+)? ".*"(?:, saved at .+| from the DSH mini-app)\]\s*$/u.test(line))
+    .join('\n')
+    .replace(/\n{3,}/gu, '\n\n')
+    .trim()
+}
+
 /** Read one small display thumbnail from DSH's attachment service. */
 async function imageThumb(ctx, ref) {
   const id = String(ref?.attachmentId ?? '')
   if (id.length === 0) return undefined
+  imageRefs.set(id, ref)
+  if (imageRefs.size > 200) imageRefs.delete(imageRefs.keys().next().value)
   const cached = imageThumbCache.get(id)
   if (cached !== undefined) return cached
   try {
@@ -212,6 +244,41 @@ async function imageThumb(ctx, ref) {
     imageThumbCache.set(id, value)
     while (imageThumbCache.size > 40) imageThumbCache.delete(imageThumbCache.keys().next().value)
     return value
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Import a local image referenced by assistant Markdown into DSH's immutable
+ * attachment store so the mini-app can show a thumbnail and fetch it at full
+ * size later. The cache is keyed by path, mtime and size.
+ * @param ctx - Host plugin context.
+ * @param path - absolute local image path.
+ * @returns ImageAttachmentRef or undefined.
+ */
+async function localImageRef(ctx, path) {
+  const mediaType = LOCAL_IMAGE_TYPES.get(extname(path).toLowerCase())
+  if (mediaType === undefined) return undefined
+  let info
+  try {
+    info = await stat(path)
+  } catch {
+    return undefined
+  }
+  if (!info.isFile()) return undefined
+  const key = `${path}\u0000${info.mtimeMs}\u0000${info.size}`
+  if (localImageRefCache.has(key)) return localImageRefCache.get(key)
+  try {
+    const attachments = ctx.get('attachments')
+    if (attachments === undefined || typeof attachments.saveImage !== 'function') return undefined
+    const data = await readFile(path)
+    const ref = await attachments.saveImage({ data, mediaType, name: basename(path) })
+    localImageRefCache.set(key, ref)
+    while (localImageRefCache.size > LOCAL_IMAGE_CACHE_LIMIT) {
+      localImageRefCache.delete(localImageRefCache.keys().next().value)
+    }
+    return ref
   } catch {
     return undefined
   }
@@ -366,6 +433,8 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
   const snapshotSession = new Map()
   /** chat id → action ids the app is waiting to see acked. */
   const acked = new Map()
+  /** chat id → recent action failures, so local upload bubbles can become retryable. */
+  const actionErrors = new Map()
   /** Monotonic snapshot counter per push. */
   let seq = 0
   /**
@@ -412,6 +481,17 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     ring.push(id)
     while (ring.length > ACK_LIMIT) ring.shift()
     acked.set(chatId, ring)
+  }
+
+  /** Remember why one action did not produce a message. */
+  function failAction(chatId, id, message) {
+    if (typeof id !== 'string' || id.length === 0) return
+    const ring = actionErrors.get(chatId) ?? []
+    const previous = ring.findIndex((item) => item?.id === id)
+    if (previous !== -1) ring.splice(previous, 1)
+    ring.push({ id, message: clip(String(message ?? '发送失败'), 500) })
+    while (ring.length > ACK_LIMIT) ring.shift()
+    actionErrors.set(chatId, ring)
   }
 
   /** @returns the chat an instance message belongs to, or undefined. */
@@ -467,7 +547,7 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
 
   /**
    * @returns the recent messages of a session, oldest first; assistant
-   *   bubbles carry the turn's usage trailer, like the chat answers do.
+   *   messages carry compact usage facts and image thumbnails for the app.
    * @param sessionId - session id.
    * @param hideAssistant - leave assistant messages out (delivery 'chat').
    */
@@ -507,7 +587,8 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
           const origin = rpcId.startsWith('deltachat:') ? (aid !== undefined ? 'app' : 'chat') : 'web'
           // The snapshot is for display: strip the sender line the bot puts in
           // front of a Delta Chat prompt (the model still receives it).
-          const shown = origin === 'chat' ? text.replace(SENDER_LINE, '') : text
+          let shown = origin === 'chat' ? text.replace(SENDER_LINE, '') : text
+          if (images.length > 0) shown = stripPicturePrompts(shown)
           const voice = voicePromptInfo(shown)
           if (voice === undefined) {
             collected.push({ id: event.seq, role: 'user', text: shown, at: event.time, ...(images.length === 0 ? {} : { _images: images }), ...(aid === undefined ? {} : { aid }), ...(origin === undefined ? {} : { origin }) })
@@ -536,10 +617,28 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
         const message = event.data?.message ?? event.data
         let text = contentText(message?.content)
         const images = contentImages(message?.content)
+        const localImages = localImagePaths(text)
+        if (localImages.length > 0) {
+          const refs = []
+          for (const path of localImages) {
+            const ref = await localImageRef(ctx, path)
+            if (ref !== undefined) refs.push(ref)
+          }
+          if (refs.length > 0) {
+            images.push(...refs)
+            text = stripLocalImageMarkdown(text)
+          }
+        }
         if (text.length > 0 || images.length > 0) {
-          const trailer = usageLine(ctx, session, event.data?.turn)
-          if (trailer !== undefined) text = `${text}\n\n${trailer}`
-          collected.push({ id: event.seq, role: 'assistant', text, at: event.time, ...(images.length === 0 ? {} : { _images: images }) })
+          const usage = usageSummary(ctx, session, event.data?.turn)
+          collected.push({
+            id: event.seq,
+            role: 'assistant',
+            text,
+            at: event.time,
+            ...(usage === undefined ? {} : { usage: usage.label }),
+            ...(images.length === 0 ? {} : { _images: images }),
+          })
         }
       }
     }
@@ -679,6 +778,14 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
       controls = undefined
       warn(`controls unavailable: ${messageOf(error)}`)
     }
+    const snapshotMessages = await sessionMessages(sessionId, delivery === 'chat')
+    const visibleImageIds = new Set()
+    for (const message of snapshotMessages) {
+      for (const image of message.images ?? []) {
+        if (typeof image.id === 'string' && image.id.length > 0) visibleImageIds.add(image.id)
+      }
+    }
+    chatImageIds.set(Number(chatId), visibleImageIds)
     const snapshot = {
       v: 1,
       type: 'state',
@@ -696,7 +803,7 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
           busy: agent !== undefined && agent.status !== undefined && agent.status !== 'idle',
           ...(presetOf(agent, roster) === undefined ? {} : { preset: presetOf(agent, roster) }),
         },
-      messages: await sessionMessages(sessionId, delivery === 'chat'),
+      messages: snapshotMessages,
       files: typeof store.filesForChat === 'function'
         ? store.filesForChat(chatId, sessionId).slice(-20).map((file) => ({
           id: file.id,
@@ -727,6 +834,7 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
       notices: (notices.get(chatId) ?? []).map((entry) => entry.text),
       noticeTimes: (notices.get(chatId) ?? []).map((entry) => entry.at),
       acked: acked.get(chatId) ?? [],
+      ...(actionErrors.get(chatId)?.length > 0 ? { actionErrors: actionErrors.get(chatId) } : {}),
       settings: {
         delivery,
         notifyDelivery: prefs.notify,
@@ -884,6 +992,49 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     }
   }
 
+  /**
+   * Answer an `image-request` for an image that is in this chat's latest
+   * snapshot. The bytes come straight from the durable image attachment, so
+   * the viewer is not limited to the 320-pixel thumbnail in the snapshot.
+   */
+  async function sendImageChunks(chatId, payload) {
+    const imageId = typeof payload?.imageId === 'string' ? payload.imageId : ''
+    const transferId = typeof payload?.id === 'string' ? payload.id : ''
+    const visible = chatImageIds.get(Number(chatId))
+    if (imageId.length === 0 || visible === undefined || !visible.has(imageId)) throw new Error('图片不存在')
+    const ref = imageRefs.get(imageId)
+    if (ref === undefined) throw new Error('图片已经不可用')
+    const attachments = ctx.get('attachments')
+    if (attachments === undefined || typeof attachments.readImage !== 'function') throw new Error('当前 DSH 无法读取原图')
+    let stored
+    try {
+      stored = await attachments.readImage(ref)
+    } catch {
+      throw new Error('图片已经不可用')
+    }
+    const bytes = stored?.data
+    if (!(bytes instanceof Uint8Array)) throw new Error('图片已经不可用')
+    const total = Math.max(1, Math.ceil(bytes.length / FILE_CHUNK_RAW_BYTES))
+    if (total > 2048) throw new Error('图片太大')
+    const sha256 = createHash('sha256').update(bytes).digest('hex')
+    const mime = stored.ref?.mediaType ?? ref.mediaType ?? stored.mediaType
+    for (let index = 0; index < total; index += 1) {
+      const part = bytes.subarray(index * FILE_CHUNK_RAW_BYTES, (index + 1) * FILE_CHUNK_RAW_BYTES)
+      await sendFilePayload(chatId, {
+        type: 'file-chunk',
+        transferId,
+        fileId: imageId,
+        index,
+        total,
+        data: part.toString('base64'),
+        size: bytes.length,
+        sha256,
+        ...(typeof ref.name === 'string' && ref.name.length > 0 ? { name: ref.name } : {}),
+        ...(typeof mime === 'string' && mime.length > 0 ? { mime } : {}),
+      })
+    }
+  }
+
   /** Tell the app that one download request failed before/without its chunks. */
   async function sendFileError(chatId, payload, message) {
     await sendFilePayload(chatId, {
@@ -899,6 +1050,15 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
   /** Execute one action the app sent; throws to be reported as a notice. */
   async function execute(chatId, payload) {
     if (payload.type === 'hello') return
+    if (payload.type === 'image-request') {
+      try {
+        await sendImageChunks(chatId, payload)
+      } catch (error) {
+        await sendFileError(chatId, { id: payload.id, fileId: payload.imageId }, messageOf(error)).catch(() => {})
+        throw error
+      }
+      return
+    }
     if (payload.type === 'file-request') {
       try {
         await sendFileChunks(chatId, payload)
@@ -916,7 +1076,8 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     }
     if (payload.type === 'upload') {
       if (typeof dispatchUpload !== 'function') throw new Error('机器人还不支持上传（请更新 dsh-deltachat）')
-      await dispatchUpload(chatId, payload, payload.id)
+      const accepted = await dispatchUpload(chatId, payload, payload.id)
+      if (accepted === false) failAction(chatId, payload.id, '发送没有完成，请重试')
       return
     }
     if (payload.type === 'switch-session') {
@@ -1132,8 +1293,10 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     try {
       await execute(chatId, payload)
     } catch (error) {
-      note(chatId, `❌ ${messageOf(error)}`)
-      warn(`webxdc action ${payload.type}: ${messageOf(error)}`)
+      const message = messageOf(error)
+      failAction(chatId, payload.id, message)
+      note(chatId, `❌ ${message}`)
+      warn(`webxdc action ${payload.type}: ${message}`)
     }
     acknowledge(chatId, payload.id)
     pushNow(chatId)
@@ -1193,6 +1356,9 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
         if ((log.sessionId ?? null) !== (store?.chat(Number(chatId))?.sessionId ?? null)) continue
         const items = log.items
           .filter((entry) => entry !== null && typeof entry === 'object' && typeof entry.text === 'string')
+          // Older versions copied a Web/Telegram prompt into a notice as well
+          // as the real user bubble. Drop those stale duplicates on upgrade.
+          .filter((entry) => !/^(?:🖥 来自 Web|✈️ 来自 Telegram)：/u.test(entry.text))
           .slice(-NOTICE_LIMIT)
           .map((entry) => ({ text: entry.text, at: Number.isFinite(entry.at) ? entry.at : 0 }))
         if (items.length > 0) {
@@ -1222,6 +1388,9 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     notices.clear()
     snapshotSession.clear()
     acked.clear()
+    actionErrors.clear()
+    chatImageIds.clear()
+    imageRefs.clear()
     lastPush.clear()
     statusCache = { at: 0, facts: undefined }
   }

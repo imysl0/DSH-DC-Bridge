@@ -76,6 +76,10 @@ test('both mini-app language labels and the new switch copy have English strings
     '<div class="sheet-note">超过 5MB 的文件始终发到聊天页，并在小程序显示不可下载的提示。文件显示设置只影响之后的新文件。</div>',
     '<div class="sheet-section">处理过程</div>', '显示处理过程',
     '显示工作表情 ⏳/👀 和子助手进度', '不显示工作表情和子助手进度',
+    '已发送', '发送超时，请重试', '">⚠ 发送失败 · 点击重试</span></div>',
+    '全屏', '退出', '退出全屏', '正在加载高清图片…',
+    '原图加载失败，显示缩略图', '原图加载超时，显示缩略图',
+    '当前客户端无法加载原图', '这条消息没有可显示的内容。',
   ]) assert.equal(typeof map[key], 'string', `missing English string for ${key}`)
   assert.equal(map['简体中文'], 'Simplified Chinese')
   assert.match(map['<div class="sheet-section">语言</div>'], />Language</)

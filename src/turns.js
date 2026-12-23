@@ -106,7 +106,10 @@ export function createTurns({ ctx, getStore, isRunning, setting, outbound, deliv
       const text = content.filter((block) => block?.type === 'text').map((block) => block.text).join('\n').trim()
       const files = content.filter((block) => block?.type === 'image' || block?.type === 'file').length
       if (text.length === 0 && files === 0) return
-      for (const chatId of chatIds) notice(chatId, `${label}：\n${clip(text, 3000)}${files === 0 ? '' : `\n📎 ${files}`}`)
+      // A real user message from the Web UI/Telegram is already in the
+      // snapshot. Keep the chat-side mirror, but do not post a second copy
+      // into the mini-app.
+      for (const chatId of chatIds) notice(chatId, `${label}：\n${clip(text, 3000)}${files === 0 ? '' : `\n📎 ${files}`}`, source?.kind === 'user' ? { skipApp: true } : undefined)
       return
     }
     if (event.type === 'assistant/message') {

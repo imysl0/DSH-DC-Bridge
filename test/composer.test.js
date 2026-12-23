@@ -54,10 +54,12 @@ test('drawer, settings themes, goal/plan/compact, plugins, timeline and todos ar
 test('reply copy/retry actions and image lightbox hooks are present', () => {
   assert.match(html, /data-msg-copy=/)
   assert.match(html, /data-msg-retry=/)
+  assert.match(html, /data-msg-full=/)
   assert.match(html, /if \(retryButton\) \{[\s\S]*?type: 'retry'/)
   assert.match(html, /function copyToClipboard\(text\)/)
-  assert.match(html, /class="msg-image"/)
-  assert.match(html, /function openImageView\(src\)/)
+  assert.match(html, /function messageImagesHtml\(/)
+  assert.match(html, /imageClass \|\| 'msg-image'/)
+  assert.match(html, /function openImageView\(src, imageId\)/)
 })
 
 test('access modes use DSH\'s Chinese labels and permission glyphs', () => {

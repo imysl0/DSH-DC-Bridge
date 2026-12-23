@@ -52,16 +52,8 @@ export function formatMoney(amount, currency) {
   return `≈ ${symbol}${whole}.${trimmed.padEnd(2, '0')}`
 }
 
-/**
- * The trailer of one finished turn, or undefined when there is nothing to say:
- * no `tokenCost` projection (the plugin is not installed), no entry for this
- * turn, or a turn that spent nothing.
- * @param ctx - Host plugin context.
- * @param session - the live Session the turn ran in.
- * @param turn - the turn number.
- * @returns one line, e.g. `用量 12.3k tok · 本轮消费 ≈ ¥0.0021`.
- */
-export function usageLine(ctx, session, turn) {
+/** Read the token/cost projection entry of one turn. */
+function readUsage(ctx, session, turn) {
   const projections = typeof ctx?.get === 'function' ? ctx.get('sessionProjections') : undefined
   if (projections === undefined || projections === null) return undefined
   let value
@@ -82,5 +74,40 @@ export function usageLine(ctx, session, turn) {
   const tokens = typeof entry.tokens === 'number' && Number.isFinite(entry.tokens) ? entry.tokens : 0
   const amount = typeof entry.amount === 'number' && Number.isFinite(entry.amount) ? entry.amount : 0
   if (tokens <= 0 && amount <= 0) return undefined
-  return `用量 ${formatTokens(tokens)} tok · 本轮消费 ${formatMoney(amount, value.currency)}`
+  return { tokens, amount, currency: value.currency }
+}
+
+/**
+ * One turn's usage in the forms used by the two surfaces.
+ * @returns `{ label: '12.3k · ¥0.0021', line: '用量 12.3k tok · 本轮消费 ≈ ¥0.0021' }`
+ *   or undefined when there is nothing to show.
+ */
+export function usageSummary(ctx, session, turn) {
+  const value = readUsage(ctx, session, turn)
+  if (value === undefined) return undefined
+  const tokenText = formatTokens(value.tokens)
+  const amountText = formatMoney(value.amount, value.currency)
+  const costText = amountText.replace(/^≈\s*/u, '')
+  return {
+    tokens: value.tokens,
+    amount: value.amount,
+    currency: value.currency,
+    tokenText,
+    costText,
+    label: `${tokenText} · ${costText}`,
+    line: `用量 ${tokenText} tok · 本轮消费 ${amountText}`,
+  }
+}
+
+/**
+ * The trailer of one finished turn, or undefined when there is nothing to say:
+ * no `tokenCost` projection (the plugin is not installed), no entry for this
+ * turn, or a turn that spent nothing.
+ * @param ctx - Host plugin context.
+ * @param session - the live Session the turn ran in.
+ * @param turn - the turn number.
+ * @returns one line, e.g. `用量 12.3k tok · 本轮消费 ≈ ¥0.0021`.
+ */
+export function usageLine(ctx, session, turn) {
+  return usageSummary(ctx, session, turn)?.line
 }

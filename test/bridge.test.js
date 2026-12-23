@@ -389,32 +389,45 @@ test('notification display is separate from answers and app-only notices survive
 
   const sentBefore = chat.sent.length
   host.sessionEvent(sessionId, 'user/message', {
-    source: { kind: 'user', rpcId: 'web-notice-1' },
-    content: [{ type: 'text', text: 'from web notice' }],
+    source: { kind: 'schedule', rpcId: 'schedule-notice-1' },
+    content: [{ type: 'text', text: 'from schedule notice' }],
   })
   const statePath = join(process.env.DSH_HOME, 'deltachat', 'state.json')
   await until(() => {
     try {
       const saved = JSON.parse(readFileSync(statePath, 'utf8'))
-      return saved.webxdcNotices?.['10']?.items?.some((entry) => entry.text.includes('from web notice'))
+      return saved.webxdcNotices?.['10']?.items?.some((entry) => entry.text.includes('from schedule notice'))
     } catch {
       return false
     }
   }, 'the persisted app notice', 2_000)
   assert.equal(chat.sent.length, sentBefore, 'an app-only notification does not enter the chat')
   send({ v: 1, id: 'hello-notice-1', type: 'hello' })
-  await until(() => updates.some((item) => item.type === 'state' && item.notices?.some((text) => text.includes('from web notice'))), 'the app notification snapshot', 2_000)
+  await until(() => updates.some((item) => item.type === 'state' && item.notices?.some((text) => text.includes('from schedule notice'))), 'the app notification snapshot', 2_000)
   assert.equal(updates.some((item) => item.type === 'state' && item.files?.length > 0), false)
 
   send({ v: 1, id: 'notify-mode-both', type: 'setting', key: 'notifyDelivery', value: 'both' })
   await until(() => updates.some((item) => item.type === 'state' && item.settings?.notifyDelivery === 'both'), 'the both notification setting', 2_000)
   host.sessionEvent(sessionId, 'user/message', {
-    source: { kind: 'user', rpcId: 'web-notice-2' },
-    content: [{ type: 'text', text: 'from web both' }],
+    source: { kind: 'schedule', rpcId: 'schedule-notice-2' },
+    content: [{ type: 'text', text: 'from schedule both' }],
   })
-  await until(() => chat.sent.some((message) => String(message.text).includes('from web both')), 'the mirrored notification in chat', 2_000)
+  await until(() => chat.sent.some((message) => String(message.text).includes('from schedule both')), 'the mirrored notification in chat', 2_000)
   send({ v: 1, id: 'hello-notice-2', type: 'hello' })
-  await until(() => updates.some((item) => item.type === 'state' && item.notices?.some((text) => text.includes('from web both'))), 'the mirrored notification in the app', 2_000)
+  await until(() => updates.some((item) => item.type === 'state' && item.notices?.some((text) => text.includes('from schedule both'))), 'the mirrored notification in the app', 2_000)
+
+  const agent = host.agents.get(sessionId)
+  const webPrompt = { source: { kind: 'user', rpcId: 'web-dup-1' }, content: [{ type: 'text', text: 'from web duplicate' }] }
+  agent.session.append('user/message', webPrompt)
+  const webEvent = agent.session.snapshotEvents().at(-1)
+  webEvent.seq = 9999
+  webEvent.time = Date.now()
+  host.sessionEvent(sessionId, 'user/message', webPrompt)
+  await until(() => chat.sent.some((message) => String(message.text).includes('from web duplicate')), 'the chat-side Web mirror', 2_000)
+  send({ v: 1, id: 'hello-notice-3', type: 'hello' })
+  await until(() => updates.some((item) => item.type === 'state' && item.messages?.some((message) => message.role === 'user' && message.text === 'from web duplicate')), 'the original Web message in the app', 2_000)
+  const withWebPrompt = [...updates].reverse().find((item) => item.type === 'state' && item.messages?.some((message) => message.role === 'user' && message.text === 'from web duplicate'))
+  assert.equal(withWebPrompt.notices.some((text) => text.includes('来自 Web')), false, 'the app shows only the original user bubble')
   host.dispose()
 })
 

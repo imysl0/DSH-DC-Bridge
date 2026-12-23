@@ -34,9 +34,30 @@ export function stripSilent(text) {
 }
 
 /**
- * Local image paths a Markdown answer shows inline (`![alt](/abs/path)` or a
- * `file://` URL), outside code. Delta Chat cannot show them inline, so they
- * are sent as files after the text.
+ * Resolve one Markdown image target when it names a local file. POSIX, Windows
+ * drive paths and `file://` URLs are all accepted; remote URLs are not local.
+ * @param raw - target text from `![alt](target)`.
+ * @returns an absolute path, or undefined for a remote/invalid target.
+ */
+function localImageTarget(raw) {
+  let target = String(raw ?? '').trim()
+  if (/^file:\/\//iu.test(target)) {
+    try {
+      target = decodeURIComponent(new URL(target).pathname)
+      // On Windows a file URL pathname is "/C:/…"; drop the leading slash.
+      if (/^\/[A-Za-z]:\//u.test(target)) target = target.slice(1)
+    } catch {
+      return undefined
+    }
+  }
+  if (target.startsWith('/') || /^[A-Za-z]:[\\/]/u.test(target)) return target
+  return undefined
+}
+
+/**
+ * Local image paths a Markdown answer shows inline (`![alt](/abs/path)`,
+ * `![alt](C:/...)` or a `file://` URL), outside code. Delta Chat cannot show
+ * them inline, so they are sent as files after the text.
  * @param markdown - answer text.
  * @returns absolute paths, without duplicates.
  */
@@ -51,18 +72,39 @@ export function localImagePaths(markdown) {
     }
     if (fenced) continue
     for (const match of line.split(/`[^`]*`/gu).join(' ').matchAll(pattern)) {
-      let target = (match[1] ?? match[2]).trim()
-      if (/^file:\/\//iu.test(target)) {
-        try {
-          target = decodeURIComponent(new URL(target).pathname)
-        } catch {
-          continue
-        }
-      }
-      if (target.startsWith('/') && !found.includes(target)) found.push(target)
+      const target = localImageTarget(match[1] ?? match[2])
+      if (target !== undefined && !found.includes(target)) found.push(target)
     }
   }
   return found
+}
+
+/**
+ * Remove local Markdown image references from an answer for the mini-app,
+ * which shows the images themselves from the snapshot. Remote images and
+ * code blocks are left alone.
+ * @param markdown - answer text.
+ * @returns the readable answer without local image syntax.
+ */
+export function stripLocalImageMarkdown(markdown) {
+  const pattern = /!\[[^\]]*\]\(\s*(?:<([^>\n]+)>|([^)\s]+))(?:\s+"[^"\n]*")?\s*\)/gu
+  const out = []
+  let fenced = false
+  for (const line of String(markdown ?? '').split('\n')) {
+    if (/^\s*```/u.test(line)) { fenced = !fenced; out.push(line); continue }
+    if (fenced) { out.push(line); continue }
+    const parts = line.split(/(`[^`]*`)/gu)
+    for (let index = 0; index < parts.length; index += 2) {
+      parts[index] = parts[index].replace(pattern, (all, angle, plain) =>
+        localImageTarget(angle ?? plain) === undefined ? all : '')
+    }
+    const joined = parts.join('')
+    // A line that held only an image was a visual block; do not leave a
+    // blank line behind when the image moves into the snapshot's images.
+    if (joined.trim().length === 0 && line.trim().length > 0) continue
+    out.push(joined)
+  }
+  return out.join('\n').replace(/[ \t]+\n/gu, '\n').replace(/\n{3,}/gu, '\n\n').trim()
 }
 
 /**
@@ -78,7 +120,7 @@ function plainInline(line) {
     let text = part
     // Images: local ones are sent as files, remote ones keep their address.
     text = text.replace(/!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/gu, (_all, alt, target) => {
-      if (target.startsWith('/') || /^file:\/\//iu.test(target)) return alt.trim().length > 0 ? `[${alt.trim()}]` : ''
+      if (localImageTarget(target) !== undefined) return alt.trim().length > 0 ? `[${alt.trim()}]` : ''
       return alt.trim().length > 0 ? `${alt.trim()} (${target})` : target
     })
     text = text.replace(/\[([^\]]+)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/gu, (_all, label, target) => {

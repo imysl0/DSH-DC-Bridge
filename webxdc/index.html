@@ -291,6 +291,10 @@
   .file-name { font-size: 13.5px; font-weight: 600; word-break: break-all; line-height: 1.35; }
   .file-meta { margin-top: 2px; font-size: 11px; color: var(--muted); }
   .file-progress, .file-hint { margin-top: 5px; font-size: 11.5px; color: var(--muted); }
+  .file-card.image-card { max-width: 242px; }
+  .file-image-preview { display: block; width: 100%; max-height: 280px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); cursor: pointer; }
+  .file-card.image-card .file-name { margin-top: 7px; font-size: 11.5px; color: var(--muted); font-weight: 500; }
+  .file-card.image-card .file-meta { margin-top: 1px; }
   .file-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
   .file-btn {
     border: 1px solid var(--border);
@@ -791,6 +795,9 @@
   .msg.pw-ga { margin-top: 22px; }
   .msg.pw-ga .col { max-width: 100%; }
   .msg.pw-ga .bubble { max-width: 87%; min-width: 110px; border-top-left-radius: 16px; border-top-right-radius: 16px; }
+  /* Same ceiling for every assistant bubble, whether or not it opens a group.
+     No width is set, so short replies still shrink to their content. */
+  .msg.assistant .bubble { max-width: 87%; }
   .msg.pw3-ga { position: relative; }
   .pw3-sp { float: left; display: block; width: 23px; height: 13px; }
   .msg.user .pw3-sp { float: right; }
@@ -964,13 +971,26 @@
   .msg-images { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 5px; }
   .msg-image { display: block; width: 132px; height: 132px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); }
   .msg-image-note { width: 100%; color: var(--muted); font-size: 11px; }
-  .msg-actions { display: flex; align-items: center; gap: 1px; margin: -3px 12px 5px 15px; height: 23px; }
+  .msg-actions { display: flex; align-items: center; flex-wrap: nowrap; gap: 1px; margin: -3px 12px 5px 15px; min-height: 23px; }
   .msg-act { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-family: inherit; font-size: 11px; line-height: 1; cursor: pointer; }
   .msg-act .ic { width: 14px; height: 14px; }
   .msg-act:active { background: var(--chip-bg); }
+  .msg-act-sep { flex: none; width: 1px; height: 11px; margin: 0 5px 0 3px; background: var(--border); }
+  .msg-usage { flex: none; color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .msg-act-full { flex: none; margin-left: auto; margin-right: 2px; }
   #img-view { position: absolute; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(0, 0, 0, .9); }
   #img-view img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; }
   #img-view-close { position: absolute; top: 14px; right: 14px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .55); color: #fff; font-size: 24px; line-height: 1; cursor: pointer; }
+  #img-view-status { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); padding: 5px 10px; border-radius: 999px; background: rgba(0, 0, 0, .55); color: #fff; font-size: 11px; }
+
+  /* Full-screen reading view: covers the mini-app's top bar and composer. */
+  #msg-view { position: absolute; inset: 0; z-index: 65; display: flex; flex-direction: column; background: var(--panel); color: var(--text); }
+  #msg-view-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 22px 20px 86px; }
+  #msg-view-body .md { font-size: 18px; line-height: 1.78; }
+  #msg-view-body .msg-view-images { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+  #msg-view-body .msg-view-images img { display: block; max-width: 100%; max-height: 42vh; object-fit: contain; border-radius: 14px; border: 1px solid var(--border); background: var(--bg); }
+  #msg-view-exit { position: absolute; right: 16px; bottom: calc(14px + env(safe-area-inset-bottom)); display: inline-flex; align-items: center; gap: 5px; padding: 9px 14px; border: 1px solid var(--border); border-radius: 999px; background: var(--panel); box-shadow: 0 3px 12px rgba(0, 0, 0, .12); color: var(--text); font-family: inherit; font-size: 13px; line-height: 1; cursor: pointer; }
+  #msg-view-exit .ic { width: 14px; height: 14px; }
 
   .plugin-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
   .plugin-main { flex: 1; min-width: 0; }
@@ -1192,6 +1212,11 @@
   <div id="img-view" hidden>
     <button id="img-view-close" type="button" aria-label="关闭图片">×</button>
     <img id="img-view-img" alt="">
+    <div id="img-view-status" hidden></div>
+  </div>
+  <div id="msg-view" role="dialog" aria-modal="true" aria-label="消息全屏阅读" hidden>
+    <div id="msg-view-body"></div>
+    <button id="msg-view-exit" type="button" aria-label="退出全屏"></button>
   </div>
 </div>
 
@@ -1207,7 +1232,7 @@
   var STORAGE_KEY = 'dsh-xdc-state';
   var ACK_TIMEOUT_1 = 6000;
   var ACK_TIMEOUT_2 = 6000;
-  var VERSION = 'v2.30';
+  var VERSION = 'v2.31';
   var MAX_UPLOAD_BATCH = 30;  /* Keep in sync with the bot's ACK_LIMIT / upload-batch.js. */
   var MAX_UPLOAD_FILE_CHUNKS = 64;  /* Keep in sync with src/upload-chunks.js. */
   var APP_LANG = 'zh';
@@ -1265,6 +1290,20 @@
     "正在运行，发送会插入本轮…": "Running; messages will be inserted into this turn…",
     "输入消息…": "Type a message…",
     "发送中…": "Sending…",
+    "已发送": "Sent",
+    "发送超时，请重试": "Send timed out; please retry",
+    "\">⚠ 发送失败 · 点击重试</span></div>": "\">⚠ Send failed · Tap to retry</span></div>",
+    "全屏": "Fullscreen",
+    "<span>全屏</span>": "<span>Fullscreen</span>",
+    "<span>重试</span></button>": "<span>Retry</span></button>",
+    "退出": "Exit",
+    "退出全屏": "Exit fullscreen",
+    "正在加载高清图片…": "Loading full-resolution image…",
+    "原图加载失败，显示缩略图": "Could not load the original image; showing the thumbnail",
+    "原图加载超时，显示缩略图": "Loading the original image timed out; showing the thumbnail",
+    "当前客户端无法加载原图": "This client cannot load the original image",
+    "这条消息没有可显示的内容。": "This message has nothing to display.",
+    "<div class=\"empty-hint\">这条消息没有可显示的内容。</div>": "<div class=\"empty-hint\">This message has nothing to display.</div>",
     "待发送": "Ready to send",
     "\" aria-label=\"移除图片\">×</button></div>": "\" aria-label=\"Remove image\">×</button></div>",
     "\" aria-label=\"移除文件\">×</button></div>": "\" aria-label=\"Remove file\">×</button></div>",
@@ -1764,6 +1803,7 @@
     "stop": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\"><path d=\"M12.5 2.5H3.5C2.94772 2.5 2.5 2.94772 2.5 3.5V12.5C2.5 13.0523 2.94772 13.5 3.5 13.5H12.5C13.0523 13.5 13.5 13.0523 13.5 12.5V3.5C13.5 2.94772 13.0523 2.5 12.5 2.5Z\" fill=\"currentColor\"></path></svg>",
     "info": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\"><circle vector-effect=\"non-scaling-stroke\" cx=\"8\" cy=\"8\" r=\"6.5\" stroke=\"currentColor\"></circle><path vector-effect=\"non-scaling-stroke\" d=\"M8 7V11M8 4.5V5.5\" stroke=\"currentColor\"></path></svg>",
     "eye": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\"><path vector-effect=\"non-scaling-stroke\" d=\"M1.5 8C3.36 4.41 5.52 2.63 8 2.63C10.48 2.63 12.64 4.41 14.5 8C12.64 11.59 10.48 13.37 8 13.37C5.52 13.37 3.36 11.59 1.5 8Z\" stroke=\"currentColor\"></path><circle vector-effect=\"non-scaling-stroke\" cx=\"8\" cy=\"8\" r=\"2.25\" stroke=\"currentColor\"></circle></svg>",
+    "expand": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\"><path d=\"M6 2.6H2.6V6M10 2.6h3.4V6M6 13.4H2.6V10M10 13.4h3.4V10\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path></svg>",
     "close": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" fill=\"none\"><path vector-effect=\"non-scaling-stroke\" d=\"M2.5 2.5L13.5 13.5\" stroke=\"currentColor\"></path><path vector-effect=\"non-scaling-stroke\" d=\"M13.5 2.5L2.5 13.5\" stroke=\"currentColor\"></path></svg>",
     "chevron-left": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"1 1 14 14\" fill=\"none\"><path vector-effect=\"non-scaling-stroke\" d=\"M10 4L6.70711 7.29289C6.31658 7.68342 6.31658 8.31658 6.70711 8.70711L10 12\" stroke=\"currentColor\"></path></svg>",
     "chevron-down": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"1 1 14 14\" fill=\"none\"><path vector-effect=\"non-scaling-stroke\" d=\"M4 6L7.29289 9.29289C7.68342 9.68342 8.31658 9.68342 8.70711 9.29289L12 6\" stroke=\"currentColor\"></path></svg>",
@@ -1795,6 +1835,10 @@
   var seenEpoch = 0;         /* 机器人实例的 epoch：重载后 seq 归零，以此识别 */
   var state = null;
   var pending = [];          /* {id, text, status:'wait'|'retry'|'failed'|'acked', t1, t2} */
+  var localUploads = [];     /* optimistic attachment bubbles waiting for their snapshot echo */
+  var UPLOAD_CONFIRM_TIMEOUT = 60000;
+  var msgViewMessage = null; /* the assistant message currently shown full-screen */
+  var imageViewId = '';      /* attachment id of the image currently open in the viewer */
   var stickBottom = true;
   var newWhileUp = false;
   var prevCount = -1;
@@ -1888,7 +1932,11 @@
     toast: document.getElementById('toast'),
     imgView: document.getElementById('img-view'),
     imgViewImg: document.getElementById('img-view-img'),
-    imgViewClose: document.getElementById('img-view-close')
+    imgViewClose: document.getElementById('img-view-close'),
+    imgViewStatus: document.getElementById('img-view-status'),
+    msgView: document.getElementById('msg-view'),
+    msgViewBody: document.getElementById('msg-view-body'),
+    msgViewExit: document.getElementById('msg-view-exit')
   };
 
   /* ---------------- 工具 ---------------- */
@@ -2018,6 +2066,10 @@
     el.drawerPlugins.innerHTML = icon('agent-preset') + T('<span>插件</span>');
     el.drawerSettings.innerHTML = T('<span aria-hidden="true" style="display:inline-flex;width:18px;justify-content:center;font-size:16px">⚙</span><span>设置</span>');
     el.imgViewClose.textContent = '×';
+    if (el.msgViewExit) {
+      el.msgViewExit.innerHTML = icon('close') + '<span>' + esc(T('退出')) + '</span>';
+      el.msgViewExit.setAttribute('aria-label', T('退出全屏'));
+    }
     var carets = document.querySelectorAll('.chip-caret');
     for (var i = 0; i < carets.length; i++) carets[i].innerHTML = icon('chevron-down', 'sm');
   }
@@ -2353,6 +2405,8 @@
     var previousState = state;
     if ((previousState && previousState.session ? previousState.session.id : null) !== (p.session ? p.session.id : null)) {
       fileTransfers = {};
+      closeMessageView();
+      closeImageView();
     }
     processedSeq = p.seq;
     state = p;
@@ -2362,6 +2416,8 @@
     prunePending();
     ackPending(p.acked);
     ackStaged(p.acked);
+    syncLocalUploads(p);
+    autoFetchImageFiles();
     renderAll();
     if (realtimeEnabled && realtime && p.session && p.session.busy) {
       var wasBusy = !!(previousState && previousState.session && previousState.session.busy);
@@ -2407,6 +2463,144 @@
     clearItem(item);
     pending.splice(i, 1);
     sendMessage(item.text);   /* 新 id 重新发送 */
+  }
+
+  /* Optimistic image/file/voice bubbles. They exist until the snapshot echoes
+     the admitted prompt, or become a retryable failure when the host says so. */
+
+  function clearLocalUploadTimer(record) {
+    if (record.timer) { clearTimeout(record.timer); record.timer = null; }
+  }
+
+  function startLocalUploadTimer(record) {
+    clearLocalUploadTimer(record);
+    if (typeof setTimeout !== 'function') return;
+    record.timer = setTimeout(function () {
+      record.timer = null;
+      if (localUploads.indexOf(record) === -1 || record.status === 'acked') return;
+      record.status = 'failed';
+      record.error = T('发送超时，请重试');
+      try { renderMessages(); } catch (e) { /* view not ready */ }
+    }, UPLOAD_CONFIRM_TIMEOUT);
+  }
+
+  function pushLocalUpload(items, caption, batchId) {
+    if (!Array.isArray(items) || items.length === 0) return null;
+    var record = {
+      id: uuid(),
+      items: items,
+      text: caption || '',
+      batchId: batchId || null,
+      status: 'wait',
+      error: '',
+      echoAid: batchId ? 'batch-' + batchId : items[0].id,
+      timer: null,
+    };
+    localUploads.push(record);
+    startLocalUploadTimer(record);
+    return record;
+  }
+
+  function localUploadMessage(record) {
+    var images = [];
+    var labels = [];
+    for (var i = 0; i < record.items.length; i++) {
+      var item = record.items[i] || {};
+      if (item.kind === 'image') {
+        images.push({ data: 'data:' + (item.mime || 'image/jpeg') + ';base64,' + String(item.data || ''), name: item.name || T('图片') });
+      } else if (item.kind === 'file') {
+        labels.push('[File "' + String(item.name || T('文件')) + '" from the DSH mini-app]');
+      }
+    }
+    var message = {
+      role: 'user',
+      text: labels.length === 0 ? (record.text || '') : labels.join('\n') + (record.text ? '\n' + record.text : ''),
+      local: record.status,
+      localId: record.id,
+      localUpload: record.id,
+      localError: record.error || '',
+    };
+    if (images.length > 0) message.images = images;
+    if (record.items.length === 1 && record.items[0] && record.items[0].kind === 'voice') {
+      message.voice = { name: record.items[0].name || T('语音'), duration: record.items[0].seconds ? fmtClock(record.items[0].seconds * 1000) : undefined };
+      message.text = record.text || '';
+    }
+    return message;
+  }
+
+  function uploadErrorFor(record, snapshot) {
+    if (!snapshot || !Array.isArray(snapshot.actionErrors)) return '';
+    for (var i = 0; i < record.items.length; i++) {
+      var id = record.items[i] && record.items[i].id;
+      for (var j = 0; j < snapshot.actionErrors.length; j++) {
+        var failure = snapshot.actionErrors[j];
+        if (failure && failure.id === id) return String(failure.message || '');
+      }
+    }
+    return '';
+  }
+
+  function syncLocalUploads(snapshot) {
+    if (localUploads.length === 0) return;
+    var acked = Array.isArray(snapshot && snapshot.acked) ? snapshot.acked : [];
+    for (var i = localUploads.length - 1; i >= 0; i--) {
+      var record = localUploads[i];
+      if (hasEcho(record.echoAid)) {
+        clearLocalUploadTimer(record);
+        localUploads.splice(i, 1);
+        continue;
+      }
+      var error = uploadErrorFor(record, snapshot);
+      if (error.length > 0) {
+        clearLocalUploadTimer(record);
+        record.status = 'failed';
+        record.error = error;
+        continue;
+      }
+      var every = record.items.length > 0;
+      for (var j = 0; j < record.items.length; j++) {
+        if (acked.indexOf(record.items[j].id) === -1) { every = false; break; }
+      }
+      if (every && record.status !== 'acked') {
+        clearLocalUploadTimer(record);
+        record.status = 'acked';
+        record.error = '';
+      }
+    }
+  }
+
+  function resendLocalUpload(record) {
+    if (!record || record.status !== 'failed' || localUploads.indexOf(record) === -1) return;
+    clearLocalUploadTimer(record);
+    var batch = record.batchId !== null || record.items.length > 1;
+    var batchId = batch ? uuid() : null;
+    for (var i = 0; i < record.items.length; i++) record.items[i].id = uuid();
+    record.batchId = batchId;
+    record.echoAid = batchId ? 'batch-' + batchId : record.items[0].id;
+    var sends = [];
+    for (var j = 0; j < record.items.length; j++) {
+      var item = record.items[j];
+      var extra = item.seconds === undefined ? {} : { seconds: item.seconds };
+      if (batch) {
+        extra.batchId = batchId;
+        extra.index = j;
+        extra.total = record.items.length;
+      }
+      if (j === 0 && record.text) extra.text = record.text;
+      sends.push({ item: item, extra: extra });
+    }
+    if (batch) {
+      for (var k = 0; k < sends.length; k++) {
+        if (!sendUpload(sends[k].item.kind, sends[k].item.name, sends[k].item.mime, sends[k].item.data, sends[k].extra, sends[k].item.id, true)) return;
+      }
+    }
+    record.status = 'wait';
+    record.error = '';
+    for (var m = 0; m < sends.length; m++) {
+      sendUpload(sends[m].item.kind, sends[m].item.name, sends[m].item.mime, sends[m].item.data, sends[m].extra, sends[m].item.id);
+    }
+    startLocalUploadTimer(record);
+    try { renderMessages(); } catch (e) { /* view not ready */ }
   }
 
   /* ---------------- 渲染 ---------------- */
@@ -2455,6 +2649,7 @@
       if (hasEcho(pending[k].id)) continue;
       out.push({ role: 'user', text: pending[k].text, local: pending[k].status, localId: pending[k].id });
     }
+    for (var u = 0; u < localUploads.length; u++) out.push(localUploadMessage(localUploads[u]));
     return out;
   }
 
@@ -2602,6 +2797,10 @@
     return (n / 1024 / 1024).toFixed(1) + ' MB';
   }
 
+  function isImageFileName(name) {
+    return /\.(?:png|jpe?g|gif|webp|bmp|avif)$/iu.test(String(name || ''));
+  }
+
   function canForwardFiles() {
     return !!(window.webxdc && typeof window.webxdc.sendToChat === 'function');
   }
@@ -2609,8 +2808,12 @@
   function fileCardHtml(f) {
     var id = String(f.id || '');
     var name = String(f.name || 'file');
+    var image = isImageFileName(name);
     var tr = fileTransfers[id];
     var busy = tr && (tr.status === 'requesting' || tr.status === 'receiving');
+    var preview = image && tr && tr.status === 'done' && tr.url
+      ? '<img class="file-image-preview" src="' + esc(tr.url) + '" alt="' + esc(name) + '" role="button" tabindex="0">'
+      : '';
     var status = '';
     if (f.tooLarge === true) {
       status = T('<div class="file-hint">文件超过 5MB，已发到聊天页，请在那里查看或转发。</div>');
@@ -2619,7 +2822,7 @@
     } else if (busy) {
       var progress = tr.total > 0 ? ' ' + tr.received + '/' + tr.total : '';
       status = '<div class="file-progress" data-file-progress="' + esc(id) + '">' + esc(T('下载中…') + progress) + '</div>';
-    } else if (tr && tr.status === 'done') {
+    } else if (tr && tr.status === 'done' && (!image || !tr.url)) {
       status = T('<div class="file-progress">文件已准备好在本地。</div>');
     }
     var actions = '';
@@ -2631,7 +2834,8 @@
           T('转发…') + '</button>';
       }
     }
-    return '<div class="msg file"><div class="file-card"><div class="file-name">' + esc(name) + '</div>' +
+    return '<div class="msg file"><div class="file-card' + (image ? ' image-card' : '') + '">' + preview +
+      '<div class="file-name">' + esc(name) + '</div>' +
       '<div class="file-meta">' + esc(fileSizeText(f.size)) + '</div>' + status +
       (actions ? '<div class="file-actions">' + actions + '</div>' : '') + '</div></div>';
   }
@@ -2741,15 +2945,18 @@
         for (var h = 0; h < bytes.length; h++) hex += ('0' + bytes[h].toString(16)).slice(-2);
         if (hex.toLowerCase() !== transfer.sha256.toLowerCase()) throw new Error(T('文件校验失败'));
       }
-      transfer.blob = new Blob([all], { type: 'application/octet-stream' });
+      transfer.blob = new Blob([all], { type: transfer.mime || 'application/octet-stream' });
       transfer.status = 'done';
       transfer.error = '';
+      try { if (!transfer.url) transfer.url = URL.createObjectURL(transfer.blob); } catch (e) { transfer.url = ''; }
+      if (transfer.want === 'view') applyFullImage(fileId, transfer);
       renderMessages();
       if (transfer.want === 'forward') forwardFileBlob(transfer.blob, transfer.name);
-      else saveFileBlob(transfer.blob, transfer.name);
+      else if (transfer.want === 'download') saveFileBlob(transfer.blob, transfer.name);
     } catch (error) {
       transfer.status = 'error';
       transfer.error = error && error.message ? error.message : String(error);
+      if (transfer.want === 'view' && imageViewId === fileId && !el.imgView.hidden) showImageViewerError(T('原图加载失败，显示缩略图'));
       renderMessages();
     }
   }
@@ -2763,6 +2970,7 @@
       transfer.timer = null;
       transfer.status = 'error';
       transfer.error = String(p.message || T('下载失败'));
+      if (transfer.want === 'view' && imageViewId === p.fileId && !el.imgView.hidden) showImageViewerError(transfer.error || T('原图加载失败，显示缩略图'));
       renderMessages();
       return;
     }
@@ -2774,6 +2982,8 @@
       renderMessages();
       return;
     }
+    if (typeof p.mime === 'string' && p.mime.length > 0) transfer.mime = p.mime;
+    if (typeof p.name === 'string' && p.name.length > 0 && !transfer.name) transfer.name = p.name;
     if (!Array.isArray(transfer.chunks) || transfer.total !== total) {
       if (transfer.status === 'receiving' && transfer.total !== 0) {
         transfer.status = 'error';
@@ -2808,6 +3018,51 @@
     }
   }
 
+  /** Images of one message, shared by chat bubbles and the full-screen reader. */
+  function messageImagesHtml(m, wrapperClass, imageClass) {
+    var html = '';
+    var loaded = Array.isArray(m.images) ? m.images.length : 0;
+    if (loaded > 0) {
+      var parts = [];
+      for (var i = 0; i < m.images.length; i++) {
+        var img = m.images[i];
+        if (!img || typeof img.data !== 'string') continue;
+        var src = (typeof img.id === 'string' && finishedImageUrl(img.id)) || img.data;
+        parts.push('<img class="' + (imageClass || 'msg-image') + '" src="' + esc(src) + '" alt="' + esc(img.name || T('图片')) +
+          '" role="button" tabindex="0" loading="lazy"' +
+          (typeof img.id === 'string' && img.id.length > 0 ? ' data-image-id="' + esc(img.id) + '"' : '') + '>');
+      }
+      if (parts.length > 0) html = '<div class="' + (wrapperClass || 'msg-images') + '">' + parts.join('') + '</div>';
+    }
+    if (typeof m.imageCount === 'number' && m.imageCount > loaded) {
+      html += T('<div class="msg-image-note">还有 ') + (m.imageCount - loaded) + T(' 张图片未加载</div>');
+    }
+    return html;
+  }
+
+  function openMessageView(id) {
+    var list = collectMessages();
+    var found = null;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && String(list[i].id) === String(id)) { found = list[i]; break; }
+    }
+    if (!found) return;
+    msgViewMessage = found;
+    var html = messageImagesHtml(found, 'msg-view-images', 'msg-view-image');
+    var text = found.text == null ? '' : String(found.text);
+    if (text.length > 0) html += markdownHtml(text);
+    el.msgViewBody.innerHTML = html || T('<div class="empty-hint">这条消息没有可显示的内容。</div>');
+    el.msgView.hidden = false;
+    el.msgViewBody.scrollTop = 0;
+  }
+
+  function closeMessageView() {
+    if (!el.msgView) return;
+    el.msgView.hidden = true;
+    el.msgViewBody.innerHTML = '';
+    msgViewMessage = null;
+  }
+
   function renderMessages() {
     var list = collectMessages();
     var stick = stickBottom;
@@ -2840,16 +3095,7 @@
       lastRole = isVoice ? null : role;
       var avatar = groupStart ? avatarHtml(role) : '';
       var groupClass = groupStart ? ' pw-ga pw3-ga' : '';
-      var embedded = '';
-      if (Array.isArray(m.images) && m.images.length > 0) {
-        embedded = '<div class="msg-images">' + m.images.map(function (img) {
-          if (!img || typeof img.data !== 'string') return '';
-          return '<img class="msg-image" src="' + esc(img.data) + '" alt="' + esc(img.name || T('图片')) + '" role="button" tabindex="0" loading="lazy">';
-        }).join('') + '</div>';
-      }
-      if (typeof m.imageCount === 'number' && m.imageCount > ((m.images && m.images.length) || 0)) {
-        embedded += T('<div class="msg-image-note">还有 ') + (m.imageCount - ((m.images && m.images.length) || 0)) + T(' 张图片未加载</div>');
-      }
+      var embedded = messageImagesHtml(m, 'msg-images', 'msg-image');
       var bubble = isVoice
         ? voiceBubbleHtml(m.voice, text)
         : '<div class="bubble">' + (groupStart ? '<span class="pw3-sp"></span>' : '') + embedded + (text.length > 0 ? markdownHtml(text) : '') + '</div>';
@@ -2860,16 +3106,27 @@
       }
       if (role === 'user' && m.local) {
         var meta = '';
-        if (m.local === 'wait') meta = T('<div class="meta">⏳ 发送中</div>');
+        if (m.local === 'wait') meta = m.localUpload
+          ? '<div class="meta">' + esc('⏳ ' + T('发送中…')) + '</div>'
+          : T('<div class="meta">⏳ 发送中</div>');
         else if (m.local === 'retry') meta = T('<div class="meta">⏳ 重发中…</div>');
-        else if (m.local === 'acked') meta = T('<div class="meta">✓ 已送达</div>');
-        else if (m.local === 'failed') meta = '<div class="meta"><span class="fail" data-fail="' + esc(m.localId) + T('">⚠ 未送达 · 点击重发</span></div>');
+        else if (m.local === 'acked') meta = m.localUpload
+          ? '<div class="meta">' + esc('✓ ' + T('已发送')) + '</div>'
+          : T('<div class="meta">✓ 已送达</div>');
+        else if (m.local === 'failed') meta = m.localUpload
+          ? '<div class="meta"><span class="fail" data-fail="' + esc(m.localId) + '" title="' + esc(m.localError || '') + T('">⚠ 发送失败 · 点击重试</span></div>')
+          : '<div class="meta"><span class="fail" data-fail="' + esc(m.localId) + T('">⚠ 未送达 · 点击重发</span></div>');
         html += '<div class="msg user' + srcClass + groupClass + '"><div class="col">' + bubble + meta + '</div>' + avatar + '</div>';
       } else {
         var actions = '';
         if (role === 'assistant' && i === lastAssistant && m.id !== undefined) {
           actions = '<div class="msg-actions"><button class="msg-act" type="button" data-msg-copy="' + esc(m.id) + '">' + icon('copy') + T('<span>复制</span></button>') +
-            '<button class="msg-act" type="button" data-msg-retry="1">' + icon('refresh') + T('<span>重试</span></button></div>');
+            '<button class="msg-act" type="button" data-msg-retry="1">' + icon('refresh') + T('<span>重试</span></button>');
+          if (typeof m.usage === 'string' && m.usage.length > 0) {
+            actions += '<span class="msg-act-sep" aria-hidden="true"></span><span class="msg-usage">' + esc(m.usage) + '</span>';
+          }
+          actions += '<button class="msg-act msg-act-full" type="button" data-msg-full="' + esc(m.id) + '">' +
+            icon('expand') + T('<span>全屏</span>') + '</button></div>';
         }
         html += '<div class="msg ' + role + srcClass + groupClass + '">' + bubble + avatar + '</div>' + actions;
       }
@@ -4653,15 +4910,113 @@
     if (act === 'close') { closeSheet(); return; }
   }
 
-  function openImageView(src) {
-    if (typeof src !== 'string' || src.indexOf('data:image/') !== 0) return;
-    el.imgViewImg.src = src;
+  function showImageViewerError(message) {
+    if (!el.imgViewStatus) return;
+    el.imgViewStatus.textContent = message || T('原图加载失败，显示缩略图');
+    el.imgViewStatus.hidden = false;
+  }
+
+  function requestMessageImage(imageId) {
+    if (!imageId) return;
+    var current = fileTransfers[imageId];
+    if (current && current.status === 'done' && current.url) {
+      if (imageViewId === imageId && !el.imgView.hidden) {
+        el.imgViewImg.src = current.url;
+        if (el.imgViewStatus) el.imgViewStatus.hidden = true;
+      }
+      return;
+    }
+    if (current && (current.status === 'requesting' || current.status === 'receiving')) return;
+    if (!window.webxdc || typeof window.webxdc.sendUpdate !== 'function') {
+      showImageViewerError(T('当前客户端无法加载原图'));
+      return;
+    }
+    var requestId = uuid();
+    var transfer = {
+      requestId: requestId,
+      want: 'view',
+      status: 'requesting',
+      total: 0,
+      received: 0,
+      chunks: [],
+      size: 0,
+      name: '',
+      sha256: '',
+      mime: '',
+      error: '',
+      timer: null,
+      blob: null,
+      url: '',
+    };
+    fileTransfers[imageId] = transfer;
+    transfer.timer = setTimeout(function () {
+      if (fileTransfers[imageId] !== transfer || transfer.status === 'done') return;
+      transfer.status = 'error';
+      transfer.error = T('下载超时，请重试');
+      if (imageViewId === imageId && !el.imgView.hidden) showImageViewerError(T('原图加载超时，显示缩略图'));
+      renderMessages();
+    }, 120000);
+    post({ v: 1, id: requestId, type: 'image-request', imageId: imageId });
+  }
+
+  /** @returns the object URL of a finished full-size image, or undefined. */
+  function finishedImageUrl(imageId) {
+    var transfer = imageId ? fileTransfers[imageId] : undefined;
+    return transfer && transfer.status === 'done' && transfer.url ? transfer.url : undefined;
+  }
+
+  /** After the full bytes arrive, upgrade the open viewer and thumbnails. */
+  function applyFullImage(imageId, transfer) {
+    if (!transfer || !transfer.url) return;
+    if (imageViewId === imageId && !el.imgView.hidden) {
+      el.imgViewImg.src = transfer.url;
+      if (el.imgViewStatus) el.imgViewStatus.hidden = true;
+    }
+    var nodes = document.querySelectorAll('[data-image-id]');
+    for (var i = 0; i < nodes.length; i++) {
+      if (nodes[i].getAttribute('data-image-id') === imageId) nodes[i].src = transfer.url;
+    }
+  }
+
+  function openImageView(src, imageId) {
+    if (typeof src !== 'string' || (src.indexOf('data:image/') !== 0 && src.indexOf('blob:') !== 0)) return;
+    imageViewId = typeof imageId === 'string' ? imageId : '';
+    var full = imageViewId ? finishedImageUrl(imageViewId) : undefined;
+    el.imgViewImg.src = full || src;
     el.imgView.hidden = false;
+    if (imageViewId) {
+      if (full) {
+        if (el.imgViewStatus) el.imgViewStatus.hidden = true;
+      } else {
+        if (el.imgViewStatus) {
+          el.imgViewStatus.textContent = T('正在加载高清图片…');
+          el.imgViewStatus.hidden = false;
+        }
+        requestMessageImage(imageViewId);
+      }
+    } else if (el.imgViewStatus) {
+      el.imgViewStatus.hidden = true;
+    }
   }
 
   function closeImageView() {
+    imageViewId = '';
     el.imgView.hidden = true;
     el.imgViewImg.removeAttribute('src');
+    if (el.imgViewStatus) el.imgViewStatus.hidden = true;
+  }
+
+  /** Image cards load in the background as soon as their snapshot arrives. */
+  function autoFetchImageFiles() {
+    if (!window.webxdc || typeof window.webxdc.sendUpdate !== 'function') return;
+    var files = (state && state.files) || [];
+    for (var i = 0; i < files.length; i++) {
+      var file = files[i];
+      if (!file || file.downloadable !== true || file.tooLarge === true) continue;
+      if (!isImageFileName(file.name)) continue;
+      if (fileTransfers[file.id]) continue;
+      requestFileDownload(file.id, 'inline');
+    }
   }
 
   function renderAll() {
@@ -4818,6 +5173,11 @@
         items[i].status = 'sending';
         sendUpload(items[i].kind, items[i].name, items[i].mime, items[i].data, extras[i], items[i].id);
       }
+      if (typeof pushLocalUpload === 'function') pushLocalUpload(items, caption, batchId);
+      if (typeof staged !== 'undefined' && Array.isArray(staged)) {
+        staged = staged.filter(function (stagedItem) { return items.indexOf(stagedItem) === -1; });
+      }
+      if (typeof renderMessages === 'function') renderMessages();
       el.input.value = '';
       autoGrow();
       renderStaged();
@@ -4837,6 +5197,11 @@
       else item.status = 'ready';
     }
     if (sent > 0) {
+      if (typeof pushLocalUpload === 'function') pushLocalUpload(items, caption, null);
+      if (typeof staged !== 'undefined' && Array.isArray(staged)) {
+        staged = staged.filter(function (stagedItem) { return items.indexOf(stagedItem) === -1; });
+      }
+      if (typeof renderMessages === 'function') renderMessages();
       el.input.value = '';
       autoGrow();
     }
@@ -4849,6 +5214,7 @@
     var text = el.input.value.trim();
     var outgoing = staged.filter(function (item) { return item.status !== 'sending'; });
     if (outgoing.length > 0) {
+      stickBottom = true;
       sendStagedItems(outgoing, text);
       return;
     }
@@ -5397,8 +5763,16 @@
         requestFileDownload(fileForward.getAttribute('data-file-forward') || '', 'forward');
         return;
       }
-      var image = t.closest ? t.closest('.msg-image') : null;
-      if (image) { openImageView(image.getAttribute('src') || ''); return; }
+      var image = t.closest ? t.closest('.msg-image, .file-image-preview') : null;
+      if (image) {
+        openImageView(image.getAttribute('src') || '', image.getAttribute('data-image-id') || '');
+        return;
+      }
+      var fullButton = t.closest ? t.closest('[data-msg-full]') : null;
+      if (fullButton) {
+        openMessageView(fullButton.getAttribute('data-msg-full') || '');
+        return;
+      }
       var copyButton = t.closest ? t.closest('[data-msg-copy]') : null;
       if (copyButton) {
         var wanted = copyButton.getAttribute('data-msg-copy');
@@ -5419,6 +5793,12 @@
       for (var j = 0; j < pending.length; j++) {
         if (pending[j].id === fid && pending[j].status === 'failed') {
           resendFailed(pending[j]);
+          return;
+        }
+      }
+      for (var u = 0; u < localUploads.length; u++) {
+        if (localUploads[u].id === fid && localUploads[u].status === 'failed') {
+          resendLocalUpload(localUploads[u]);
           return;
         }
       }
@@ -5453,6 +5833,13 @@
     el.imgView.addEventListener('click', function (e) {
       if (e.target === el.imgView || e.target === el.imgViewClose) closeImageView();
     });
+    if (el.msgViewExit) el.msgViewExit.addEventListener('click', closeMessageView);
+    if (el.msgViewBody) el.msgViewBody.addEventListener('click', function (e) {
+      var image = e.target && e.target.closest ? e.target.closest('.msg-view-image') : null;
+      if (image) {
+        openImageView(image.getAttribute('src') || '', image.getAttribute('data-image-id') || '');
+      }
+    });
     el.chatMain.addEventListener('scroll', onChatScroll, { passive: true });
     window.addEventListener('resize', autoGrow);
     window.addEventListener('resize', paintAvatarBubbles);
@@ -5460,6 +5847,7 @@
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
       if (!el.imgView.hidden) { closeImageView(); return; }
+      if (!el.msgView.hidden) { closeMessageView(); return; }
       if (sheet) { closeSheet(); return; }
       if (!el.sessionsView.hidden) goChat();
     });

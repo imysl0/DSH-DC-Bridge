@@ -88,6 +88,24 @@ test('a single attachment keeps the old one-action path with its caption', () =>
   assert.equal(Object.hasOwn(calls[0], 'batchId'), false)
 })
 
+test('sent attachments leave the composer and become an optimistic message at once', () => {
+  const sandbox = page(() => true)
+  let rendered = 0
+  const optimistic = []
+  const list = [staged('only.jpg', 'id-1')]
+  sandbox.staged = list
+  sandbox.pushLocalUpload = (items, caption, batchId) => { optimistic.push({ items, caption, batchId }) }
+  sandbox.renderMessages = () => { rendered += 1 }
+  sandbox.el.input.value = 'caption'
+  sandbox.sendStagedItems(list, 'caption')
+  assert.equal(optimistic.length, 1)
+  assert.equal(optimistic[0].caption, 'caption')
+  assert.equal(optimistic[0].batchId, null)
+  assert.equal(optimistic[0].items[0].name, 'only.jpg')
+  assert.equal(sandbox.staged.length, 0)
+  assert.equal(rendered, 1)
+})
+
 test('more than 30 attachments are refused client-side instead of overflowing the ack ring', () => {
   let sent = 0
   const sandbox = page(() => { sent += 1; return true })

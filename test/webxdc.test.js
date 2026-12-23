@@ -8,6 +8,7 @@ import { REALTIME_SCOPE } from '../src/realtime.js'
 import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { createHash } from 'node:crypto'
 
 test('snapshot JSON makes lone UTF-16 surrogates safe for the core parser', () => {
   const json = snapshotJson({ text: 'x\ud83d', nested: ['ok', '\udc00'] })
@@ -24,7 +25,7 @@ test('every snapshot shrink step uses the safe serializer', async () => {
 })
 
 /** Build the module with mocked dependencies and captured side effects. */
-function setup({ events = [], records = [], surfaces = {}, usageTurns, agentPreset, services = {}, busyMessages, realtimeIntervalMs } = {}) {
+function setup({ events = [], records = [], surfaces = {}, usageTurns, agentPreset, services = {}, busyMessages, realtimeIntervalMs, uploadOutcome } = {}) {
   const sent = []
   const realtimeSent = []
   const realtimeAdvertisements = []
@@ -108,7 +109,10 @@ function setup({ events = [], records = [], surfaces = {}, usageTurns, agentPres
     describe: async () => facts,
     getBusyMessages: () => busyMessages ?? 'steer',
     dispatchText: async (chatId, text, actionId) => { dispatched.push({ chatId, text, actionId }) },
-    dispatchUpload: async (chatId, upload, actionId) => { uploaded.push({ chatId, upload, actionId }) },
+    dispatchUpload: async (chatId, upload, actionId) => {
+      uploaded.push({ chatId, upload, actionId })
+      return typeof uploadOutcome === 'function' ? uploadOutcome(chatId, upload, actionId) : undefined
+    },
     switchSession: async (chatId, request) => { switchCalls.push({ chatId, request }) },
     newSession: async (chatId, choice) => { sessionsStarted.push({ chatId, choice }) },
     adminSession: async (chatId, adminAction) => { adminCalls.push({ chatId, action: adminAction }) },
@@ -460,7 +464,7 @@ test('an instance the bot sent itself is registered from its first update', asyn
   assert.ok(snapshot.acked.includes('hello-1'))
 })
 
-test('assistant bubbles carry the turn usage trailer, like the chat answers', async () => {
+test('assistant bubbles carry compact turn usage instead of the chat trailer text', async () => {
   const t = setup({
     events: [
       { seq: 1, type: 'user/message', data: { content: [{ type: 'text', text: 'hi' }], source: { kind: 'user' } } },
@@ -476,8 +480,10 @@ test('assistant bubbles carry the turn usage trailer, like the chat answers', as
   await t.module.onInstance({ chatId: 11, id: 555 })
   await t.flush()
   const snapshot = JSON.parse(t.sent[0].json).payload
-  const assistant = snapshot.messages.filter((m) => m.role === 'assistant').map((m) => m.text)
-  assert.deepEqual(assistant, ['hello\n\n用量 1.2k tok · 本轮消费 ≈ ¥0.0021', 'no cost here'])
+  const assistant = snapshot.messages.filter((m) => m.role === 'assistant')
+  assert.deepEqual(assistant.map((m) => m.text), ['hello', 'no cost here'])
+  assert.equal(assistant[0].usage, '1.2k · ¥0.0021')
+  assert.equal(assistant[1].usage, undefined)
 })
 
 test('the delivery setting is stored, echoed, and chat-only hides assistant bubbles', async () => {
@@ -999,6 +1005,106 @@ test('snapshot messages carry small thumbnails from the attachment store', async
   assert.ok(calls[0].target.imageTargetBytes <= calls[0].target.maxImageBytes)
 })
 
+test('mini-app picture prompt labels are hidden while the images remain', async () => {
+  const t = setup({
+    events: [{
+      seq: 1,
+      type: 'user/message',
+      data: {
+        source: { kind: 'user', rpcId: 'deltachat:11:xdc:upload-77' },
+        content: [
+          { type: 'text', text: '[Picture 1/2 "a.jpg" from the DSH mini-app]\n[Picture 2/2 "b.jpg" from the DSH mini-app]\nboth' },
+          { type: 'image', attachment: { attachmentId: 'att-a', mediaType: 'image/jpeg', width: 10, height: 10, bytes: 20 } },
+          { type: 'image', attachment: { attachmentId: 'att-b', mediaType: 'image/jpeg', width: 10, height: 10, bytes: 20 } },
+        ],
+      },
+    }],
+    services: {
+      attachments: {
+        readImageRequest: async (ref) => ({ mediaType: 'image/jpeg', width: 1, height: 1, data: Buffer.from(ref.attachmentId) }),
+      },
+    },
+  })
+  const read = { payload: undefined, serial: 1 }
+  lastRpc = read
+  t.rpc.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial: read.serial, payload: read.payload }])
+  t.module.start(t.dc, 7)
+  await t.module.onInstance({ chatId: 11, id: 555 })
+  await t.flush()
+  const message = JSON.parse(t.sent[0].json).payload.messages[0]
+  assert.equal(message.text, 'both')
+  assert.equal(message.origin, 'app')
+  assert.equal(message.aid, 'upload-77')
+  assert.equal(message.imageCount, 2)
+  assert.deepEqual(message.images.map((image) => image.id).sort(), ['att-a', 'att-b'])
+})
+
+test('assistant Markdown local images render and image-request returns the original bytes', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-wx-image-'))
+  const imagePath = join(dir, 'shot.png')
+  const fullBytes = Buffer.from('full-size-image-bytes')
+  await writeFile(imagePath, fullBytes)
+  const saved = []
+  const t = setup({
+    events: [{
+      seq: 1,
+      type: 'assistant/message',
+      data: { turn: 1, message: { content: [{ type: 'text', text: `Look:\n![shot](<${imagePath}>)\nAfter` }] } },
+    }],
+    services: {
+      attachments: {
+        saveImage: async (input) => {
+          saved.push(input)
+          return { attachmentId: 'md-shot-1', mediaType: 'image/png', width: 2, height: 2, bytes: input.data.length, name: input.name }
+        },
+        readImageRequest: async () => ({ mediaType: 'image/png', width: 2, height: 2, data: Buffer.from('thumb') }),
+        readImage: async (ref) => ({ ref, data: fullBytes }),
+      },
+    },
+  })
+  const read = { payload: undefined, serial: 1 }
+  lastRpc = read
+  t.rpc.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial: read.serial, payload: read.payload }])
+  t.module.start(t.dc, 7)
+  await t.module.onInstance({ chatId: 11, id: 555 })
+  await t.flush()
+  const snapshot = JSON.parse(t.sent[0].json).payload
+  const message = snapshot.messages[0]
+  assert.match(message.text, /^Look:/u)
+  assert.equal(message.text.includes('!['), false)
+  assert.equal(message.text.includes(imagePath), false)
+  assert.equal(message.imageCount, 1)
+  assert.equal(message.images[0].id, 'md-shot-1')
+  assert.equal(message.images[0].data, 'data:image/png;base64,' + Buffer.from('thumb').toString('base64'))
+  assert.equal(saved.length, 1)
+  assert.equal(saved[0].mediaType, 'image/png')
+
+  action(t.dcHandlers, { v: 1, id: 'full-image-1', type: 'image-request', imageId: 'md-shot-1' })
+  await waitFor(() => t.sent.some((sent) => JSON.parse(sent.json).payload?.type === 'file-chunk'))
+  const chunks = t.sent.map((sent) => JSON.parse(sent.json).payload).filter((payload) => payload?.type === 'file-chunk')
+  const rebuilt = Buffer.concat(chunks.map((chunk) => Buffer.from(chunk.data, 'base64')))
+  assert.deepEqual(rebuilt, fullBytes)
+  assert.ok(chunks.every((chunk) => chunk.total === chunks.length && chunk.size === fullBytes.length))
+  assert.equal(chunks[0].mime, 'image/png')
+  assert.equal(chunks[0].sha256, createHash('sha256').update(fullBytes).digest('hex'))
+  await rm(dir, { recursive: true, force: true })
+})
+
+test('failed upload actions are reported in the snapshot for a retryable local bubble', async () => {
+  const t = setup({ uploadOutcome: () => false })
+  const read = { payload: undefined, serial: 1 }
+  lastRpc = read
+  t.rpc.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial: read.serial, payload: read.payload }])
+  t.module.start(t.dc, 7)
+  await t.module.onInstance({ chatId: 11, id: 555 })
+  await t.flush()
+  action(t.dcHandlers, { v: 1, id: 'upload-failed-1', type: 'upload', kind: 'image', name: 'cat.jpg', mime: 'image/jpeg', data: 'QUJD' })
+  await t.flush()
+  const snapshot = JSON.parse(t.sent[t.sent.length - 1].json).payload
+  assert.ok(snapshot.acked.includes('upload-failed-1'))
+  assert.deepEqual(snapshot.actionErrors, [{ id: 'upload-failed-1', message: '发送没有完成，请重试' }])
+})
+
 test('plugin panel lists bundles and toggles or installs only offered targets', async () => {
   const calls = []
   const bundles = [
@@ -1125,4 +1231,27 @@ test('snapshot messages and notices carry timestamps for chronological ordering'
   assert.equal(snapshot.notices.at(-1), '⏹ 已停止。')
   assert.equal(typeof snapshot.noticeTimes.at(-1), 'number')
   assert.equal(snapshot.noticeTimes.length, snapshot.notices.length)
+})
+
+test('saved app notifications survive reload but obsolete Web-mirror notices are dropped', async () => {
+  const t = setup()
+  t.store.data.webxdcNotices = {
+    '11': {
+      sessionId: 'session-1',
+      items: [
+        { text: '🖥 来自 Web：\nold duplicate', at: 1 },
+        { text: 'saved app notice', at: 2 },
+      ],
+    },
+  }
+  const read = { payload: undefined, serial: 1 }
+  lastRpc = read
+  t.rpc.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial: read.serial, payload: read.payload }])
+  t.module.start(t.dc, 7)
+  await t.flush()
+  await t.module.onInstance({ chatId: 11, id: 555 })
+  await t.flush()
+  const snapshot = JSON.parse(t.sent[t.sent.length - 1].json).payload
+  assert.ok(snapshot.notices.includes('saved app notice'))
+  assert.equal(snapshot.notices.some((text) => text.includes('来自 Web')), false)
 })

@@ -206,7 +206,7 @@ export function createBridge(ctx, config, core) {
   function deliverNotification(chatId, text, options = {}) {
     const mode = deliveryPrefs(chatId).notify
     const hasApp = webxdc !== undefined
-    const toApp = goesTo(mode, 'app') && hasApp
+    const toApp = options.skipApp !== true && goesTo(mode, 'app') && hasApp
     const toChat = goesTo(mode, 'chat') || !hasApp
     if (toApp) {
       webxdc.note(chatId, text, true)

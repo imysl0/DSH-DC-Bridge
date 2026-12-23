@@ -94,3 +94,13 @@ test('a file over 5MB gets a hint card but no download or forward buttons', () =
   assert.equal(card.includes('data-file-download'), false)
   assert.equal(card.includes('data-file-forward'), false)
 })
+
+test('a finished image card shows its inline preview instead of only a filename', () => {
+  const { sandbox } = page()
+  sandbox.state.files.push({ id: 'img-card-1', name: 'shot.png', size: bytes.length, downloadable: true, tooLarge: false })
+  sandbox.fileTransfers['img-card-1'] = { status: 'done', url: 'blob:full-image', chunks: [], total: 1, received: 1 }
+  const card = sandbox.fileCardHtml({ id: 'img-card-1', name: 'shot.png', size: bytes.length, downloadable: true, tooLarge: false })
+  assert.match(card, /class="file-image-preview"/)
+  assert.match(card, /src="blob:full-image"/)
+  assert.match(card, /image-card/)
+})
