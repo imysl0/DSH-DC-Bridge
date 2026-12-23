@@ -2,6 +2,10 @@
 
 This is a fork of `@soffits/dsh-deltachat-bot` `v0.2.0` (MIT), repackaged as `dsh-deltachat` and named 紫鲸 / Purple Whale. Section `1.2.0` below lists the changes made in this fork (multi-chat shared sessions, the webxdc mini-app v2.x — image/voice upload, voice bubbles, session management, context switch and more); earlier sections are carried over from upstream.
 
+## 1.11.5
+
+- **Mini-app v2.29 — lock the composer while a session loads**: while the switch progress bar is shown, the textarea is disabled and blurred (dismissing the mobile keyboard), the send/attach/microphone/model/effort/mode/context buttons are disabled, and `doSend`/`sendMessage` refuse sends. The lock clears on the target snapshot, a refusal ack, or the timeout, and the draft is preserved. Tests: 187 pass.
+
 ## 1.11.4
 
 - **Mini-app v2.28 — session-switch feedback and stale-list safety**: choosing a session now shows an indeterminate "Loading session…" progress bar (with the target title) until that session's snapshot arrives. A session row sends its stable session id instead of its list index. The host validates the id against the live workspace registry and session query, rejects a session archived on the desktop (with a notice asking to unarchive it) or a deleted/missing session, and never resolves an old row number to a different session. Opening the session list sends a hello for a fresh snapshot; desktop archive/unarchive and session added/removed events also trigger session-list pushes. Tests: 187 pass.

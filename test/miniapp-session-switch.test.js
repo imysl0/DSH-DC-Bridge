@@ -11,6 +11,10 @@ test('switching sessions shows an indeterminate progress bar and sends a stable 
   assert.ok(!html.includes("sendCommand('sessions'"), 'the old list-index switch is gone')
   assert.match(html, /function openSessions\(\) \{[\s\S]{0,250}?sendHello\(\);/)
   assert.match(html, /settleSessionSwitch\(p\)/)
+  assert.match(html, /function doSend\(\) \{\s*\n\s*if \(sessionSwitch\)/)
+  assert.match(html, /el\.input\.disabled = active/)
+  assert.match(html, /var locked = \!\!sessionSwitch/)
+  assert.match(html, /el\.send\.disabled = locked \|\|/)
   for (const label of ['正在加载会话…', '正在切换会话，请稍候…', '切换会话超时，请重试']) {
     assert.ok(html.includes("T('" + label + "')"), label)
   }
@@ -27,6 +31,9 @@ function switchPage() {
   const cleared = []
   const timers = []
   const attrs = {}
+  const blurs = []
+  const updateCalls = []
+  const button = () => ({ disabled: false })
   const sandbox = {
     state: {
       session: { id: 'session-1' },
@@ -49,15 +56,24 @@ function switchPage() {
       sessionLoading: { hidden: true },
       sessionLoadingLabel: { textContent: '' },
       chatMain: { setAttribute: (name, value) => { attrs[name] = value } },
+      input: { disabled: false, blur: () => blurs.push(true), value: '' },
+      plus: button(),
+      attach: button(),
+      mic: button(),
+      chipModel: button(),
+      chipEffort: button(),
+      chipMode: button(),
+      chipCtxToggle: button(),
     },
+    updateSendState: () => updateCalls.push(true),
   }
   vm.createContext(sandbox)
   vm.runInContext(helpers, sandbox)
-  return { sandbox, posted, toasts, cleared, timers, attrs }
+  return { sandbox, posted, toasts, cleared, timers, attrs, blurs, updateCalls }
 }
 
-test('the loading bar stays until the target session snapshot, its ack, or a timeout', () => {
-  const { sandbox, posted, toasts, timers, attrs } = switchPage()
+test('the loading bar and composer lock stay until the target session snapshot, its ack, or a timeout', () => {
+  const { sandbox, posted, toasts, timers, attrs, blurs, updateCalls } = switchPage()
   assert.equal(sandbox.el.sessionLoading.hidden, true)
 
   sandbox.switchToSession('session-2')
@@ -69,6 +85,11 @@ test('the loading bar stays until the target session snapshot, its ack, or a tim
   assert.equal(sandbox.el.sessionLoading.hidden, false)
   assert.equal(sandbox.el.sessionLoadingLabel.textContent, '正在加载会话… · Two')
   assert.equal(attrs['aria-busy'], 'true')
+  assert.equal(sandbox.el.input.disabled, true)
+  assert.equal(sandbox.el.plus.disabled, true)
+  assert.equal(sandbox.el.chipModel.disabled, true)
+  assert.ok(blurs.length > 0)
+  assert.ok(updateCalls.length > 0)
   assert.equal(timers[0].ms, 30_000)
 
   sandbox.switchToSession('session-1')
@@ -77,11 +98,14 @@ test('the loading bar stays until the target session snapshot, its ack, or a tim
 
   sandbox.settleSessionSwitch({ session: { id: 'session-1' }, acked: ['other'] })
   assert.equal(sandbox.el.sessionLoading.hidden, false, 'an unrelated snapshot keeps the bar')
+  assert.equal(sandbox.el.input.disabled, true, 'the composer stays locked on an unrelated snapshot')
 
   sandbox.settleSessionSwitch({ session: { id: 'session-1' }, acked: ['action-1'] })
   assert.equal(sandbox.sessionSwitch, null, 'an ack for a refused switch clears the bar')
   assert.equal(sandbox.el.sessionLoading.hidden, true)
   assert.equal(attrs['aria-busy'], 'false')
+  assert.equal(sandbox.el.input.disabled, false)
+  assert.equal(sandbox.el.plus.disabled, false)
 
   sandbox.switchToSession('session-2')
   sandbox.settleSessionSwitch({ session: { id: 'session-2' }, acked: [] })
@@ -90,5 +114,6 @@ test('the loading bar stays until the target session snapshot, its ack, or a tim
   sandbox.switchToSession('session-2')
   timers.at(-1).fn()
   assert.equal(sandbox.sessionSwitch, null, 'a request without a reply times out')
+  assert.equal(sandbox.el.input.disabled, false)
   assert.ok(toasts.includes('切换会话超时，请重试'))
 })

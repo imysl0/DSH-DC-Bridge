@@ -476,6 +476,8 @@
     padding: 0;
   }
   #btn-send:disabled { opacity: 0.4; cursor: default; }
+  #input:disabled { opacity: .55; cursor: default; }
+  #composer-tools .tool-btn:disabled, #composer-tools .chip:disabled { opacity: 0.4; cursor: default; }
   .tool-btn {
     flex: none;
     width: 34px;
@@ -1182,7 +1184,7 @@
   var STORAGE_KEY = 'dsh-xdc-state';
   var ACK_TIMEOUT_1 = 6000;
   var ACK_TIMEOUT_2 = 6000;
-  var VERSION = 'v2.28';
+  var VERSION = 'v2.29';
   var MAX_UPLOAD_BATCH = 30;  /* Keep in sync with the bot's ACK_LIMIT / upload-batch.js. */
   var MAX_UPLOAD_FILE_CHUNKS = 64;  /* Keep in sync with src/upload-chunks.js. */
   var APP_LANG = 'zh';
@@ -2306,6 +2308,7 @@
   }
 
   function sendMessage(text) {
+    if (sessionSwitch) { showToast(T('正在切换会话，请稍候…')); return false; }
     var item = { id: uuid(), text: text, status: 'wait', acked: false, baseCount: countUserText(text), t1: null, t2: null };
     pending.push(item);
     sendPayload(item.id, item.text);
@@ -4372,6 +4375,15 @@
       el.sessionLoadingLabel.textContent = T('正在加载会话…') + (sessionSwitch.title ? ' · ' + sessionSwitch.title : '');
     }
     if (el.chatMain) el.chatMain.setAttribute('aria-busy', active ? 'true' : 'false');
+    if (el.input) {
+      el.input.disabled = active;
+      if (active && typeof el.input.blur === 'function') el.input.blur();
+    }
+    var lockedButtons = [el.plus, el.attach, el.mic, el.chipModel, el.chipEffort, el.chipMode, el.chipCtxToggle];
+    for (var i = 0; i < lockedButtons.length; i++) {
+      if (lockedButtons[i]) lockedButtons[i].disabled = active;
+    }
+    updateSendState();
   }
 
   function clearSessionSwitch() {
@@ -4442,10 +4454,11 @@
     var text = el.input.value.trim();
     var ready = staged.some(function (item) { return item.status !== 'sending'; });
     var busy = !!(state && state.session && state.session.busy);
-    var stop = busy && text.length === 0 && !ready;
-    el.send.disabled = !(text.length > 0 || ready || stop);
+    var locked = !!sessionSwitch;
+    var stop = !locked && busy && text.length === 0 && !ready;
+    el.send.disabled = locked || !(text.length > 0 || ready || stop);
     el.send.classList.toggle('stop', stop);
-    var label = stop ? T('停止') : T('发送');
+    var label = locked ? T('正在加载会话…') : stop ? T('停止') : T('发送');
     el.send.title = label;
     el.send.setAttribute('aria-label', label);
     el.send.innerHTML = icon(stop ? 'stop' : 'send');
@@ -4501,6 +4514,7 @@
   }
 
   function doSend() {
+    if (sessionSwitch) { showToast(T('正在切换会话，请稍候…')); return; }
     var text = el.input.value.trim();
     var outgoing = staged.filter(function (item) { return item.status !== 'sending'; });
     if (outgoing.length > 0) {
