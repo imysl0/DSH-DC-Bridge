@@ -13,7 +13,7 @@ import { createOperations, primaryAddress } from './operations.js'
 import { createOutbound } from './outbound.js'
 import { createPrompts } from './prompts.js'
 import { createReactions } from './reactions.js'
-import { admitPrompt, createSession, hasRequest, listWorkspaces, recordMessage, resolveAgent, unarchive } from './sessions.js'
+import { admitPrompt, createSession, hasRequest, listWorkspaces, recordMessage, resolveAgent, sessionTitle, unarchive } from './sessions.js'
 import { createSpool } from './spool.js'
 import { openState } from './state.js'
 import { clip } from './text.js'
@@ -586,6 +586,47 @@ export function createBridge(ctx, config, core) {
       return
     }
     throw new Error(`未知的会话操作 ${op}`)
+  }
+
+  /**
+   * Switch this chat to a session picked by its stable id in the mini-app.
+   * The row may have come from a snapshot taken before the desktop archived
+   * or removed that session, so validate against the live registry; never
+   * turn an old list position into an index into the current list.
+   * @param chatId - chat that asked.
+   * @param action - `{ sessionId }`.
+   */
+  async function switchAppSession(chatId, action) {
+    await storeReady
+    const sessionId = typeof action?.sessionId === 'string' ? action.sessionId : ''
+    if (sessionId.length === 0) throw new Error('缺少会话 id')
+    if (store.data.deletedSessions?.[sessionId] !== undefined) throw new Error('这个会话已经被删除，没有切换。')
+    const registry = ctx.get('workspaceRegistry')
+    if (Array.isArray(registry?.archivedSessionIds) && registry.archivedSessionIds.includes(sessionId)) {
+      throw new Error('这个会话已在电脑端归档，没有切换。请先在电脑端取消归档。')
+    }
+    if (store.chat(chatId)?.sessionId === sessionId) return
+    const query = ctx.get('sessionQuery')
+    if (query === undefined || typeof query.listSessions !== 'function') throw new Error('当前 DSH 无法读取会话列表')
+    let records
+    try {
+      records = await query.listSessions(lifetime.signal)
+    } catch (error) {
+      throw new Error(`读取会话列表失败：${messageOf(error)}`)
+    }
+    const record = Array.isArray(records) ? records.find((entry) => entry?.header?.id === sessionId) : undefined
+    if (record === undefined) throw new Error('这个会话已经不存在，没有切换。')
+    if (record.header.origin === 'subagent') throw new Error('这个会话不能从这里切换')
+    const workspace = listWorkspaces(ctx).find((entry) => Array.isArray(entry.sessionIds) && entry.sessionIds.includes(sessionId))
+    const cwd = record.header.cwd ?? workspace?.path ?? store.chat(chatId)?.cwd ?? setting('cwd', process.cwd())
+    const title = await sessionTitle(ctx, sessionId, record.header)
+    const previousId = store.chat(chatId)?.sessionId
+    const previousAgent = previousId === undefined ? undefined : ctx.get('agents')?.get(previousId)
+    const wasRunning = previousAgent !== undefined && previousAgent.status !== undefined && previousAgent.status !== 'idle'
+    await reactions.releaseChat(chatId)
+    await store.bind(chatId, { sessionId, cwd })
+    await ensureAgent(chatId)
+    await notice(chatId, `✅ 本聊天现在继续：${title}${wasRunning ? '\n上一个会话的轮次仍在运行（没有停止），回答会留在那个会话里。' : ''}`)
   }
 
   /**
@@ -1179,6 +1220,7 @@ export function createBridge(ctx, config, core) {
     getBusyMessages: () => setting('busyMessages', 'steer'),
     dispatchText: dispatchAppText,
     dispatchUpload: dispatchAppUpload,
+    switchSession: switchAppSession,
     newSession: startAppSession,
     adminSession,
     setContext,
@@ -1187,6 +1229,20 @@ export function createBridge(ctx, config, core) {
     reportError,
     messageOf,
   })
+
+  /** Push a fresh session picker to every chat showing the mini-app. */
+  function scheduleSessionListRefresh() {
+    for (const chatId of Object.keys(store?.data?.chats ?? {})) webxdc?.schedulePush(Number(chatId))
+  }
+
+  // The registry has no single "list changed" event. Archive/unarchive and
+  // session visibility changes cover the desktop actions that move rows; a
+  // title event can rename a session that is not bound to any chat. Opening
+  // the drawer also sends a hello so the list is never trusted forever.
+  ctx.on('workspace/session-archived', () => { scheduleSessionListRefresh() }, { global: true })
+  ctx.on('workspace/session-unarchiving', () => { scheduleSessionListRefresh() }, { global: true })
+  ctx.on('api-session/added', () => { scheduleSessionListRefresh() }, { global: true })
+  ctx.on('api-session/removed', () => { scheduleSessionListRefresh() }, { global: true })
 
   ctx.on('session/event', (session, event) => {
     try {
@@ -1200,6 +1256,7 @@ export function createBridge(ctx, config, core) {
       reportError('webxdc session-event', error)
     }
     // Titles change after the title service folded this event.
+    if (event?.type === 'session/title') scheduleSessionListRefresh()
     const boundChats = store?.chatsOfSession(session?.id) ?? []
     if (boundChats.length === 0) return
     for (const chatId of boundChats) webxdc?.schedulePush(chatId)

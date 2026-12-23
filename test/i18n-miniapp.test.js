@@ -57,6 +57,7 @@ test('both mini-app language labels and the new switch copy have English strings
     '发送文件', '一次可选择多个文件', '文件已发出，等待机器人接收…', '文件是空的',
     '文件已加入附件，点发送键发送', '已选择多个文件，点发送键发送', '部分文件已加入附件，点发送键发送',
     '文件发送失败：', 'KB），换一个小一点的文件再试', '" aria-label="移除文件">×</button></div>',
+    '正在加载会话…', '正在切换会话，请稍候…', '切换会话超时，请重试', '找不到这个会话，请刷新列表',
   ]) assert.equal(typeof map[key], 'string', `missing English string for ${key}`)
   assert.equal(map['简体中文'], 'Simplified Chinese')
   assert.match(map['<div class="sheet-section">语言</div>'], />Language</)

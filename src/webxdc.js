@@ -345,7 +345,7 @@ async function pluginBundleView(pluginManager) {
  *   `minGapMs` tune the push coalescing (tests pass small values).
  * @returns `{ start, stop, onInstance, schedulePush, pushNow }`.
  */
-export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge, describe, getBusyMessages = () => 'steer', dispatchText, dispatchUpload, newSession, adminSession, setContext, info, warn, reportError, messageOf, quietMs = PUSH_QUIET_MS, minGapMs = PUSH_MIN_GAP_MS, realtimeIntervalMs }) {
+export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge, describe, getBusyMessages = () => 'steer', dispatchText, dispatchUpload, switchSession, newSession, adminSession, setContext, info, warn, reportError, messageOf, quietMs = PUSH_QUIET_MS, minGapMs = PUSH_MIN_GAP_MS, realtimeIntervalMs }) {
   /** chat id → instance message id, restored from the store at start. */
   const instances = new Map()
   /** Action ids already executed, in arrival order. */
@@ -816,6 +816,11 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     if (payload.type === 'upload') {
       if (typeof dispatchUpload !== 'function') throw new Error('机器人还不支持上传（请更新 dsh-deltachat）')
       await dispatchUpload(chatId, payload, payload.id)
+      return
+    }
+    if (payload.type === 'switch-session') {
+      if (typeof switchSession !== 'function') throw new Error('机器人还不支持在小程序里切换会话（请更新 dsh-deltachat）')
+      await switchSession(chatId, payload)
       return
     }
     if (payload.type === 'new-session') {

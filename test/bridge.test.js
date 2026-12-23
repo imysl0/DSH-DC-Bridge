@@ -181,6 +181,92 @@ test('switching sessions while a turn runs keeps the turn running and stops send
   host.dispose()
 })
 
+test('the mini-app switches by stable session id and refuses an archived or missing target', async () => {
+  const { host, chat } = await start()
+  await chat.handled(chat.addIncoming({ text: 'hello' }))
+  const first = host.prompts[0].sessionId
+  await chat.handled(chat.addIncoming({ text: '/new' }))
+  await chat.handled(chat.addIncoming({ text: 'second session' }))
+  const second = host.prompts.at(-1).sessionId
+  assert.notEqual(second, first)
+
+  host.services.sessionQuery.listSessions = async () => [
+    { header: { id: first, cwd: '/work/one', createdAt: 1 } },
+    { header: { id: second, cwd: '/work/one', createdAt: 2 } },
+  ]
+  host.services.workspaceRegistry.archivedSessionIds = []
+  const instId = await chat.handled(chat.addIncoming({ viewType: 'Webxdc', file: 'x.xdc', fileName: 'x.xdc' }))
+  const snapshots = []
+  chat.handlers.sendWebxdcStatusUpdate = async (_account, _msgId, json) => { snapshots.push(JSON.parse(json).payload) }
+  let serial = 0
+  const switchTo = (id, sessionId) => {
+    serial += 1
+    const payload = { v: 1, id, type: 'switch-session', sessionId }
+    chat.handlers.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial, payload }])
+    chat.emit('WebxdcStatusUpdate', 1, { msgId: instId, statusUpdateSerial: serial })
+  }
+
+  host.services.workspaceRegistry.archivedSessionIds = [first]
+  switchTo('sw-archived', first)
+  await until(() => snapshots.some((snapshot) => snapshot.acked.includes('sw-archived')), 'the archived rejection', 2_000)
+  assert.ok(snapshots.at(-1).notices.some((text) => text.includes('已在电脑端归档')), `notices: ${JSON.stringify(snapshots.at(-1).notices)}`)
+  await chat.handled(chat.addIncoming({ text: 'still second' }))
+  assert.equal(host.prompts.at(-1).sessionId, second, 'the archived target is not selected')
+
+  host.services.workspaceRegistry.archivedSessionIds = []
+  switchTo('sw-ok', first)
+  await until(
+    () => snapshots.some((snapshot) => snapshot.session?.id === first && snapshot.acked.includes('sw-ok')),
+    'the session switch snapshot',
+    2_000,
+  )
+  await chat.handled(chat.addIncoming({ text: 'now first' }))
+  assert.equal(host.prompts.at(-1).sessionId, first)
+
+  host.services.sessionQuery.listSessions = async () => [
+    { header: { id: first, cwd: '/work/one', createdAt: 1 } },
+  ]
+  switchTo('sw-missing', second)
+  await until(() => snapshots.some((snapshot) => snapshot.acked.includes('sw-missing')), 'the missing-session rejection', 2_000)
+  assert.ok(snapshots.at(-1).notices.some((text) => text.includes('已经不存在')), `notices: ${JSON.stringify(snapshots.at(-1).notices)}`)
+  await chat.handled(chat.addIncoming({ text: 'still first' }))
+  assert.equal(host.prompts.at(-1).sessionId, first, 'the missing target is not selected')
+  host.dispose()
+})
+
+test('desktop archive and unarchive events refresh the mini-app session list', async () => {
+  const { host, chat } = await start()
+  await chat.handled(chat.addIncoming({ text: 'hello' }))
+  const sessionId = host.prompts[0].sessionId
+  host.services.sessionQuery.listSessions = async () => [
+    { header: { id: sessionId, cwd: '/work/one', createdAt: 1 } },
+  ]
+  const snapshots = []
+  chat.handlers.sendWebxdcStatusUpdate = async (_account, _msgId, json) => { snapshots.push(JSON.parse(json).payload) }
+  await chat.handled(chat.addIncoming({ viewType: 'Webxdc', file: 'x.xdc', fileName: 'x.xdc' }))
+  await until(() => snapshots.length > 0, 'the initial snapshot', 1_500)
+  assert.ok(snapshots.at(-1).workspaces.some((workspace) => workspace.sessions.some((session) => session.id === sessionId)))
+
+  const beforeArchive = snapshots.length
+  host.services.workspaceRegistry.archivedSessionIds = [sessionId]
+  host.emit('workspace/session-archived', { sessionId })
+  await until(
+    () => snapshots.slice(beforeArchive).some((snapshot) => snapshot.workspaces.some((workspace) => workspace.archived.some((session) => session.id === sessionId))),
+    'the archive refresh snapshot',
+    6_500,
+  )
+
+  const beforeUnarchive = snapshots.length
+  host.services.workspaceRegistry.archivedSessionIds = []
+  host.emit('workspace/session-unarchiving', { sessionId })
+  await until(
+    () => snapshots.slice(beforeUnarchive).some((snapshot) => snapshot.workspaces.some((workspace) => workspace.sessions.some((session) => session.id === sessionId))),
+    'the unarchive refresh snapshot',
+    6_500,
+  )
+  host.dispose()
+})
+
 test('the mini-app new-session action chooses the workspace and preset of the next session', async () => {
   const { host, chat } = await start()
   await chat.handled(chat.addIncoming({ text: 'hello' }))

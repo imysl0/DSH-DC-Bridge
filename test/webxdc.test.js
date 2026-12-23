@@ -33,6 +33,7 @@ function setup({ events = [], records = [], surfaces = {}, usageTurns, agentPres
   const sessionsStarted = []
   const adminCalls = []
   const contextCalls = []
+  const switchCalls = []
   const realNotices = []
   const errors = []
   const dcHandlers = new Map()
@@ -108,6 +109,7 @@ function setup({ events = [], records = [], surfaces = {}, usageTurns, agentPres
     getBusyMessages: () => busyMessages ?? 'steer',
     dispatchText: async (chatId, text, actionId) => { dispatched.push({ chatId, text, actionId }) },
     dispatchUpload: async (chatId, upload, actionId) => { uploaded.push({ chatId, upload, actionId }) },
+    switchSession: async (chatId, request) => { switchCalls.push({ chatId, request }) },
     newSession: async (chatId, choice) => { sessionsStarted.push({ chatId, choice }) },
     adminSession: async (chatId, adminAction) => { adminCalls.push({ chatId, action: adminAction }) },
     setContext: async (chatId, payload) => { contextCalls.push({ chatId, payload }) },
@@ -120,7 +122,7 @@ function setup({ events = [], records = [], surfaces = {}, usageTurns, agentPres
     realtimeIntervalMs,
   })
   const flush = () => new Promise((resolve) => { setTimeout(resolve, 15) })
-  return { module, sent, realtimeSent, realtimeAdvertisements, dispatched, uploaded, sessionsStarted, adminCalls, contextCalls, realNotices, errors, dc, rpc, dcHandlers, store, flush, stream: (frame) => streamHandler({ agent: { session: { id: 'session-1' } }, frame }) }
+  return { module, sent, realtimeSent, realtimeAdvertisements, dispatched, uploaded, sessionsStarted, adminCalls, contextCalls, switchCalls, realNotices, errors, dc, rpc, dcHandlers, store, flush, stream: (frame) => streamHandler({ agent: { session: { id: 'session-1' } }, frame }) }
 }
 
 /** Feed one app action through the registered core event. */
@@ -289,6 +291,23 @@ test('a new-session action carries the picked workspace and preset and is acked'
   assert.deepEqual(t.sessionsStarted[0], { chatId: 11, choice: actionPayload })
   const snapshot = JSON.parse(t.sent[t.sent.length - 1].json).payload
   assert.ok(snapshot.acked.includes('ns-1'))
+})
+
+test('a switch-session action carries the stable session id and is acked', async () => {
+  const t = setup()
+  const read = { payload: undefined, serial: 1 }
+  lastRpc = read
+  t.rpc.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial: read.serial, payload: read.payload }])
+  t.module.start(t.dc, 7)
+  await t.module.onInstance({ chatId: 11, id: 555 })
+  await t.flush()
+
+  const request = { v: 1, id: 'sw-1', type: 'switch-session', sessionId: 'session-2' }
+  action(t.dcHandlers, request)
+  await t.flush()
+  assert.deepEqual(t.switchCalls, [{ chatId: 11, request }])
+  const snapshot = JSON.parse(t.sent[t.sent.length - 1].json).payload
+  assert.ok(snapshot.acked.includes('sw-1'))
 })
 
 test('session-admin and context actions reach their handlers and are acked', async () => {

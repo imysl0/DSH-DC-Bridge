@@ -199,6 +199,23 @@
     -webkit-overflow-scrolling: touch;
     padding: 8px 0 14px;
   }
+  #session-loading {
+    flex: none;
+    padding: 6px 14px 7px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  #session-loading-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .session-loading-track { height: 3px; margin-top: 5px; border-radius: 99px; overflow: hidden; background: var(--chip-bg); }
+  .session-loading-track i { display: block; width: 34%; height: 100%; border-radius: inherit; background: var(--primary); animation: session-loading-slide 1.2s ease-in-out infinite; }
+  @keyframes session-loading-slide {
+    0% { transform: translateX(-120%); }
+    50% { transform: translateX(120%); }
+    100% { transform: translateX(300%); }
+  }
   #messages { min-height: 100%; }
   .empty-hint {
     text-align: center;
@@ -1060,6 +1077,10 @@
   <div id="alerts" hidden></div>
 
   <div id="chat-wrap">
+    <div id="session-loading" hidden role="status" aria-live="polite">
+      <div id="session-loading-label">正在加载会话…</div>
+      <div class="session-loading-track"><i></i></div>
+    </div>
     <main id="chat-main">
       <div id="messages"></div>
     </main>
@@ -1161,7 +1182,7 @@
   var STORAGE_KEY = 'dsh-xdc-state';
   var ACK_TIMEOUT_1 = 6000;
   var ACK_TIMEOUT_2 = 6000;
-  var VERSION = 'v2.27';
+  var VERSION = 'v2.28';
   var MAX_UPLOAD_BATCH = 30;  /* Keep in sync with the bot's ACK_LIMIT / upload-batch.js. */
   var MAX_UPLOAD_FILE_CHUNKS = 64;  /* Keep in sync with src/upload-chunks.js. */
   var APP_LANG = 'zh';
@@ -1445,6 +1466,10 @@
     "正在运行，等这一轮结束后再压缩": "Running; wait for this turn to finish before compacting",
     "正在压缩上下文…": "Compacting context…",
     "正在刷新插件列表…": "Refreshing plugin list…",
+    "正在加载会话…": "Loading session…",
+    "正在切换会话，请稍候…": "Switching sessions; please wait…",
+    "切换会话超时，请重试": "Session switch timed out. Try again.",
+    "找不到这个会话，请刷新列表": "This session is no longer available. Refresh the list.",
     "正在安装 ": "Installing ",
     "正在启用 ": "Enabling ",
     "正在停用 ": "Disabling ",
@@ -1724,6 +1749,7 @@
   var toastTimer = null;
   var sheet = null;          /* 当前底部弹层 {kind, providerId}，null 为关闭 */
   var staged = [];           /* 待发送附件：{id, kind, name, mime, data, preview?, seconds?, status?, t?} */
+  var sessionSwitch = null;  /* { targetId, title, actionId, timer } until its snapshot arrives */
   var todoExpanded = false;
   var todoAutoExpanded = false;
   var todoUserToggled = false;
@@ -1746,6 +1772,8 @@
     chatMain: document.getElementById('chat-main'),
     messages: document.getElementById('messages'),
     newMsg: document.getElementById('new-msg'),
+    sessionLoading: document.getElementById('session-loading'),
+    sessionLoadingLabel: document.getElementById('session-loading-label'),
     todosDock: document.getElementById('todos-dock'),
     thinking: document.getElementById('thinking'),
     thinkingToggle: document.getElementById('thinking-toggle'),
@@ -2257,6 +2285,7 @@
     var previousState = state;
     processedSeq = p.seq;
     state = p;
+    settleSessionSwitch(p);
     prepareLiveThinking(p, previousState);
     saveCache();
     prunePending();
@@ -4307,6 +4336,7 @@
     paintChrome();
     renderTopbar();
     renderStatus();
+    renderSessionLoading();
     renderAlerts();
     renderThinking();
     renderTodos();
@@ -4320,12 +4350,73 @@
     renderSheet();
   }
 
+  /* ---------------- 会话切换 ---------------- */
+
+  function sessionSummaryOf(sessionId) {
+    var workspaces = (state && state.workspaces) || [];
+    for (var i = 0; i < workspaces.length; i++) {
+      var list = workspaces[i] && workspaces[i].sessions;
+      if (!list) continue;
+      for (var j = 0; j < list.length; j++) {
+        if (list[j] && list[j].id === sessionId) return list[j];
+      }
+    }
+    return null;
+  }
+
+  function renderSessionLoading() {
+    if (!el.sessionLoading) return;
+    var active = sessionSwitch !== null;
+    el.sessionLoading.hidden = !active;
+    if (active && el.sessionLoadingLabel) {
+      el.sessionLoadingLabel.textContent = T('正在加载会话…') + (sessionSwitch.title ? ' · ' + sessionSwitch.title : '');
+    }
+    if (el.chatMain) el.chatMain.setAttribute('aria-busy', active ? 'true' : 'false');
+  }
+
+  function clearSessionSwitch() {
+    if (sessionSwitch && sessionSwitch.timer) clearTimeout(sessionSwitch.timer);
+    sessionSwitch = null;
+    renderSessionLoading();
+  }
+
+  /** Stop the loading bar only when the requested session or its ack arrived. */
+  function settleSessionSwitch(snapshot) {
+    if (!sessionSwitch || !snapshot) return;
+    if (snapshot.session && snapshot.session.id === sessionSwitch.targetId) { clearSessionSwitch(); return; }
+    if (Array.isArray(snapshot.acked) && snapshot.acked.indexOf(sessionSwitch.actionId) !== -1) clearSessionSwitch();
+  }
+
+  function switchToSession(sessionId) {
+    if (!sessionId) { showToast(T('找不到这个会话，请刷新列表')); return; }
+    if (sessionSwitch) { showToast(T('正在切换会话，请稍候…')); return; }
+    if (state && state.session && state.session.id === sessionId) { goChat(); return; }
+    var summary = sessionSummaryOf(sessionId);
+    var actionId = uuid();
+    var timer = setTimeout(function () {
+      if (!sessionSwitch || sessionSwitch.actionId !== actionId) return;
+      sessionSwitch = null;
+      renderSessionLoading();
+      showToast(T('切换会话超时，请重试'));
+    }, 30000);
+    sessionSwitch = {
+      targetId: sessionId,
+      title: summary && summary.title ? String(summary.title) : '',
+      actionId: actionId,
+      timer: timer,
+    };
+    renderSessionLoading();
+    post({ v: 1, id: actionId, type: 'switch-session', sessionId: sessionId });
+    goChat();
+  }
+
   /* ---------------- 视图切换 ---------------- */
 
   function openSessions() {
     el.sessionsView.hidden = false;
     el.drawerMask.hidden = false;
     renderSessions();
+    sendHello();
   }
 
   function goChat() {
@@ -4944,9 +5035,7 @@
           openNewSession(picked && picked.path ? picked.path : undefined);
           return;
         }
-        var si = row.getAttribute('data-si');
-        sendCommand('sessions', w + ' ' + si);
-        goChat();
+        switchToSession(row.getAttribute('data-id') || '');
       }
     });
 
