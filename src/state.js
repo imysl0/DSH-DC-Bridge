@@ -15,7 +15,7 @@ const PENDING_LIMIT = 50
 
 /** @returns an empty state document. */
 function emptyState() {
-  return { version: 1, chats: {}, pending: {}, sent: [], picks: {}, reactions: {}, allowed: {}, webxdc: {}, webxdcPrefs: {}, contexts: {}, deletedSessions: {} }
+  return { version: 1, chats: {}, pending: {}, sent: [], picks: {}, reactions: {}, allowed: {}, webxdc: {}, webxdcPrefs: {}, webxdcNotices: {}, files: {}, contexts: {}, deletedSessions: {} }
 }
 
 /**
@@ -39,7 +39,7 @@ async function readJson(path) {
 export async function openState(path = join(dataDir(), 'state.json')) {
   const loaded = await readJson(path)
   const state = { ...emptyState(), ...(loaded ?? {}) }
-  for (const key of ['chats', 'pending', 'picks', 'reactions', 'allowed', 'webxdc', 'webxdcPrefs', 'contexts', 'deletedSessions']) {
+  for (const key of ['chats', 'pending', 'picks', 'reactions', 'allowed', 'webxdc', 'webxdcPrefs', 'webxdcNotices', 'files', 'contexts', 'deletedSessions']) {
     if (state[key] === null || typeof state[key] !== 'object' || Array.isArray(state[key])) state[key] = {}
   }
   if (!Array.isArray(state.sent)) state.sent = []
@@ -127,10 +127,12 @@ export async function openState(path = join(dataDir(), 'state.json')) {
       state.sent = []
       state.picks = {}
       state.reactions = {}
-    state.webxdc = {}
-    state.webxdcPrefs = {}
-    state.contexts = {}
-    state.deletedSessions = {}
+      state.webxdc = {}
+      state.webxdcPrefs = {}
+      state.webxdcNotices = {}
+      state.files = {}
+      state.contexts = {}
+      state.deletedSessions = {}
       await store.save()
     },
     /** Remember a contact that wrote without being allowed. */
@@ -198,6 +200,53 @@ export async function openState(path = join(dataDir(), 'state.json')) {
       const key = String(chatId)
       state.webxdcPrefs[key] = { ...(state.webxdcPrefs[key] ?? {}), ...patch }
       await store.save()
+    },
+    /** Remember an app-visible notification so it survives a plugin reload. */
+    async noteWebxdcNotice(chatId, sessionId, entry) {
+      const key = String(chatId)
+      const previous = state.webxdcNotices[key]
+      const sameSession = (previous?.sessionId ?? null) === (sessionId ?? null)
+      const items = sameSession && Array.isArray(previous.items) ? previous.items.slice() : []
+      items.push({ text: String(entry.text ?? ''), at: Number.isFinite(entry.at) ? entry.at : Date.now() })
+      while (items.length > 10) items.shift()
+      state.webxdcNotices[key] = { sessionId: sessionId ?? null, items }
+      await store.save()
+    },
+    /** @returns the persisted notice log of a chat, or undefined. */
+    webxdcNoticeLog(chatId) {
+      const log = state.webxdcNotices[String(chatId)]
+      return log !== null && typeof log === 'object' ? log : undefined
+    },
+    /** Forget persisted mini-app notifications after a session switch. */
+    async forgetWebxdcNotices(chatId) {
+      const key = String(chatId)
+      if (state.webxdcNotices[key] === undefined) return
+      delete state.webxdcNotices[key]
+      await store.save()
+    },
+    /** Remember a file card and where its bytes live. */
+    async noteFile(record) {
+      state.files[record.id] = record
+      const entries = Object.values(state.files)
+      if (entries.length > 500) {
+        entries.sort((left, right) => (left.at ?? 0) - (right.at ?? 0))
+        for (const stale of entries.slice(0, entries.length - 500)) delete state.files[stale.id]
+      }
+      await store.save()
+    },
+    /** @returns a file card record, only when it belongs to this chat. */
+    fileForChat(chatId, fileId) {
+      const record = state.files[String(fileId)]
+      if (record === undefined || Number(record.chatId) !== Number(chatId)) return undefined
+      return record
+    },
+    /** @returns app-visible cards for the chat's current session, oldest first. */
+    filesForChat(chatId, sessionId) {
+      return Object.values(state.files)
+        .filter((record) => Number(record.chatId) === Number(chatId)
+          && record.appVisible === true
+          && (record.sessionId ?? null) === (sessionId ?? null))
+        .sort((left, right) => (left.at ?? 0) - (right.at ?? 0))
     },
     /** Record messages sent on someone's behalf. */
     async noteSent(record) {

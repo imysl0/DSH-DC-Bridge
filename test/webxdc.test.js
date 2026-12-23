@@ -20,7 +20,7 @@ test('snapshot JSON makes lone UTF-16 surrogates safe for the core parser', () =
 test('every snapshot shrink step uses the safe serializer', async () => {
   const source = await readFile(new URL('../src/webxdc.js', import.meta.url), 'utf8')
   assert.equal(source.includes('JSON.stringify({ payload: snapshot })'), false)
-  assert.equal((source.match(/= snapshotJson\(snapshot\)/gu) ?? []).length, 5)
+  assert.equal((source.match(/= snapshotJson\(snapshot\)/gu) ?? []).length, 6)
 })
 
 /** Build the module with mocked dependencies and captured side effects. */
@@ -346,7 +346,7 @@ test('command actions run through the command bridge and capture their output', 
 
   action(t.dcHandlers, { v: 1, id: 'cmd-1', type: 'command', name: 'ping', args: '' })
   await t.flush()
-  assert.deepEqual(t.realNotices.map((entry) => entry.text), ['pong'], 'the chat still gets the command output')
+  assert.deepEqual(t.realNotices.map((entry) => entry.text), [], 'a command run in the mini-app answers only there')
   const snapshot = JSON.parse(t.sent[t.sent.length - 1].json).payload
   assert.deepEqual(snapshot.notices, ['pong'], 'the app sees it too')
 
@@ -494,7 +494,13 @@ test('the delivery setting is stored, echoed, and chat-only hides assistant bubb
   await t.module.onInstance({ chatId: 11, id: 555 })
   await t.flush()
   let snapshot = JSON.parse(t.sent[t.sent.length - 1].json).payload
-  assert.deepEqual(snapshot.settings, { delivery: 'both', busyMessages: 'steer' }, 'both is the default')
+  assert.deepEqual(snapshot.settings, {
+    delivery: 'both',
+    notifyDelivery: 'chat',
+    fileDelivery: 'chat',
+    showProgress: true,
+    busyMessages: 'steer',
+  }, 'defaults')
   assert.deepEqual(snapshot.messages.map((m) => m.role), ['user', 'assistant'])
 
   action(t.dcHandlers, { v: 1, id: 'set-1', type: 'setting', key: 'delivery', value: 'chat' })
@@ -515,6 +521,24 @@ test('the delivery setting is stored, echoed, and chat-only hides assistant bubb
   await t.flush()
   snapshot = JSON.parse(t.sent[t.sent.length - 1].json).payload
   assert.ok(snapshot.notices.some((text) => text.includes('未知的消息显示方式')))
+
+  action(t.dcHandlers, { v: 1, id: 'set-4', type: 'setting', key: 'notifyDelivery', value: 'app' })
+  await t.flush()
+  snapshot = JSON.parse(t.sent[t.sent.length - 1].json).payload
+  assert.equal(snapshot.settings.notifyDelivery, 'app')
+  assert.equal(t.store.data.webxdcPrefs['11'].notifyDelivery, 'app')
+
+  action(t.dcHandlers, { v: 1, id: 'set-5', type: 'setting', key: 'fileDelivery', value: 'both' })
+  await t.flush()
+  snapshot = JSON.parse(t.sent[t.sent.length - 1].json).payload
+  assert.equal(snapshot.settings.fileDelivery, 'both')
+  assert.equal(t.store.data.webxdcPrefs['11'].fileDelivery, 'both')
+
+  action(t.dcHandlers, { v: 1, id: 'set-6', type: 'setting', key: 'showProgress', value: 'false' })
+  await t.flush()
+  snapshot = JSON.parse(t.sent[t.sent.length - 1].json).payload
+  assert.equal(snapshot.settings.showProgress, false)
+  assert.equal(t.store.data.webxdcPrefs['11'].showProgress, false)
 })
 
 test('app-only delivery sends no chat text; switching back to both does again', async () => {
@@ -553,6 +577,50 @@ test('app-only delivery sends no chat text; switching back to both does again', 
   await runTurn(2, 'answer two')
   assert.equal(sent.length, 1)
   assert.ok(sent[0].includes('answer two'))
+})
+
+test('app-only answer display keeps error and completion fallbacks in the app', async () => {
+  const answerNotices = []
+  const chatTexts = []
+  const store = {
+    chatOfSession: () => 11,
+    chatsOfSession: () => [11],
+    webxdcPref: () => ({ delivery: 'app' }),
+  }
+  const turns = createTurns({
+    ctx: {},
+    getStore: () => store,
+    isRunning: () => true,
+    setting: () => true,
+    outbound: {
+      queueOut: (_chatId, task) => task(),
+      notice: async (_chatId, text) => { chatTexts.push(text) },
+      sendText: async (_chatId, text) => { chatTexts.push(text) },
+      sendFiles: async () => {},
+      checkFiles: async () => [],
+    },
+    deliverAnswerNotice: async (_chatId, text) => { answerNotices.push(text) },
+    reactions: { attach() {}, finishTurn: async () => {} },
+    chatState: () => ({ lastInbound: undefined }),
+    publishStatus: async () => {},
+    fireAndForget: (_scope, task) => task(),
+    messageOf: (error) => String(error?.message ?? error),
+  })
+  const session = { id: 'session-1' }
+  const runTurn = async (turn, reason, answer) => {
+    turns.onSessionEvent(session, { type: 'turn/start', data: { turn } })
+    turns.onSessionEvent(session, { type: 'user/message', data: { source: { kind: 'user', rpcId: `deltachat:11:${turn}` }, content: [{ type: 'text', text: 'q' }] } })
+    if (answer === undefined) turns.onSessionEvent(session, { type: 'assistant/message', data: { turn, message: { content: [{ type: 'text', text: 'Checking.' }, { type: 'tool-call' }] } } })
+    else turns.onSessionEvent(session, { type: 'assistant/message', data: { turn, message: { content: [{ type: 'text', text: answer }] } } })
+    turns.onSessionEvent(session, { type: 'turn/end', data: { turn, reason } })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+
+  await runTurn(1, { kind: 'error', error: { message: 'rate limited' } })
+  assert.deepEqual(answerNotices, ['❌ rate limited'])
+  await runTurn(2, { kind: 'completed' })
+  assert.equal(answerNotices.at(-1), '✅ 完成。')
+  assert.deepEqual(chatTexts, [], 'none of the answer fallbacks leaks to the chat')
 })
 
 test('mini-app prompts carry their action id back into the snapshot messages', async () => {

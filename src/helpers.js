@@ -118,6 +118,7 @@ export function createHelpers({ ctx, getStore, getRuntime, outbound, currentTurn
   async function publish(chatId, board) {
     const runtime = getRuntime()
     if (runtime === undefined) return
+    if (getStore()?.webxdcPref?.(chatId)?.showProgress === false) return
     const helpers = [...board.helpers.values()]
     await nameHelpers(helpers)
     const text = boardText(helpers, now())
@@ -144,6 +145,7 @@ export function createHelpers({ ctx, getStore, getRuntime, outbound, currentTurn
     const found = chatOfHelper(info?.id)
     if (found === undefined) return
     const { chatId, sessionId } = found
+    if (getStore()?.webxdcPref?.(chatId)?.showProgress === false) return
     const turn = currentTurn(sessionId)
     let board = boards.get(chatId)
     // Helpers show where the session's answers show.

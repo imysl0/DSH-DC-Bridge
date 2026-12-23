@@ -2,6 +2,11 @@
 
 This is a fork of `@soffits/dsh-deltachat-bot` `v0.2.0` (MIT), repackaged as `dsh-deltachat` and named 紫鲸 / Purple Whale. Section `1.2.0` below lists the changes made in this fork (multi-chat shared sessions, the webxdc mini-app v2.x — image/voice upload, voice bubbles, session management, context switch and more); earlier sections are carried over from upstream.
 
+## 1.11.6
+
+- **Mini-app v2.30 — independent message display, file cards and downloads**: "Message display" now has three per-chat selectors — Answer display (default both), Notification display (default chat only), File display (default chat only) — plus a separate "Show process feedback" switch (default on) for ⏳/👀 reactions and helper progress. Direct command/button feedback returns only to where it was triggered. Asynchronous notices follow Notification display; app-only notices are persisted with the session and restored after reload. Questions and approval requests appear in full wherever Notification display includes the mini-app. Turn error and `✅ 完成。` fallbacks no longer disappear under app-only answers.
+- **File cards**: files sent by the bot follow File display. Cards up to 5 MB can be downloaded on demand through chunked webxdc updates (size/SHA-256 checked) and forwarded through `window.webxdc.sendToChat` after the user chooses a destination and confirms. Files over 5 MB always go to the chat and get a non-downloadable mini-app hint. File records are scoped to their chat and session and survive a restart. Tests: 199 pass.
+
 ## 1.11.5
 
 - **Mini-app v2.29 — lock the composer while a session loads**: while the switch progress bar is shown, the textarea is disabled and blurred (dismissing the mobile keyboard), the send/attach/microphone/model/effort/mode/context buttons are disabled, and `doSend`/`sendMessage` refuse sends. The lock clears on the target snapshot, a refusal ack, or the timeout, and the draft is preserved. Tests: 187 pass.

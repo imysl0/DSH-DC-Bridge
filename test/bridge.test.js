@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import { rm } from 'node:fs/promises'
+import { rm, writeFile } from 'node:fs/promises'
+import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { createBridge } from '../src/app.js'
@@ -264,6 +266,155 @@ test('desktop archive and unarchive events refresh the mini-app session list', a
     'the unarchive refresh snapshot',
     6_500,
   )
+  host.dispose()
+})
+
+test('a file can be routed to the mini-app only, listed as a card, and downloaded in chunks', async () => {
+  const { host, chat } = await start()
+  await chat.handled(chat.addIncoming({ text: 'hello' }))
+  const sessionId = host.prompts[0].sessionId
+  const updates = []
+  let serial = 0
+  let payload
+  chat.handlers.sendWebxdcStatusUpdate = async (_account, _msgId, json) => { updates.push(JSON.parse(json).payload) }
+  chat.handlers.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial, payload }])
+  const instId = await chat.handled(chat.addIncoming({ viewType: 'Webxdc', file: 'x.xdc', fileName: 'x.xdc' }))
+  const send = (next) => {
+    serial += 1
+    payload = next
+    chat.emit('WebxdcStatusUpdate', 1, { msgId: instId, statusUpdateSerial: serial })
+  }
+
+  send({ v: 1, id: 'file-mode', type: 'setting', key: 'fileDelivery', value: 'app' })
+  await until(() => updates.some((item) => item.type === 'state' && item.settings?.fileDelivery === 'app'), 'the app-only file setting', 2_000)
+
+  const filePath = join(process.env.DSH_HOME, 'deltachat', 'sample-report.txt')
+  const fileBody = Buffer.alloc(100_000)
+  for (let index = 0; index < fileBody.length; index += 1) fileBody[index] = (index * 31) % 251
+  await writeFile(filePath, fileBody)
+  const sentBefore = chat.sent.length
+  host.sessionEvent(sessionId, 'deliverables/presented', { files: [{ path: filePath }] })
+  const statePath = join(process.env.DSH_HOME, 'deltachat', 'state.json')
+  await until(() => {
+    try {
+      const saved = JSON.parse(readFileSync(statePath, 'utf8'))
+      return Object.values(saved.files ?? {}).some((file) => file.name === 'sample-report.txt')
+    } catch {
+      return false
+    }
+  }, 'the file index entry', 2_000)
+
+  send({ v: 1, id: 'hello-file-card', type: 'hello' })
+  await until(() => updates.some((item) => item.type === 'state' && item.files?.some((file) => file.name === 'sample-report.txt')), 'the file card snapshot', 2_000)
+  const snapshot = updates.find((item) => item.type === 'state' && item.files?.some((file) => file.name === 'sample-report.txt'))
+  const card = snapshot.files.find((file) => file.name === 'sample-report.txt')
+  assert.equal(card.downloadable, true)
+  assert.equal(card.tooLarge, false)
+  assert.equal(chat.sent.length, sentBefore, 'an app-only file creates no Delta Chat message')
+
+  send({ v: 1, id: 'file-download', type: 'file-request', fileId: card.id })
+  await until(() => updates.some((item) => item.type === 'file-chunk'), 'the file chunks', 2_000)
+  const chunks = updates.filter((item) => item.type === 'file-chunk')
+  assert.equal(chunks.length, 2)
+  assert.equal(chunks[0].fileId, card.id)
+  assert.equal(chunks[0].transferId, 'file-download')
+  assert.deepEqual(chunks.map((chunk) => chunk.index), [0, 1])
+  assert.ok(chunks.every((chunk) => chunk.total === 2))
+  assert.ok(chunks.every((chunk) => chunk.size === fileBody.length))
+  const rebuilt = Buffer.concat(chunks.map((chunk) => Buffer.from(chunk.data, 'base64')))
+  assert.deepEqual(rebuilt, fileBody)
+  assert.equal(chunks[0].sha256, createHash('sha256').update(fileBody).digest('hex'))
+  host.dispose()
+})
+
+test('a file over 5MB falls back to chat and gets a non-downloadable mini-app hint', async () => {
+  const { host, chat } = await start()
+  await chat.handled(chat.addIncoming({ text: 'hello' }))
+  const sessionId = host.prompts[0].sessionId
+  const updates = []
+  let serial = 0
+  let payload
+  chat.handlers.sendWebxdcStatusUpdate = async (_account, _msgId, json) => { updates.push(JSON.parse(json).payload) }
+  chat.handlers.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial, payload }])
+  const instId = await chat.handled(chat.addIncoming({ viewType: 'Webxdc', file: 'x.xdc', fileName: 'x.xdc' }))
+  const send = (next) => {
+    serial += 1
+    payload = next
+    chat.emit('WebxdcStatusUpdate', 1, { msgId: instId, statusUpdateSerial: serial })
+  }
+  send({ v: 1, id: 'file-mode-app', type: 'setting', key: 'fileDelivery', value: 'app' })
+  await until(() => updates.some((item) => item.type === 'state' && item.settings?.fileDelivery === 'app'), 'the app file setting', 2_000)
+
+  const filePath = join(process.env.DSH_HOME, 'deltachat', 'big-file.bin')
+  await writeFile(filePath, Buffer.alloc(5 * 1024 * 1024 + 1))
+  host.sessionEvent(sessionId, 'deliverables/presented', { files: [{ path: filePath }] })
+  await until(() => chat.sent.some((message) => message.file === filePath), 'the large chat attachment', 2_000)
+
+  const statePath = join(process.env.DSH_HOME, 'deltachat', 'state.json')
+  await until(() => {
+    try {
+      const saved = JSON.parse(readFileSync(statePath, 'utf8'))
+      return Object.values(saved.files ?? {}).some((file) => file.name === 'big-file.bin')
+    } catch {
+      return false
+    }
+  }, 'the large file hint entry', 2_000)
+  send({ v: 1, id: 'hello-big-file', type: 'hello' })
+  await until(() => updates.some((item) => item.type === 'state' && item.files?.some((file) => file.name === 'big-file.bin')), 'the large file hint snapshot', 2_000)
+  const snapshot = updates.find((item) => item.type === 'state' && item.files?.some((file) => file.name === 'big-file.bin'))
+  const card = snapshot.files.find((file) => file.name === 'big-file.bin')
+  assert.equal(card.tooLarge, true)
+  assert.equal(card.downloadable, false)
+  assert.equal(chat.sent.filter((message) => message.file === filePath).length, 1, 'the fallback file is in chat exactly once')
+  host.dispose()
+})
+
+test('notification display is separate from answers and app-only notices survive in state', async () => {
+  const { host, chat } = await start()
+  await chat.handled(chat.addIncoming({ text: 'hello' }))
+  const sessionId = host.prompts[0].sessionId
+  const updates = []
+  let serial = 0
+  let payload
+  chat.handlers.sendWebxdcStatusUpdate = async (_account, _msgId, json) => { updates.push(JSON.parse(json).payload) }
+  chat.handlers.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial, payload }])
+  const instId = await chat.handled(chat.addIncoming({ viewType: 'Webxdc', file: 'x.xdc', fileName: 'x.xdc' }))
+  const send = (next) => {
+    serial += 1
+    payload = next
+    chat.emit('WebxdcStatusUpdate', 1, { msgId: instId, statusUpdateSerial: serial })
+  }
+  send({ v: 1, id: 'notify-mode-app', type: 'setting', key: 'notifyDelivery', value: 'app' })
+  await until(() => updates.some((item) => item.type === 'state' && item.settings?.notifyDelivery === 'app'), 'the app notification setting', 2_000)
+
+  const sentBefore = chat.sent.length
+  host.sessionEvent(sessionId, 'user/message', {
+    source: { kind: 'user', rpcId: 'web-notice-1' },
+    content: [{ type: 'text', text: 'from web notice' }],
+  })
+  const statePath = join(process.env.DSH_HOME, 'deltachat', 'state.json')
+  await until(() => {
+    try {
+      const saved = JSON.parse(readFileSync(statePath, 'utf8'))
+      return saved.webxdcNotices?.['10']?.items?.some((entry) => entry.text.includes('from web notice'))
+    } catch {
+      return false
+    }
+  }, 'the persisted app notice', 2_000)
+  assert.equal(chat.sent.length, sentBefore, 'an app-only notification does not enter the chat')
+  send({ v: 1, id: 'hello-notice-1', type: 'hello' })
+  await until(() => updates.some((item) => item.type === 'state' && item.notices?.some((text) => text.includes('from web notice'))), 'the app notification snapshot', 2_000)
+  assert.equal(updates.some((item) => item.type === 'state' && item.files?.length > 0), false)
+
+  send({ v: 1, id: 'notify-mode-both', type: 'setting', key: 'notifyDelivery', value: 'both' })
+  await until(() => updates.some((item) => item.type === 'state' && item.settings?.notifyDelivery === 'both'), 'the both notification setting', 2_000)
+  host.sessionEvent(sessionId, 'user/message', {
+    source: { kind: 'user', rpcId: 'web-notice-2' },
+    content: [{ type: 'text', text: 'from web both' }],
+  })
+  await until(() => chat.sent.some((message) => String(message.text).includes('from web both')), 'the mirrored notification in chat', 2_000)
+  send({ v: 1, id: 'hello-notice-2', type: 'hello' })
+  await until(() => updates.some((item) => item.type === 'state' && item.notices?.some((text) => text.includes('from web both'))), 'the mirrored notification in the app', 2_000)
   host.dispose()
 })
 

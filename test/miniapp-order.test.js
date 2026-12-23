@@ -9,11 +9,11 @@ const end = html.indexOf('  function collectMessages() {', start)
 assert.ok(start > 0 && end > start, 'the notice/message ordering helper exists')
 const helper = html.slice(start, end)
 
-function merge(messages, notices, noticeTimes) {
+function merge(messages, notices, noticeTimes, files = []) {
   const sandbox = {}
   vm.createContext(sandbox)
   vm.runInContext(helper + '\nthis.mergeNoticeItems = mergeNoticeItems', sandbox)
-  return sandbox.mergeNoticeItems(messages, notices, noticeTimes)
+  return sandbox.mergeNoticeItems(messages, notices, noticeTimes, files)
 }
 
 test('notices are merged into message order by their bot timestamps', () => {
@@ -45,4 +45,21 @@ test('snapshots without timestamps keep the old messages-then-notices fallback',
   const messages = [{ role: 'user', text: 'old snapshot' }]
   const merged = JSON.parse(JSON.stringify(merge(messages, ['notice'], [])))
   assert.deepEqual(merged.map((item) => item.role), ['user', 'notice'])
+})
+
+test('file cards are merged by timestamp and keep their metadata', () => {
+  const files = [{ id: 'file-1', name: 'report.txt', size: 12, at: 200, downloadable: true, tooLarge: false }]
+  const merged = JSON.parse(JSON.stringify(merge(
+    [{ role: 'user', text: 'question', at: 100 }],
+    ['pong'],
+    [400],
+    files,
+  )))
+  assert.deepEqual(merged.map((item) => item.role), ['user', 'file', 'notice'])
+  assert.deepEqual(merged[1], { id: 'file-1', name: 'report.txt', size: 12, at: 200, downloadable: true, tooLarge: false, role: 'file' })
+})
+
+test('file-only snapshots still render without timestamps', () => {
+  const merged = JSON.parse(JSON.stringify(merge([], [], [], [{ id: 'file-1', name: 'a.bin', size: 1 }])))
+  assert.deepEqual(merged.map((item) => item.role), ['file'])
 })

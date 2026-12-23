@@ -23,7 +23,9 @@ import { voicePromptInfo } from './voice.js'
 import { createRealtimeBridge } from './realtime.js'
 import { compactTimelineView, runTimelineAction, shrinkTaskTimelineForSnapshot } from './timeline.js'
 import { MAX_UPLOAD_BATCH_PARTS } from './upload-batch.js'
+import { FILE_APP_MAX_BYTES, preferencesOf } from './delivery.js'
 import { readFile, stat } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
 /** Actions remembered for deduplication; older ids fall out first. */
@@ -34,6 +36,8 @@ const ACK_LIMIT = Math.max(30, MAX_UPLOAD_BATCH_PARTS)
 /** Most messages one snapshot carries, and the JSON size it may reach. */
 const MESSAGE_LIMIT = 40
 const SNAPSHOT_MAX_BYTES = 90_000
+/** Raw bytes per download update (base64 adds one third, still under 90 KB). */
+const FILE_CHUNK_RAW_BYTES = 64 * 1024
 /** Coalescing of pushes: wait for quiet, but never storm the chat. */
 const PUSH_QUIET_MS = 1_000
 const PUSH_MIN_GAP_MS = 4_000
@@ -378,18 +382,26 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     ...bridge,
     notice(chatId, text) {
       note(chatId, text)
-      return bridge.notice(chatId, text)
+      return Promise.resolve([])
     },
   }
 
   /** Remember command output of a chat for the next snapshot. */
-  function note(chatId, text) {
+  function note(chatId, text, persist = false) {
     const cliped = clip(String(text ?? ''), 2_000)
     if (cliped.length === 0) return
     const ring = notices.get(chatId) ?? []
-    ring.push({ text: cliped, at: Date.now() })
+    const entry = { text: cliped, at: Date.now() }
+    ring.push(entry)
     while (ring.length > NOTICE_LIMIT) ring.shift()
     notices.set(chatId, ring)
+    if (persist) {
+      const store = getStore()
+      const sessionId = store?.chat(chatId)?.sessionId ?? null
+      if (typeof store?.noteWebxdcNotice === 'function') {
+        void store.noteWebxdcNotice(chatId, sessionId, entry).catch((error) => reportError('notice persist', error))
+      }
+    }
   }
 
   /** Remember an action id as processed. */
@@ -631,7 +643,12 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     const sessionId = typeof record?.sessionId === 'string' ? record.sessionId : undefined
     // Command output is about the session it was produced for ("now
     // continuing …"). After a switch those notices are stale: drop them.
-    if (snapshotSession.has(chatId) && snapshotSession.get(chatId) !== sessionId) notices.delete(chatId)
+    if (snapshotSession.has(chatId) && snapshotSession.get(chatId) !== sessionId) {
+      notices.delete(chatId)
+      if (typeof store.forgetWebxdcNotices === 'function') {
+        void store.forgetWebxdcNotices(chatId).catch((error) => reportError('notice clear', error))
+      }
+    }
     snapshotSession.set(chatId, sessionId)
     const agent = sessionId === undefined ? undefined : ctx.get('agents')?.get(sessionId)
     const roster = await presetRoster(ctx)
@@ -639,9 +656,10 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     const facts = await statusFacts()
     const user = await chatUser(requireRuntime, chatId, record)
     const asked = bridge.prompts?.pending?.(chatId, sessionId) ?? {}
-    // Where the bot's answers are shown: both places (default), the app only
-    // (the chat gets no reply text) or the chat only (no assistant bubbles).
-    const delivery = store.webxdcPref?.(chatId)?.delivery ?? 'both'
+    // Where the bot's outputs are shown. Answer, notification and file
+    // channels are independent; old saved preferences only have `delivery`.
+    const prefs = preferencesOf(store, chatId)
+    const delivery = prefs.answer
     const themePref = store.webxdcPref?.(chatId)?.theme
     const theme = ['light', 'beige', 'dark'].includes(themePref) ? themePref : undefined
     const languagePref = store.webxdcPref?.(chatId)?.language
@@ -679,6 +697,16 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
           ...(presetOf(agent, roster) === undefined ? {} : { preset: presetOf(agent, roster) }),
         },
       messages: await sessionMessages(sessionId, delivery === 'chat'),
+      files: typeof store.filesForChat === 'function'
+        ? store.filesForChat(chatId, sessionId).slice(-20).map((file) => ({
+          id: file.id,
+          name: file.name,
+          size: file.size,
+          at: file.at,
+          tooLarge: file.tooLarge === true,
+          downloadable: file.downloadable === true,
+        }))
+        : [],
       workspaces: await sessionPicker(chatId, record?.cwd),
       ...(controls === undefined ? {} : { controls }),
       context: { off: sessionId !== undefined && getStore().data.contexts?.[sessionId]?.off === true },
@@ -700,7 +728,11 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
       noticeTimes: (notices.get(chatId) ?? []).map((entry) => entry.at),
       acked: acked.get(chatId) ?? [],
       settings: {
-        delivery, busyMessages,
+        delivery,
+        notifyDelivery: prefs.notify,
+        fileDelivery: prefs.file,
+        showProgress: prefs.progress,
+        busyMessages,
         ...(theme === undefined ? {} : { theme }),
         ...(language === undefined ? {} : { language }),
       },
@@ -732,6 +764,10 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     // Stay under the core's status-update size limit by shedding oldest messages.
     while (json.length > SNAPSHOT_MAX_BYTES && snapshot.messages.length > 0) {
       snapshot.messages.splice(0, Math.max(1, Math.ceil(snapshot.messages.length / 4)))
+      json = snapshotJson(snapshot)
+    }
+    while (json.length > SNAPSHOT_MAX_BYTES && Array.isArray(snapshot.files) && snapshot.files.length > 0) {
+      snapshot.files.splice(0, Math.max(1, Math.ceil(snapshot.files.length / 2)))
       json = snapshotJson(snapshot)
     }
     while (json.length > SNAPSHOT_MAX_BYTES && Array.isArray(snapshot.plugins?.bundles) && snapshot.plugins.bundles.length > 0) {
@@ -802,11 +838,76 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     void push(chatId)
   }
 
+  /** Send one non-state update to the chat's current app instance. */
+  async function sendFilePayload(chatId, payload) {
+    const runtime = requireRuntime()
+    const msgId = instances.get(chatId)
+    if (msgId === undefined) throw new Error('小程序实例不存在')
+    await runtime.dc.rpc.sendWebxdcStatusUpdate(runtime.accountId, msgId, snapshotJson(payload), null)
+  }
+
+  /**
+   * Answer a `file-request` with base64 chunks. The client puts them together
+   * and asks the host to save/forward the resulting Blob; only files already
+   * registered for this chat and session can be requested.
+   */
+  async function sendFileChunks(chatId, payload) {
+    const fileId = typeof payload?.fileId === 'string' ? payload.fileId : ''
+    const transferId = typeof payload?.id === 'string' ? payload.id : ''
+    const store = getStore()
+    const record = store?.fileForChat?.(chatId, fileId)
+    if (record === undefined) throw new Error('文件不存在')
+    if ((record.sessionId ?? null) !== (store.chat(chatId)?.sessionId ?? null)) throw new Error('这个文件不属于当前会话')
+    if (record.tooLarge) throw new Error('文件超过 5MB，请在聊天页查看')
+    let bytes
+    try {
+      bytes = await readFile(record.path)
+    } catch {
+      throw new Error('文件已经不可用')
+    }
+    if (bytes.length > FILE_APP_MAX_BYTES) throw new Error('文件超过 5MB，请在聊天页查看')
+    const total = Math.max(1, Math.ceil(bytes.length / FILE_CHUNK_RAW_BYTES))
+    const sha256 = createHash('sha256').update(bytes).digest('hex')
+    for (let index = 0; index < total; index += 1) {
+      const part = bytes.subarray(index * FILE_CHUNK_RAW_BYTES, (index + 1) * FILE_CHUNK_RAW_BYTES)
+      await sendFilePayload(chatId, {
+        type: 'file-chunk',
+        transferId,
+        fileId,
+        index,
+        total,
+        data: part.toString('base64'),
+        size: bytes.length,
+        sha256,
+        name: record.name,
+      })
+    }
+  }
+
+  /** Tell the app that one download request failed before/without its chunks. */
+  async function sendFileError(chatId, payload, message) {
+    await sendFilePayload(chatId, {
+      type: 'file-error',
+      transferId: typeof payload?.id === 'string' ? payload.id : '',
+      fileId: typeof payload?.fileId === 'string' ? payload.fileId : '',
+      message: String(message ?? '下载失败'),
+    })
+  }
+
   // ----------------------------------------------------------------- actions
 
   /** Execute one action the app sent; throws to be reported as a notice. */
   async function execute(chatId, payload) {
     if (payload.type === 'hello') return
+    if (payload.type === 'file-request') {
+      try {
+        await sendFileChunks(chatId, payload)
+      } catch (error) {
+        await sendFileError(chatId, payload, messageOf(error)).catch(() => {})
+        throw error
+      }
+      return
+    }
     if (payload.type === 'send') {
       const text = String(payload.text ?? '').trim()
       if (text.length === 0) return
@@ -841,9 +942,14 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     if (payload.type === 'setting') {
       const key = String(payload.key ?? '')
       const value = String(payload.value ?? '')
-      if (key === 'delivery') {
+      if (key === 'delivery' || key === 'notifyDelivery' || key === 'fileDelivery') {
         if (!['both', 'app', 'chat'].includes(value)) throw new Error(`未知的消息显示方式 ${value}`)
-        await getStore().setWebxdcPref(chatId, { delivery: value })
+        await getStore().setWebxdcPref(chatId, { [key]: value })
+        return
+      }
+      if (key === 'showProgress') {
+        if (value !== 'true' && value !== 'false') throw new Error(`未知的处理过程设置 ${value}`)
+        await getStore().setWebxdcPref(chatId, { showProgress: value === 'true' })
         return
       }
       if (key === 'theme') {
@@ -1076,9 +1182,25 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     started = true
     statusCache = { at: 0, facts: undefined }
     void storeReady.then(() => {
-      const stored = getStore()?.data?.webxdc ?? {}
+      const store = getStore()
+      const stored = store?.data?.webxdc ?? {}
       for (const [chatId, msgId] of Object.entries(stored)) {
         if (Number.isSafeInteger(Number(chatId)) && Number.isSafeInteger(Number(msgId))) instances.set(Number(chatId), Number(msgId))
+      }
+      const logs = store?.data?.webxdcNotices ?? {}
+      for (const [chatId, log] of Object.entries(logs)) {
+        if (!Number.isSafeInteger(Number(chatId)) || !Array.isArray(log?.items)) continue
+        if ((log.sessionId ?? null) !== (store?.chat(Number(chatId))?.sessionId ?? null)) continue
+        const items = log.items
+          .filter((entry) => entry !== null && typeof entry === 'object' && typeof entry.text === 'string')
+          .slice(-NOTICE_LIMIT)
+          .map((entry) => ({ text: entry.text, at: Number.isFinite(entry.at) ? entry.at : 0 }))
+        if (items.length > 0) {
+          const combined = [...items, ...(notices.get(Number(chatId)) ?? [])]
+            .sort((left, right) => (left.at ?? 0) - (right.at ?? 0))
+            .slice(-NOTICE_LIMIT)
+          notices.set(Number(chatId), combined)
+        }
       }
     }).catch(() => {})
     dc.on('WebxdcStatusUpdate', (account, event) => {

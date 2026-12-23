@@ -23,8 +23,9 @@ export function primaryAddress(link) {
  * Create the operations.
  * @param deps - `{ ctx, getStore, storeReady, requireRuntime, getRuntime, getStatus, setting, outbound, currentTurn, writeInvite, info, reportError, messageOf }`.
  */
-export function createOperations({ ctx, getStore, storeReady, requireRuntime, getRuntime, getStatus, setting, getAllowed, outbound, currentTurn, writeInvite, info, reportError, messageOf }) {
-  const { queueOut, sendText, sendFiles, checkFiles } = outbound
+export function createOperations({ ctx, getStore, storeReady, requireRuntime, getRuntime, getStatus, setting, getAllowed, outbound, deliverFiles, currentTurn, writeInvite, info, reportError, messageOf }) {
+  const { notice, sendFiles, checkFiles } = outbound
+  const deliverCheckedFile = deliverFiles ?? ((chatId, file) => sendFiles(chatId, [file]))
 
   /**
    * Send text, files or a reaction into a chat on behalf of a job, a session
@@ -62,11 +63,15 @@ export function createOperations({ ctx, getStore, storeReady, requireRuntime, ge
       throw finalError('本会话已绑定到该聊天，轮次结束时回答会自动发到那里：请把文本写进你的回答，而不是发送它。')
     }
     const files = await checkFiles(paths)
-    const messageIds = await queueOut(chatId, async () => {
-      const ids = text.length > 0 ? await sendText(chatId, text, { quote: replyTo }) : []
-      ids.push(...await sendFiles(chatId, files))
-      return ids
-    })
+    const messageIds = []
+    if (text.length > 0) {
+      const ids = await notice(chatId, text, { plain: false, quote: replyTo })
+      if (Array.isArray(ids)) messageIds.push(...ids)
+    }
+    for (const file of files) {
+      const ids = await deliverCheckedFile(chatId, file, { source: 'send' })
+      if (Array.isArray(ids)) messageIds.push(...ids)
+    }
     if (ownTurn !== undefined) {
       ownTurn.sent = true
       if (text.length > 0) ownTurn.sentTexts.push(text)

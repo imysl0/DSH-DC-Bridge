@@ -5,6 +5,7 @@
  */
 import { basename } from 'node:path'
 import { REQUEST_PREFIX } from './constants.js'
+import { preferencesOf } from './delivery.js'
 import { clip, localImagePaths, messageAnswer, stripSilent } from './text.js'
 import { usageLine } from './usage.js'
 
@@ -13,8 +14,10 @@ import { usageLine } from './usage.js'
  * @param deps - `{ ctx, getStore, isRunning, setting, outbound, reactions, chatState, publishStatus, fireAndForget, messageOf }`.
  * @returns `{ onSessionEvent, currentTurn }`.
  */
-export function createTurns({ ctx, getStore, isRunning, setting, outbound, reactions, chatState, publishStatus, fireAndForget, messageOf }) {
+export function createTurns({ ctx, getStore, isRunning, setting, outbound, deliverFiles, deliverAnswerNotice, reactions, chatState, publishStatus, fireAndForget, messageOf }) {
   const { queueOut, notice, sendText, sendFiles, checkFiles } = outbound
+  const deliverCheckedFile = deliverFiles ?? ((chatId, file) => sendFiles(chatId, [file]))
+  const answerNotice = deliverAnswerNotice ?? notice
   /**
    * Turns of bound sessions by session id: `{ current, turns: Map<turn, record>,
    * pendingOurs, pendingIds, lastOurs }`; `pendingIds` are Delta Chat messages
@@ -118,7 +121,7 @@ export function createTurns({ ctx, getStore, isRunning, setting, outbound, react
       const paths = (Array.isArray(event.data?.files) ? event.data.files : []).map((file) => file?.path).filter((path) => typeof path === 'string')
       if (paths.length === 0) return
       if (turn !== undefined) turn.sent = true
-      for (const chatId of chatIds) void queueOut(chatId, () => forwardFiles(chatId, paths))
+      for (const chatId of chatIds) void queueOut(chatId, () => forwardFiles(chatId, paths, false, 'deliverable'))
       return
     }
     if (event.type === 'goal/change') {
@@ -152,16 +155,17 @@ export function createTurns({ ctx, getStore, isRunning, setting, outbound, react
   }
 
   /** Send files a session showed its user, with a note for those that cannot go. */
-  async function forwardFiles(chatId, paths, quiet = false) {
+  async function forwardFiles(chatId, paths, quiet = false, source = 'file') {
     const failed = []
     for (const path of paths) {
       try {
-        await sendFiles(chatId, await checkFiles([path]))
+        const [file] = await checkFiles([path])
+        await deliverCheckedFile(chatId, file, { source })
       } catch (error) {
         if (!quiet) failed.push(`${basename(path)}: ${messageOf(error)}`)
       }
     }
-    if (failed.length > 0) await sendText(chatId, `⚠️ 无法发送：\n${failed.join('\n')}`, { plain: true })
+    if (failed.length > 0) await notice(chatId, `⚠️ 无法发送：\n${failed.join('\n')}`, { direct: true })
   }
 
   /**
@@ -174,31 +178,31 @@ export function createTurns({ ctx, getStore, isRunning, setting, outbound, react
   async function deliverTurn(chatId, record, reason, run) {
     if (!(record.ours || record.goal || record.mirrored)) return
     if (record.stopped || reason?.kind === 'aborted' || reason?.kind === 'blocked') return
-    // "App only": the answer is carried by the mini-app snapshot, so the chat
-    // receives no reply text ("chat only" is handled when the snapshot is built).
-    if (getStore()?.webxdcPref?.(chatId)?.delivery === 'app') {
-      await publishStatus({ lastReplyAt: Date.now() })
-      return
-    }
+    // The snapshot itself carries assistant text when the answer display
+    // includes the app. Fallback notices (error/complete) must follow the
+    // same setting instead of disappearing with the old early return.
+    const answerMode = preferencesOf(getStore(), chatId).answer
     // Text the session already sent here with its files is not repeated.
     const sent = new Set(record.sentTexts.map(sameText))
     const { text, silent } = stripSilent(record.texts.filter((part) => !sent.has(sameText(part))).join('\n\n'))
     if (reason?.kind === 'error' && text.length === 0) {
-      await sendText(chatId, `❌ ${reason.error?.message ?? '轮次失败。'}`, { plain: true })
+      await answerNotice(chatId, `❌ ${reason.error?.message ?? '轮次失败。'}`)
       return
     }
     if (text.length > 0) {
-      const chat = chatState(chatId)
-      // Quote the prompt when the chat moved on since it was sent.
-      const quote = record.ours && Number.isSafeInteger(record.lastPrompt) && chat.lastInbound !== record.lastPrompt ? record.lastPrompt : undefined
-      const trailer = run === undefined || setting('showCost', true) === false ? undefined : usageLine(ctx, run.session, run.turn)
-      await sendText(chatId, trailer === undefined ? text : `${text}\n\n${trailer}`, { quote })
+      if (answerMode !== 'app') {
+        const chat = chatState(chatId)
+        // Quote the prompt when the chat moved on since it was sent.
+        const quote = record.ours && Number.isSafeInteger(record.lastPrompt) && chat.lastInbound !== record.lastPrompt ? record.lastPrompt : undefined
+        const trailer = run === undefined || setting('showCost', true) === false ? undefined : usageLine(ctx, run.session, run.turn)
+        await sendText(chatId, trailer === undefined ? text : `${text}\n\n${trailer}`, { quote })
+      }
       const images = localImagePaths(text)
-      if (images.length > 0) await forwardFiles(chatId, images, true)
+      if (images.length > 0) await forwardFiles(chatId, images, true, 'image')
       await publishStatus({ lastReplyAt: Date.now() })
       return
     }
-    if (record.ours && !silent && !record.sent && reason?.kind !== 'error') await sendText(chatId, '✅ 完成。', { plain: true })
+    if (record.ours && !silent && !record.sent && reason?.kind !== 'error') await answerNotice(chatId, '✅ 完成。')
   }
 
   /** @returns text reduced to its words, for comparing an answer with a send. */

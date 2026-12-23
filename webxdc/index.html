@@ -279,6 +279,29 @@
     max-width: 92%;
     text-align: center;
   }
+  .msg.file { justify-content: flex-start; }
+  .file-card {
+    max-width: 86%;
+    padding: 9px 11px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--bubble);
+    color: var(--text);
+  }
+  .file-name { font-size: 13.5px; font-weight: 600; word-break: break-all; line-height: 1.35; }
+  .file-meta { margin-top: 2px; font-size: 11px; color: var(--muted); }
+  .file-progress, .file-hint { margin-top: 5px; font-size: 11.5px; color: var(--muted); }
+  .file-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+  .file-btn {
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--panel);
+    color: var(--text);
+    padding: 4px 9px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .file-btn:disabled { opacity: .5; cursor: default; }
   .meta {
     margin-top: 3px;
     font-size: 11.5px;
@@ -1184,7 +1207,7 @@
   var STORAGE_KEY = 'dsh-xdc-state';
   var ACK_TIMEOUT_1 = 6000;
   var ACK_TIMEOUT_2 = 6000;
-  var VERSION = 'v2.29';
+  var VERSION = 'v2.30';
   var MAX_UPLOAD_BATCH = 30;  /* Keep in sync with the bot's ACK_LIMIT / upload-batch.js. */
   var MAX_UPLOAD_FILE_CHUNKS = 64;  /* Keep in sync with src/upload-chunks.js. */
   var APP_LANG = 'zh';
@@ -1643,7 +1666,45 @@
     "移除任务树": "Remove task tree",
     "正在移除任务树…": "Removing task tree…",
     "<div class=\"sheet-actions\"><button class=\"primary-btn danger\" type=\"button\" data-act=\"tl-remove-confirm\">移除任务树</button></div>": "<div class=\"sheet-actions\"><button class=\"primary-btn danger\" type=\"button\" data-act=\"tl-remove-confirm\">Remove task tree</button></div>",
-    "<div class=\"sheet-note\">会移除该任务树及其讨论；对话和报告会保留，智能体会收到移除通知。</div>": "<div class=\"sheet-note\">This removes the task tree and its discussions. The conversation and reports stay, and the agent is notified.</div>"
+    "<div class=\"sheet-note\">会移除该任务树及其讨论；对话和报告会保留，智能体会收到移除通知。</div>": "<div class=\"sheet-note\">This removes the task tree and its discussions. The conversation and reports stay, and the agent is notified.</div>",
+    "<div class=\"file-hint\">文件超过 5MB，已发到聊天页，请在那里查看或转发。</div>": "<div class=\"file-hint\">This file is over 5 MB and was sent to the chat; view or forward it there.</div>",
+    "下载失败：": "Download failed: ",
+    "请重试": "Please try again",
+    "下载中…": "Downloading…",
+    "<div class=\"file-progress\">文件已准备好在本地。</div>": "<div class=\"file-progress\">The file is ready locally.</div>",
+    "下载": "Download",
+    "转发…": "Forward…",
+    "下载启动失败，请尝试转发。": "Could not start the download. Try forwarding instead.",
+    "当前客户端不支持转发。": "This client does not support forwarding.",
+    "转发失败：": "Forwarding failed: ",
+    "请选择目标聊天并发送。": "Choose a destination chat and send it.",
+    "这个文件请在聊天页查看。": "View this file in the chat.",
+    "当前客户端无法下载文件。": "This client cannot download files.",
+    "下载超时，请重试": "Download timed out. Try again.",
+    "文件没有到齐": "Some file chunks are missing",
+    "文件大小不匹配": "File size does not match",
+    "文件校验失败": "File verification failed",
+    "下载失败": "Download failed",
+    "文件大小异常": "Invalid file size",
+    "文件分片不一致": "File chunks do not match",
+    "<div class=\"sheet-section\">回答显示</div>": "<div class=\"sheet-section\">Answer display</div>",
+    "聊天页和小程序都显示助手回答（默认）": "Show assistant answers in both the chat and the mini-app (default)",
+    "聊天页不再出现回答文字": "The chat no longer shows answer text",
+    "小程序里不显示助手回答气泡": "Do not show assistant answer bubbles in the mini-app",
+    "<div class=\"sheet-section\">通知显示</div>": "<div class=\"sheet-section\">Notification display</div>",
+    "聊天页和小程序都收到系统通知": "Show system notifications in both the chat and the mini-app",
+    "聊天页不再收到系统通知": "The chat no longer receives system notifications",
+    "小程序不再收到系统通知": "The mini-app no longer receives system notifications",
+    "<div class=\"sheet-note\">通知包括会话切换、目标、上传缺片、镜像消息、提问与审批等；命令回执只回到你操作的地方。</div>": "<div class=\"sheet-note\">Notifications include session switches, goals, missing upload chunks, mirrored messages, questions and approvals; command replies return only to where you ran them.</div>",
+    "<div class=\"sheet-section\">文件显示</div>": "<div class=\"sheet-section\">File display</div>",
+    "聊天页收到附件，小程序显示可下载文件卡片": "The chat receives attachments and the mini-app shows downloadable file cards",
+    "聊天页不再收到附件，小程序显示可下载文件卡片": "The chat no longer receives attachments; the mini-app shows downloadable file cards",
+    "附件只发到聊天页，小程序不显示文件卡片": "Attachments go only to the chat; no file cards in the mini-app",
+    "<div class=\"sheet-note\">超过 5MB 的文件始终发到聊天页，并在小程序显示不可下载的提示。文件显示设置只影响之后的新文件。</div>": "<div class=\"sheet-note\">Files over 5 MB always go to the chat and get a non-downloadable hint in the mini-app. File display only affects new files.</div>",
+    "<div class=\"sheet-section\">处理过程</div>": "<div class=\"sheet-section\">Process feedback</div>",
+    "显示处理过程": "Show process feedback",
+    "显示工作表情 ⏳/👀 和子助手进度": "Show working ⏳/👀 reactions and helper progress",
+    "不显示工作表情和子助手进度": "Hide working reactions and helper progress"
   };
 
   /** The Delta Chat webview exposes its UI language as navigator.language. */
@@ -1752,6 +1813,7 @@
   var sheet = null;          /* 当前底部弹层 {kind, providerId}，null 为关闭 */
   var staged = [];           /* 待发送附件：{id, kind, name, mime, data, preview?, seconds?, status?, t?} */
   var sessionSwitch = null;  /* { targetId, title, actionId, timer } until its snapshot arrives */
+  var fileTransfers = {};    /* fileId -> { requestId, want, status, chunks, ... } */
   var todoExpanded = false;
   var todoAutoExpanded = false;
   var todoUserToggled = false;
@@ -2271,6 +2333,10 @@
     if (typeof p === 'string') {
       try { p = JSON.parse(p); } catch (e) { return; }
     }
+    if (p && (p.type === 'file-chunk' || p.type === 'file-error')) {
+      onFileTransferUpdate(p);
+      return;
+    }
     if (!p || p.v !== 1 || p.type !== 'state') return;
     if (typeof p.seq !== 'number') return;
     /* 机器人重载后 seq 从 1 重新数：epoch 变了就重开序号；新 epoch 的
@@ -2285,6 +2351,9 @@
     }
     if (p.seq <= processedSeq) return;
     var previousState = state;
+    if ((previousState && previousState.session ? previousState.session.id : null) !== (p.session ? p.session.id : null)) {
+      fileTransfers = {};
+    }
     processedSeq = p.seq;
     state = p;
     settleSessionSwitch(p);
@@ -2347,10 +2416,11 @@
    * snapshots have no timestamps; they keep the original messages-then-notices
    * order as a fallback.
    */
-  function mergeNoticeItems(messages, notices, noticeTimes) {
+  function mergeNoticeItems(messages, notices, noticeTimes, files) {
     var msgs = Array.isArray(messages) ? messages : [];
     var ns = Array.isArray(notices) ? notices : [];
     var nts = Array.isArray(noticeTimes) ? noticeTimes : [];
+    var fs = Array.isArray(files) ? files : [];
     var out = [];
     var canSort = msgs.length > 0 && ns.length > 0;
     for (var i = 0; i < msgs.length; i++) {
@@ -2360,6 +2430,11 @@
     for (var j = 0; j < ns.length; j++) {
       if (typeof nts[j] !== 'number') canSort = false;
       out.push({ role: 'notice', text: ns[j], at: nts[j] });
+    }
+    for (var f = 0; f < fs.length; f++) {
+      if (!fs[f] || typeof fs[f] !== 'object') continue;
+      if (typeof fs[f].at !== 'number') canSort = false;
+      out.push({ ...fs[f], role: 'file' });
     }
     if (!canSort) return out;
     var order = [];
@@ -2373,7 +2448,7 @@
   function collectMessages() {
     var out = [];
     if (state) {
-      var ordered = mergeNoticeItems(state.messages, state.notices, state.noticeTimes);
+      var ordered = mergeNoticeItems(state.messages, state.notices, state.noticeTimes, state.files);
       for (var i = 0; i < ordered.length; i++) out.push(ordered[i]);
     }
     for (var k = 0; k < pending.length; k++) {
@@ -2520,6 +2595,219 @@
     }
   }
 
+  function fileSizeText(bytes) {
+    var n = Number(bytes) || 0;
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(n < 10 * 1024 ? 1 : 0) + ' KB';
+    return (n / 1024 / 1024).toFixed(1) + ' MB';
+  }
+
+  function canForwardFiles() {
+    return !!(window.webxdc && typeof window.webxdc.sendToChat === 'function');
+  }
+
+  function fileCardHtml(f) {
+    var id = String(f.id || '');
+    var name = String(f.name || 'file');
+    var tr = fileTransfers[id];
+    var busy = tr && (tr.status === 'requesting' || tr.status === 'receiving');
+    var status = '';
+    if (f.tooLarge === true) {
+      status = T('<div class="file-hint">文件超过 5MB，已发到聊天页，请在那里查看或转发。</div>');
+    } else if (tr && tr.status === 'error') {
+      status = '<div class="file-hint">' + esc(T('下载失败：') + (tr.error || T('请重试'))) + '</div>';
+    } else if (busy) {
+      var progress = tr.total > 0 ? ' ' + tr.received + '/' + tr.total : '';
+      status = '<div class="file-progress" data-file-progress="' + esc(id) + '">' + esc(T('下载中…') + progress) + '</div>';
+    } else if (tr && tr.status === 'done') {
+      status = T('<div class="file-progress">文件已准备好在本地。</div>');
+    }
+    var actions = '';
+    if (f.tooLarge !== true && f.downloadable === true) {
+      actions += '<button class="file-btn" type="button" data-file-download="' + esc(id) + '"' + (busy ? ' disabled' : '') + '>' +
+        T('下载') + '</button>';
+      if (canForwardFiles()) {
+        actions += '<button class="file-btn" type="button" data-file-forward="' + esc(id) + '"' + (busy ? ' disabled' : '') + '>' +
+          T('转发…') + '</button>';
+      }
+    }
+    return '<div class="msg file"><div class="file-card"><div class="file-name">' + esc(name) + '</div>' +
+      '<div class="file-meta">' + esc(fileSizeText(f.size)) + '</div>' + status +
+      (actions ? '<div class="file-actions">' + actions + '</div>' : '') + '</div></div>';
+  }
+
+  function findFileCard(fileId) {
+    var files = (state && state.files) || [];
+    for (var i = 0; i < files.length; i++) if (files[i] && files[i].id === fileId) return files[i];
+    return null;
+  }
+
+  function saveFileBlob(blob, name) {
+    try {
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement('a');
+      link.href = url;
+      link.download = name || 'file';
+      link.rel = 'noopener';
+      document.body.appendChild(link);
+      link.click();
+      if (link.parentNode) link.parentNode.removeChild(link);
+      setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 60000);
+    } catch (e) {
+      showToast(T('下载启动失败，请尝试转发。'));
+    }
+  }
+
+  function forwardFileBlob(blob, name) {
+    if (!canForwardFiles()) { showToast(T('当前客户端不支持转发。')); return; }
+    try {
+      var result = window.webxdc.sendToChat({ file: { name: name || 'file', blob: blob }, text: '' });
+      if (result && typeof result.catch === 'function') {
+        result.catch(function (error) { showToast(T('转发失败：') + (error && error.message ? error.message : String(error))); });
+      } else {
+        showToast(T('请选择目标聊天并发送。'));
+      }
+    } catch (error) {
+      showToast(T('转发失败：') + (error && error.message ? error.message : String(error)));
+    }
+  }
+
+  function requestFileDownload(fileId, want) {
+    var file = findFileCard(fileId);
+    if (!file) return;
+    if (file.tooLarge === true || file.downloadable !== true) { showToast(T('这个文件请在聊天页查看。')); return; }
+    var current = fileTransfers[fileId];
+    if (current && (current.status === 'requesting' || current.status === 'receiving')) {
+      current.want = want;
+      return;
+    }
+    if (current && current.status === 'done' && current.blob) {
+      if (want === 'forward') forwardFileBlob(current.blob, file.name || current.name || 'file');
+      else saveFileBlob(current.blob, file.name || current.name || 'file');
+      return;
+    }
+    if (!window.webxdc || typeof window.webxdc.sendUpdate !== 'function') { showToast(T('当前客户端无法下载文件。')); return; }
+    var requestId = uuid();
+    var transfer = {
+      requestId: requestId,
+      want: want,
+      status: 'requesting',
+      total: 0,
+      received: 0,
+      chunks: [],
+      size: Number(file.size) || 0,
+      name: String(file.name || 'file'),
+      sha256: '',
+      error: '',
+      timer: null,
+      blob: null,
+    };
+    fileTransfers[fileId] = transfer;
+    transfer.timer = setTimeout(function () {
+      if (fileTransfers[fileId] !== transfer || transfer.status === 'done') return;
+      transfer.status = 'error';
+      transfer.error = T('下载超时，请重试');
+      renderMessages();
+    }, 120000);
+    post({ v: 1, id: requestId, type: 'file-request', fileId: fileId });
+    renderMessages();
+  }
+
+  async function completeFileTransfer(fileId, transfer) {
+    try {
+      var chunks = transfer.chunks;
+      if (!Array.isArray(chunks) || chunks.length === 0) throw new Error(T('文件没有到齐'));
+      var parts = [];
+      var totalBytes = 0;
+      for (var i = 0; i < chunks.length; i++) {
+        if (typeof chunks[i] !== 'string') throw new Error(T('文件没有到齐'));
+        var binary = atob(chunks[i]);
+        var part = new Uint8Array(binary.length);
+        for (var j = 0; j < binary.length; j++) part[j] = binary.charCodeAt(j);
+        parts.push(part);
+        totalBytes += part.length;
+      }
+      if (transfer.size > 0 && totalBytes !== transfer.size) throw new Error(T('文件大小不匹配'));
+      var all = new Uint8Array(totalBytes);
+      var offset = 0;
+      for (var k = 0; k < parts.length; k++) {
+        all.set(parts[k], offset);
+        offset += parts[k].length;
+      }
+      if (transfer.sha256 && window.crypto && window.crypto.subtle && typeof window.crypto.subtle.digest === 'function') {
+        var digest = await window.crypto.subtle.digest('SHA-256', all);
+        var bytes = new Uint8Array(digest);
+        var hex = '';
+        for (var h = 0; h < bytes.length; h++) hex += ('0' + bytes[h].toString(16)).slice(-2);
+        if (hex.toLowerCase() !== transfer.sha256.toLowerCase()) throw new Error(T('文件校验失败'));
+      }
+      transfer.blob = new Blob([all], { type: 'application/octet-stream' });
+      transfer.status = 'done';
+      transfer.error = '';
+      renderMessages();
+      if (transfer.want === 'forward') forwardFileBlob(transfer.blob, transfer.name);
+      else saveFileBlob(transfer.blob, transfer.name);
+    } catch (error) {
+      transfer.status = 'error';
+      transfer.error = error && error.message ? error.message : String(error);
+      renderMessages();
+    }
+  }
+
+  function onFileTransferUpdate(p) {
+    if (!p || typeof p.fileId !== 'string') return;
+    var transfer = fileTransfers[p.fileId];
+    if (!transfer || typeof p.transferId !== 'string' || p.transferId !== transfer.requestId) return;
+    if (p.type === 'file-error') {
+      if (transfer.timer) clearTimeout(transfer.timer);
+      transfer.timer = null;
+      transfer.status = 'error';
+      transfer.error = String(p.message || T('下载失败'));
+      renderMessages();
+      return;
+    }
+    if (p.type !== 'file-chunk') return;
+    var total = Number(p.total);
+    if (!isFinite(total) || total < 1 || total > 2048) {
+      transfer.status = 'error';
+      transfer.error = T('文件大小异常');
+      renderMessages();
+      return;
+    }
+    if (!Array.isArray(transfer.chunks) || transfer.total !== total) {
+      if (transfer.status === 'receiving' && transfer.total !== 0) {
+        transfer.status = 'error';
+        transfer.error = T('文件分片不一致');
+        renderMessages();
+        return;
+      }
+      transfer.total = total;
+      transfer.chunks = new Array(total);
+      transfer.received = 0;
+      transfer.size = Number(p.size) || transfer.size;
+      transfer.sha256 = String(p.sha256 || '');
+    }
+    var index = Number(p.index);
+    if (!isFinite(index) || index < 0 || index >= total || typeof p.data !== 'string') return;
+    if (transfer.chunks[index] === undefined) {
+      transfer.chunks[index] = p.data;
+      transfer.received += 1;
+    }
+    transfer.status = 'receiving';
+    if (transfer.received >= transfer.total) {
+      if (transfer.timer) clearTimeout(transfer.timer);
+      transfer.timer = null;
+      void completeFileTransfer(p.fileId, transfer);
+      return;
+    }
+    var nodes = el.messages.querySelectorAll('[data-file-progress]');
+    for (var i = 0; i < nodes.length; i++) {
+      if (nodes[i].getAttribute('data-file-progress') === p.fileId) {
+        nodes[i].textContent = T('下载中…') + ' ' + transfer.received + '/' + transfer.total;
+      }
+    }
+  }
+
   function renderMessages() {
     var list = collectMessages();
     var stick = stickBottom;
@@ -2531,11 +2819,16 @@
 
     for (var i = 0; i < list.length; i++) {
       var m = list[i] || {};
-      var role = (m.role === 'user' || m.role === 'assistant' || m.role === 'notice') ? m.role : 'assistant';
+      var role = (m.role === 'user' || m.role === 'assistant' || m.role === 'notice' || m.role === 'file') ? m.role : 'assistant';
       var text = (m.text == null) ? '' : String(m.text);
 
       if (role === 'notice') {
         html += '<div class="msg notice"><div class="bubble">' + esc(text) + '</div></div>';
+        lastRole = null;
+        continue;
+      }
+      if (role === 'file') {
+        html += fileCardHtml(m);
         lastRole = null;
         continue;
       }
@@ -3885,17 +4178,44 @@
     return html;
   }
 
-  function deliveryValue() {
-    if (state && state.settings && state.settings.delivery) return state.settings.delivery;
-    return 'both';
+  function deliveryValue(key, fallback) {
+    if (state && state.settings && typeof state.settings[key] === 'string') return state.settings[key];
+    return fallback;
+  }
+
+  function deliveryChoices(key, cur, bothHint, appHint, chatHint) {
+    return rowOpt('', T('两处都显示'), T(bothHint), ' data-act="pick-delivery" data-key="' + key + '" data-id="both"', cur === 'both') +
+      rowOpt('', T('只在小程序显示'), T(appHint), ' data-act="pick-delivery" data-key="' + key + '" data-id="app"', cur === 'app') +
+      rowOpt('', T('只在聊天页显示'), T(chatHint), ' data-act="pick-delivery" data-key="' + key + '" data-id="chat"', cur === 'chat');
   }
 
   function deliveryHtml() {
-    var cur = deliveryValue();
+    var answer = deliveryValue('delivery', 'both');
+    var notify = deliveryValue('notifyDelivery', 'chat');
+    var file = deliveryValue('fileDelivery', 'chat');
+    var progressOn = !(state && state.settings && state.settings.showProgress === false);
     var html = '';
-    html += rowOpt('', T('两处都显示'), T('聊天页和小程序都能收到回复（默认）'), ' data-act="pick-delivery" data-id="both"', cur === 'both');
-    html += rowOpt('', T('只在小程序显示'), T('聊天页不再出现回复文字'), ' data-act="pick-delivery" data-id="app"', cur === 'app');
-    html += rowOpt('', T('只在聊天页显示'), T('小程序里不显示机器人回复'), ' data-act="pick-delivery" data-id="chat"', cur === 'chat');
+    html += T('<div class="sheet-section">回答显示</div>');
+    html += deliveryChoices('delivery', answer,
+      '聊天页和小程序都显示助手回答（默认）',
+      '聊天页不再出现回答文字',
+      '小程序里不显示助手回答气泡');
+    html += T('<div class="sheet-section">通知显示</div>');
+    html += deliveryChoices('notifyDelivery', notify,
+      '聊天页和小程序都收到系统通知',
+      '聊天页不再收到系统通知',
+      '小程序不再收到系统通知');
+    html += T('<div class="sheet-note">通知包括会话切换、目标、上传缺片、镜像消息、提问与审批等；命令回执只回到你操作的地方。</div>');
+    html += T('<div class="sheet-section">文件显示</div>');
+    html += deliveryChoices('fileDelivery', file,
+      '聊天页收到附件，小程序显示可下载文件卡片',
+      '聊天页不再收到附件，小程序显示可下载文件卡片',
+      '附件只发到聊天页，小程序不显示文件卡片');
+    html += T('<div class="sheet-note">超过 5MB 的文件始终发到聊天页，并在小程序显示不可下载的提示。文件显示设置只影响之后的新文件。</div>');
+    html += T('<div class="sheet-section">处理过程</div>');
+    html += rowOpt('think', T('显示处理过程'),
+      progressOn ? T('显示工作表情 ⏳/👀 和子助手进度') : T('不显示工作表情和子助手进度'),
+      ' data-act="progress-toggle"', progressOn);
     return html;
   }
 
@@ -4136,7 +4456,18 @@
     if (act === 'pick-model') { sendControl('model', { provider: sheet.providerId, model: id }); closeSheet(); return; }
     if (act === 'pick-effort') { sendControl('effort', { effort: id === '' ? null : id }); closeSheet(); return; }
     if (act === 'pick-mode') { sendControl('mode', { value: id }); closeSheet(); return; }
-    if (act === 'pick-delivery') { post({ v: 1, id: uuid(), type: 'setting', key: 'delivery', value: id }); closeSheet(); return; }
+    if (act === 'pick-delivery') {
+      var deliveryKey = t.getAttribute('data-key') || 'delivery';
+      post({ v: 1, id: uuid(), type: 'setting', key: deliveryKey, value: id });
+      closeSheet();
+      return;
+    }
+    if (act === 'progress-toggle') {
+      var progressOn = !(state && state.settings && state.settings.showProgress === false);
+      post({ v: 1, id: uuid(), type: 'setting', key: 'showProgress', value: progressOn ? 'false' : 'true' });
+      closeSheet();
+      return;
+    }
     if (act === 'ns-workspace') { sheet.workspace = id; renderSheet(); return; }
     if (act === 'ns-preset') { sheet.preset = id; renderSheet(); return; }
     if (act === 'ns-start') { post({ v: 1, id: uuid(), type: 'new-session', workspace: sheet.workspace, preset: sheet.preset }); closeSheet(); showToast(T('新会话已准备，发送消息开始')); return; }
@@ -5056,6 +5387,16 @@
     el.messages.addEventListener('click', function (e) {
       var t = e.target;
       if (!t || !t.getAttribute) return;
+      var fileDownload = t.closest ? t.closest('[data-file-download]') : null;
+      if (fileDownload) {
+        requestFileDownload(fileDownload.getAttribute('data-file-download') || '', 'download');
+        return;
+      }
+      var fileForward = t.closest ? t.closest('[data-file-forward]') : null;
+      if (fileForward) {
+        requestFileDownload(fileForward.getAttribute('data-file-forward') || '', 'forward');
+        return;
+      }
       var image = t.closest ? t.closest('.msg-image') : null;
       if (image) { openImageView(image.getAttribute('src') || ''); return; }
       var copyButton = t.closest ? t.closest('[data-msg-copy]') : null;

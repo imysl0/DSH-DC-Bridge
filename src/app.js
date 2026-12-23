@@ -6,6 +6,7 @@ import { parseCommand, runCommand } from './commands.js'
 import { accountsDir, ACCOUNT_ADDRESS_REF, ACCOUNT_PASSWORD_REF, dataDir, name, POST_SOURCE_KIND, RELAYS_ROUTE, REQUEST_PREFIX, RESET_ROUTE, SERVICE_NAME, STATUS_ROUTE } from './constants.js'
 import * as realCore from './core.js'
 import { createHelpers } from './helpers.js'
+import { FILE_APP_MAX_BYTES, goesTo, preferencesOf } from './delivery.js'
 import { allowedEntry, normalizeFingerprint, shortFingerprint } from './identity.js'
 import { composePrompt, composeUpload, composeUploadBatch } from './inbound.js'
 import { createModelCatalog } from './models.js'
@@ -173,9 +174,108 @@ export function createBridge(ctx, config, core) {
     queueOut: (chatId, task) => track(chatId, rawOutbound.queueOut(chatId, task)),
     sendText: (chatId, ...rest) => track(chatId, rawOutbound.sendText(chatId, ...rest)),
     sendFiles: (chatId, ...rest) => track(chatId, rawOutbound.sendFiles(chatId, ...rest)),
-    notice: (chatId, ...rest) => track(chatId, rawOutbound.notice(chatId, ...rest)),
+    notice: (chatId, text, options) => deliverNotification(chatId, text, options),
   }
   const { notice, sendText } = outbound
+
+  /** @returns the display preferences of one chat, with defaults applied. */
+  function deliveryPrefs(chatId) {
+    return preferencesOf(store, chatId)
+  }
+
+  /** Direct feedback (a command or action result) belongs to where it was asked. */
+  function reply(chatId, text) {
+    return track(chatId, rawOutbound.notice(chatId, text))
+  }
+
+  /** A direct reply for an action that was triggered in the mini-app. */
+  function appReply(chatId, text) {
+    if (webxdc === undefined) return reply(chatId, text)
+    webxdc.note(chatId, text)
+    webxdc.schedulePush(chatId)
+    return Promise.resolve([])
+  }
+
+  /**
+   * Send an asynchronous notice according to the chat's notification setting.
+   * The app copy is persisted while the chat is on its current session.
+   * @param chatId - target chat.
+   * @param text - plain text notice.
+   * @param options - `{ plain, quote }` for callers that send rich text.
+   */
+  function deliverNotification(chatId, text, options = {}) {
+    const mode = deliveryPrefs(chatId).notify
+    const hasApp = webxdc !== undefined
+    const toApp = goesTo(mode, 'app') && hasApp
+    const toChat = goesTo(mode, 'chat') || !hasApp
+    if (toApp) {
+      webxdc.note(chatId, text, true)
+      webxdc.schedulePush(chatId)
+    }
+    if (!toChat) return Promise.resolve([])
+    if (options.direct === true) {
+      return track(chatId, rawOutbound.sendText(chatId, text, { plain: options.plain !== false }))
+    }
+    if (options && (options.quote !== undefined || options.plain === false)) {
+      return track(chatId, rawOutbound.queueOut(chatId, () => rawOutbound.sendText(chatId, text, {
+        plain: options.plain === true,
+        ...(Number.isSafeInteger(options.quote) ? { quote: options.quote } : {}),
+      })))
+    }
+    return track(chatId, rawOutbound.notice(chatId, text))
+  }
+
+  /** Turn-level fallbacks (error/complete) follow the answer display setting. */
+  function deliverAnswerNotice(chatId, text) {
+    const mode = deliveryPrefs(chatId).answer
+    const hasApp = webxdc !== undefined
+    const toApp = goesTo(mode, 'app') && hasApp
+    const toChat = goesTo(mode, 'chat') || !hasApp
+    if (toApp) {
+      webxdc.note(chatId, text, true)
+      webxdc.schedulePush(chatId)
+    }
+    if (!toChat) return Promise.resolve([])
+    // Called from inside the chat's queueOut task; queueing again would wait
+    // on the task that is awaiting this send.
+    return track(chatId, rawOutbound.sendText(chatId, text, { plain: true }))
+  }
+
+  /**
+   * Deliver a checked file to the chat and/or the mini-app. Files above the
+   * app download limit always go to chat and also get a non-downloadable app
+   * card so the user can see why.
+   * @param chatId - target chat.
+   * @param file - `{ path, name, size }` from outbound.checkFiles.
+   * @param options - `{ source }` for the card's origin.
+   * @returns the Delta Chat message ids (empty when only the app gets it).
+   */
+  async function deliverFile(chatId, file, { source = 'file' } = {}) {
+    const pref = deliveryPrefs(chatId).file
+    const tooLarge = file.size > FILE_APP_MAX_BYTES
+    const toChat = goesTo(pref, 'chat') || (pref === 'app' && tooLarge)
+    const toApp = goesTo(pref, 'app') || tooLarge
+    const messageIds = toChat ? await outbound.sendFiles(chatId, [file]) : []
+    if (toApp) {
+      const record = {
+        id: randomUUID(),
+        chatId: Number(chatId),
+        sessionId: store.chat(chatId)?.sessionId ?? null,
+        name: clip(file.name, 160),
+        size: file.size,
+        path: file.path,
+        source,
+        at: Date.now(),
+        appVisible: true,
+        tooLarge,
+        downloadable: !tooLarge,
+      }
+      await store.noteFile(record)
+      webxdc?.schedulePush(chatId)
+    }
+    return messageIds
+  }
+
   const reactions = createReactions({ ctx, getStore: () => store, getRuntime: () => runtime, reportError })
   const turns = createTurns({
     ctx,
@@ -183,6 +283,8 @@ export function createBridge(ctx, config, core) {
     isRunning: () => runtime !== undefined,
     setting,
     outbound,
+    deliverFiles: deliverFile,
+    deliverAnswerNotice,
     reactions,
     chatState,
     publishStatus,
@@ -201,6 +303,7 @@ export function createBridge(ctx, config, core) {
     setting,
     getAllowed: allowedList,
     outbound,
+    deliverFiles: deliverFile,
     currentTurn,
     writeInvite,
     info,
@@ -376,7 +479,7 @@ export function createBridge(ctx, config, core) {
         try {
           await runCommand(bridge, { chatId, chatInfo, sender, msgId }, command)
         } catch (error) {
-          await notice(chatId, `❌ ${messageOf(error)}`)
+          await reply(chatId, `❌ ${messageOf(error)}`)
         }
         await dc.rpc.markseenMsgs(accountId, [msgId])
         return
@@ -386,7 +489,7 @@ export function createBridge(ctx, config, core) {
         await dispatchPrompt(chatId, msg, sender)
       } catch (error) {
         // Left unseen, so the next start hands it over again.
-        await notice(chatId, `❌ Your message did not reach the session: ${messageOf(error)}`)
+        await reply(chatId, `❌ Your message did not reach the session: ${messageOf(error)}`)
         throw error
       }
       await dc.rpc.markseenMsgs(accountId, [msgId])
@@ -626,7 +729,7 @@ export function createBridge(ctx, config, core) {
     await reactions.releaseChat(chatId)
     await store.bind(chatId, { sessionId, cwd })
     await ensureAgent(chatId)
-    await notice(chatId, `✅ 本聊天现在继续：${title}${wasRunning ? '\n上一个会话的轮次仍在运行（没有停止），回答会留在那个会话里。' : ''}`)
+    await appReply(chatId, `✅ 本聊天现在继续：${title}${wasRunning ? '\n上一个会话的轮次仍在运行（没有停止），回答会留在那个会话里。' : ''}`)
   }
 
   /**
@@ -1197,7 +1300,7 @@ export function createBridge(ctx, config, core) {
     ensureAgent,
     reactions,
     helpers,
-    notice,
+    notice: reply,
     sendText,
     modelCatalog,
     prompts,

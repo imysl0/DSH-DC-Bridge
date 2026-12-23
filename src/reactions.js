@@ -49,6 +49,7 @@ export function createReactions({ ctx, getStore, getRuntime, reportError }) {
 
   /** React to a message and remember it. */
   async function mark(chatId, msgId, emoji) {
+    if (getStore()?.webxdcPref?.(chatId)?.showProgress === false) return
     load()
     const runtime = getRuntime()
     if (runtime === undefined) return
