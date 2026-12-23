@@ -51,11 +51,16 @@ test('drawer, settings themes, goal/plan/compact, plugins, timeline and todos ar
   assert.match(html, /capabilities\.plugins !== true/)
 })
 
-test('reply copy/retry actions and image lightbox hooks are present', () => {
+test('reply copy/fullscreen actions and image lightbox hooks are present, with fullscreen in the old retry slot', () => {
+  const actionStart = html.indexOf('actions = \'<div class="msg-actions">')
+  const usageStart = html.indexOf('if (typeof m.usage === \'string\'', actionStart)
+  assert.ok(actionStart > 0 && usageStart > actionStart)
+  const actionBlock = html.slice(actionStart, usageStart)
+  assert.ok(actionBlock.includes('data-msg-copy'))
+  assert.ok(actionBlock.includes('data-msg-full'))
+  assert.equal(actionBlock.includes('data-msg-retry'), false)
   assert.match(html, /data-msg-copy=/)
-  assert.match(html, /data-msg-retry=/)
   assert.match(html, /data-msg-full=/)
-  assert.match(html, /if \(retryButton\) \{[\s\S]*?type: 'retry'/)
   assert.match(html, /function copyToClipboard\(text\)/)
   assert.match(html, /function messageImagesHtml\(/)
   assert.match(html, /imageClass \|\| 'msg-image'/)

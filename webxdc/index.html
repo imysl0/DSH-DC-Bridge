@@ -977,7 +977,7 @@
   .msg-act:active { background: var(--chip-bg); }
   .msg-act-sep { flex: none; width: 1px; height: 11px; margin: 0 5px 0 3px; background: var(--border); }
   .msg-usage { flex: none; color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .msg-act-full { flex: none; margin-left: auto; margin-right: 2px; }
+  .msg-act-full { flex: none; }
   #img-view { position: absolute; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(0, 0, 0, .9); }
   #img-view img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; }
   #img-view-close { position: absolute; top: 14px; right: 14px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .55); color: #fff; font-size: 24px; line-height: 1; cursor: pointer; }
@@ -1232,7 +1232,7 @@
   var STORAGE_KEY = 'dsh-xdc-state';
   var ACK_TIMEOUT_1 = 6000;
   var ACK_TIMEOUT_2 = 6000;
-  var VERSION = 'v2.31';
+  var VERSION = 'v2.32';
   var MAX_UPLOAD_BATCH = 30;  /* Keep in sync with the bot's ACK_LIMIT / upload-batch.js. */
   var MAX_UPLOAD_FILE_CHUNKS = 64;  /* Keep in sync with src/upload-chunks.js. */
   var APP_LANG = 'zh';
@@ -3121,12 +3121,12 @@
         var actions = '';
         if (role === 'assistant' && i === lastAssistant && m.id !== undefined) {
           actions = '<div class="msg-actions"><button class="msg-act" type="button" data-msg-copy="' + esc(m.id) + '">' + icon('copy') + T('<span>复制</span></button>') +
-            '<button class="msg-act" type="button" data-msg-retry="1">' + icon('refresh') + T('<span>重试</span></button>');
+            '<button class="msg-act msg-act-full" type="button" data-msg-full="' + esc(m.id) + '">' +
+            icon('expand') + T('<span>全屏</span>') + '</button>';
           if (typeof m.usage === 'string' && m.usage.length > 0) {
             actions += '<span class="msg-act-sep" aria-hidden="true"></span><span class="msg-usage">' + esc(m.usage) + '</span>';
           }
-          actions += '<button class="msg-act msg-act-full" type="button" data-msg-full="' + esc(m.id) + '">' +
-            icon('expand') + T('<span>全屏</span>') + '</button></div>';
+          actions += '</div>';
         }
         html += '<div class="msg ' + role + srcClass + groupClass + '">' + bubble + avatar + '</div>' + actions;
       }

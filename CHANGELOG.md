@@ -2,6 +2,10 @@
 
 This is a fork of `@soffits/dsh-deltachat-bot` `v0.2.0` (MIT), repackaged as `dsh-deltachat` and named 紫鲸 / Purple Whale. Section `1.2.0` below lists the changes made in this fork (multi-chat shared sessions, the webxdc mini-app v2.x — image/voice upload, voice bubbles, session management, context switch and more); earlier sections are carried over from upstream.
 
+## 1.11.8
+
+- **Mini-app v2.32 — fullscreen takes the retry slot**: the last answer's action row is now Copy → Fullscreen → compact usage. The redundant retry button is gone; the fullscreen reader is unchanged (mini-app top bar and composer hidden, floating bottom-right exit). Tests: 217 pass.
+
 ## 1.11.7
 
 - **Mini-app v2.31 — message reading, image handling and optimistic attachments**: long assistant bubbles share one maximum width while short replies stay content-sized; the latest answer's action row shows compact usage (`945k · ¥0.0512`) and opens a full-screen reader that hides the mini-app top bar and composer, with a floating bottom-right exit. Local Markdown images in answers now render in the bubble, message images load their original by tap instead of only the 320px thumbnail, and image file cards auto-download and show inline previews. Web/Telegram prompt duplicates in the mini-app are removed, as are raw `[Picture … from the DSH mini-app]` labels. Mini-app image/file sends appear immediately as local bubbles with sending progress, host-reported failure and a retry action; `actionErrors` in snapshots makes that failure state deterministic. Tests: 217 pass.
