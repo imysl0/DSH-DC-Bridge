@@ -2,6 +2,10 @@
 
 This is a fork of `@soffits/dsh-deltachat-bot` `v0.2.0` (MIT), repackaged as `dsh-deltachat` and named 紫鲸 / Purple Whale. Section `1.2.0` below lists the changes made in this fork (multi-chat shared sessions, the webxdc mini-app v2.x — image/voice upload, voice bubbles, session management, context switch and more); earlier sections are carried over from upstream.
 
+## 1.11.12
+
+- **Mini-app v2.36 — startup progress instead of a blank screen**: opening the app showed an empty page until the first state snapshot arrived; the delay is script parsing, waiting for the webxdc bridge to be injected, and the bot's reply to `hello`. A static `#boot` overlay now paints during parsing and shows the phase (waiting for the bridge / connecting / requesting the state / rendering), the elapsed time, and — once the first snapshot lands — the received bytes, transfer speed and total time (`已接收 84 KB · 21 KB/s · 4.0 s`). A percentage appears only when a previous launch supplied a real duration and size baseline (`预计 63%`, clamped to 4–96%); otherwise the bar is indeterminate, so no fake progress. Cached state renders first and closes the overlay immediately; a client that never injects the webxdc bridge closes it after 20 seconds so the top bar shows the real error. Both the duration and the size are stored under `dsh-xdc-boot` in `localStorage`. Tests: 232 pass.
+
 ## 1.11.11
 
 - **Mini-app v2.35 — no more delayed jump away from the newest messages**: after the first render, auto-downloaded image cards (and embedded images) grow the chat height when they decode. The previous `scrollTop` then points higher in the conversation and the page appears to jump to older messages. A `ResizeObserver` on the message list and chat viewport plus a capture `load` listener now keep the bottom pinned while the reader was following it; if the reader scrolled up, nothing moves. Switching to another session also explicitly resets `stickBottom` so a newly opened session starts at its newest messages. Tests: 223 pass.

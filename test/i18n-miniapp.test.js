@@ -82,6 +82,9 @@ test('both mini-app language labels and the new switch copy have English strings
     '当前客户端无法加载原图', '这条消息没有可显示的内容。',
     '添加工作区', '添加工作区…', '电脑上的绝对路径', '请输入目录路径', '正在添加工作区…',
     '<div class="sheet-note">输入电脑上已有目录的绝对路径（例如 D:/code/my-project）。目录不会自动创建。</div>',
+    '紫鲸 DSH 插件', '正在启动界面…', '正在等待 Delta Chat 接口…', '正在连接机器人…',
+    '正在请求会话状态…', '已收到状态，正在渲染…', '已等待 {t}', '已接收 {size} · {speed}/s · {t}',
+    '上次状态 {size} 用了 {t}', '预计 {pct}%', '第 {n} 次重试',
   ]) assert.equal(typeof map[key], 'string', `missing English string for ${key}`)
   assert.equal(map['简体中文'], 'Simplified Chinese')
   assert.match(map['<div class="sheet-section">语言</div>'], />Language</)
