@@ -1,3 +1,7 @@
+## 1.11.19
+
+- **Storage usage card and one-click cleanup in Settings → Delta Chat**: the new `/dsh-deltachat/storage` route measures `~/.dsh/deltachat` in seven categories (message database, database journal, attachments, old backups, state & config, command queue, other); the settings page shows the total, every non-empty category and a **Clean up** button. Cleanup repeats the manual procedure in one go: older visible messages are deleted through the core (the newest 50 per chat and the newest `.xdc` instance stay), hidden "Webxdc Status Update" snapshot mails and old instances are removed, each live instance keeps its newest 3 snapshots, the trash and account backups are dropped, and the database is checkpointed and vacuumed while the bot restarts briefly. The account, allowlist, chat bindings, state and current mini-app instance stay. `src/storage.js` holds the logic; `test/storage.test.js` covers measurement, retention rules and backup removal, and the bridge/client suites cover the route and the card. Tests: 245 pass.
+
 ## 1.11.18
 
 - **A hung command can no longer wedge the command line**: every spooled `dsh-deltachat` request now fails after 30 seconds instead of waiting forever, so one stuck call (for example a core RPC that never returns during an account re-connect) no longer blocks every later `status` / `send` / `allow`. A request left behind by a previous process is reclaimed on start, and both behaviours are covered by a new `test/spool.test.js`.

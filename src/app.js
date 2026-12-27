@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join } from 'node:path'
 import { parseCommand, runCommand } from './commands.js'
-import { accountsDir, ACCOUNT_ADDRESS_REF, ACCOUNT_PASSWORD_REF, dataDir, name, POST_SOURCE_KIND, RELAYS_ROUTE, REQUEST_PREFIX, RESET_ROUTE, SERVICE_NAME, STATUS_ROUTE } from './constants.js'
+import { accountsDir, ACCOUNT_ADDRESS_REF, ACCOUNT_PASSWORD_REF, dataDir, name, POST_SOURCE_KIND, RELAYS_ROUTE, REQUEST_PREFIX, RESET_ROUTE, SERVICE_NAME, STATUS_ROUTE, STORAGE_ROUTE } from './constants.js'
 import * as realCore from './core.js'
 import { createHelpers } from './helpers.js'
 import { FILE_APP_MAX_BYTES, goesTo, preferencesOf } from './delivery.js'
@@ -17,6 +17,7 @@ import { createReactions } from './reactions.js'
 import { admitPrompt, createSession, hasRequest, listWorkspaces, recordMessage, resolveAgent, sessionTitle, unarchive, workspaceDirectory } from './sessions.js'
 import { createSpool } from './spool.js'
 import { openState } from './state.js'
+import { listPrunableMessageIds, measureStorage, pruneStorage, removeAccountBackups } from './storage.js'
 import { clip } from './text.js'
 import { createTurns } from './turns.js'
 import { createPeopleFile, showsPlaceholder, syncTitle } from './titles.js'
@@ -1287,6 +1288,61 @@ export function createBridge(ctx, config, core) {
     }
   }
 
+  /** Cleanups run one at a time; a second click waits for the first. */
+  let cleaning
+
+  /**
+   * Delete what the bot no longer needs and compact its database: old visible
+   * messages, hidden mini-app snapshots, old `.xdc` instances, the trash and
+   * account backups. The core stops briefly because the database cannot be
+   * vacuumed while it is open, then starts again.
+   * @param reason - what asked for the cleanup, for the log.
+   * @returns storage before/after and what was removed.
+   */
+  function cleanupStorage(reason) {
+    cleaning ??= (async () => {
+      info(`cleanup storage (${reason})`)
+      await starting
+      const before = await measureStorage(dataDir())
+      const current = runtime
+      // Ask the core to drop old visible messages from the IMAP server too.
+      // Hidden snapshot mails and the trash are removed offline by pruneStorage.
+      let deletable = []
+      try {
+        deletable = await listPrunableMessageIds(dataDir())
+      } catch (error) {
+        warn(`cleanup: cannot list old messages: ${messageOf(error)}`)
+      }
+      if (current !== undefined && deletable.length > 0) {
+        for (let index = 0; index < deletable.length; index += 200) {
+          try {
+            await current.dc.rpc.deleteMessages(current.accountId, deletable.slice(index, index + 200))
+          } catch (error) {
+            warn(`cleanup: server delete skipped: ${messageOf(error)}`)
+            break
+          }
+        }
+        // Give the core a moment to queue the IMAP deletions before stopping it.
+        await new Promise((resolve) => { const timer = setTimeout(resolve, 500); timer.unref?.() })
+      }
+      stopRuntime()
+      if (current !== undefined) await Promise.resolve(current.close()).catch(() => {})
+      // Windows keeps the files locked for a moment after the process exits.
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      let result
+      try {
+        const pruned = await pruneStorage(dataDir())
+        const backups = await removeAccountBackups(dataDir())
+        result = { ...pruned, backupsRemoved: backups }
+      } finally {
+        await start()
+      }
+      const after = await measureStorage(dataDir())
+      return { before, after, ...result }
+    })().finally(() => { cleaning = undefined })
+    return cleaning
+  }
+
   // Requests from the `dsh-deltachat` command.
   const spool = createSpool({
     ready: () => runtime !== undefined,
@@ -1421,10 +1477,12 @@ export function createBridge(ctx, config, core) {
       const offStatus = webServer.register({ kind: 'exact', path: STATUS_ROUTE, resource: statusResource })
       const offReset = webServer.register({ kind: 'exact', path: RESET_ROUTE, handler: (req, res) => resetHandler(webServer, req, res) })
       const offRelays = webServer.register({ kind: 'exact', path: RELAYS_ROUTE, resource: (request) => relaysResource(webServer, request) })
+      const offStorage = webServer.register({ kind: 'exact', path: STORAGE_ROUTE, resource: (request) => storageResource(webServer, request) })
       return () => {
         offStatus()
         offReset()
         offRelays()
+        offStorage()
       }
     }, 'dsh-deltachat-bot: http')
   })
@@ -1554,6 +1612,29 @@ export function createBridge(ctx, config, core) {
     } catch (error) {
       res.writeHead(500, { 'content-type': 'application/json; charset=utf-8' })
       res.end(JSON.stringify({ ok: false, error: messageOf(error) }))
+    }
+  }
+
+  /**
+   * The settings page's storage card: GET measures the data directory, POST
+   * runs the same cleanup as the manual procedure (old messages, snapshots,
+   * trash, backups, VACUUM). A POST must come from the page's own origin.
+   */
+  async function storageResource(webServer, request) {
+    if (!loopbackHost(request.headers.get('host'))) return jsonResponse({ error: 'forbidden' }, 403)
+    if (request.method === 'GET') {
+      try {
+        return jsonResponse({ ok: true, ...(await measureStorage(dataDir())) })
+      } catch (error) {
+        return jsonResponse({ error: messageOf(error) }, 500)
+      }
+    }
+    if (request.method !== 'POST') return jsonResponse({ error: 'method not allowed' }, 405)
+    if (!trustedSettingsRequest(webServer, request.headers)) return jsonResponse({ error: 'forbidden' }, 403)
+    try {
+      return jsonResponse({ ok: true, ...(await cleanupStorage('settings page')) })
+    } catch (error) {
+      return jsonResponse({ ok: false, error: messageOf(error) }, 500)
     }
   }
 

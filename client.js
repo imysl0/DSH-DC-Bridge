@@ -20,6 +20,7 @@ window.__ModuleLoader__.load({
     const STATUS_PATH = '/dsh-deltachat/status'
     const RESET_PATH = '/dsh-deltachat/account/reset'
     const RELAYS_PATH = '/dsh-deltachat/relays'
+    const STORAGE_PATH = '/dsh-deltachat/storage'
 
     const zh = {
       nav: 'Delta Chat',
@@ -88,6 +89,17 @@ window.__ModuleLoader__.load({
       retainField: '天',
       saveRetain: '保存保留期',
       retainInvalid: '请填 0 或正整数天数。',
+      storageTitle: '空间占用',
+      storageTotal: '总计',
+      storageLoading: '正在统计…',
+      storageClean: '一键清理',
+      storageCleaning: '清理中…',
+      storageDone: '已清理，释放 {size}。',
+      storageFailed: '清理失败：',
+      storageHint: '清理会删除每个聊天较早的消息（保留最近 50 条可见消息）、隐藏的快照邮件、旧的小程序实例、回收站残留和升级前备份，然后压缩数据库；账号、白名单、聊天绑定和当前小程序保留。清理时机器人会短暂重启。',
+      storage: {
+        database: '消息数据库', wal: '数据库日志', blobs: '附件', backups: '旧备份', state: '状态与配置', spool: '命令队列', other: '其他',
+      },
       allowedTitle: '允许的联系人',
       allowedHint: '只有列出的密钥指纹可以与机器人对话；其他人会被静默忽略。',
       fingerprintField: '密钥指纹',
@@ -191,6 +203,17 @@ window.__ModuleLoader__.load({
       retainField: 'days',
       saveRetain: 'Save retention',
       retainInvalid: 'Enter 0 or a positive whole number of days.',
+      storageTitle: 'Storage',
+      storageTotal: 'Total',
+      storageLoading: 'Measuring…',
+      storageClean: 'Clean up',
+      storageCleaning: 'Cleaning…',
+      storageDone: 'Cleaned up, freed {size}.',
+      storageFailed: 'Cleanup failed: ',
+      storageHint: 'Cleanup deletes older messages (the newest 50 visible messages of each chat stay), hidden snapshot mails, old mini-app instances, trash leftovers and pre-upgrade backups, then compacts the database. The account, allowlist, chat bindings and current mini-app stay; the bot restarts briefly.',
+      storage: {
+        database: 'Message database', wal: 'Database journal', blobs: 'Attachments', backups: 'Old backups', state: 'State & config', spool: 'Command queue', other: 'Other',
+      },
       allowedTitle: 'Allowed people',
       allowedHint: 'Only the listed key fingerprints may talk to the bot; everyone else is ignored silently.',
       fingerprintField: 'Key fingerprint',
@@ -287,6 +310,29 @@ window.__ModuleLoader__.load({
       return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
     }
 
+    /**
+     * A byte count for display, e.g. `9.65 MB`.
+     * @param bytes - number of bytes.
+     * @returns a short human-readable size.
+     */
+    function formatBytes(bytes) {
+      const value = Number(bytes)
+      if (!Number.isFinite(value) || value < 0) return '—'
+      if (value < 1024) return `${Math.round(value)} B`
+      const units = ['KB', 'MB', 'GB', 'TB']
+      let size = value
+      let unit = -1
+      do {
+        size /= 1024
+        unit += 1
+      } while (size >= 1024 && unit < units.length - 1)
+      const digits = size >= 100 ? 0 : size >= 10 ? 1 : 2
+      return `${size.toFixed(digits)} ${units[unit]}`
+    }
+
+    /** Categories the storage card lists, in display order. */
+    const STORAGE_PARTS = ['database', 'wal', 'blobs', 'backups', 'state', 'spool', 'other']
+
     /** @returns the status endpoint's JSON, or throws with the route's error. */
     async function fetchStatus() {
       const response = await fetch(STATUS_PATH, { headers: { accept: 'application/json' } })
@@ -335,6 +381,7 @@ window.__ModuleLoader__.load({
       const [config, setConfig] = React.useState(null)
       const [relays, setRelays] = React.useState('')
       const [status, setStatus] = React.useState(null)
+      const [storage, setStorage] = React.useState(null)
       const [credInfo, setCredInfo] = React.useState({})
       const [draft, setDraft] = React.useState({
         fingerprint: '', name: '', address: '', password: '',
@@ -391,6 +438,17 @@ window.__ModuleLoader__.load({
         }
       }, [t])
 
+      const loadStorage = React.useCallback(async () => {
+        try {
+          const response = await fetch(STORAGE_PATH, { headers: { accept: 'application/json' } })
+          const body = await response.json().catch(() => ({}))
+          if (!response.ok) throw new Error(body.error ?? `HTTP ${response.status}`)
+          if (mounted.current) setStorage(body)
+        } catch (caught) {
+          if (mounted.current) setError(`${t('loadFailed')}${messageOf(caught)}`)
+        }
+      }, [t])
+
       const loadCredentials = React.useCallback(async () => {
         try {
           const res = await ctx.remote.credentials.describe([ADDRESS_REF, PASSWORD_REF])
@@ -403,8 +461,9 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         void loadConfig()
         void loadStatus()
+        void loadStorage()
         void loadCredentials()
-      }, [loadConfig, loadStatus, loadCredentials])
+      }, [loadConfig, loadStatus, loadStorage, loadCredentials])
 
       /** Refresh runtime facts now and once more after the bot reacted. */
       const refreshSoon = React.useCallback(() => {
@@ -506,10 +565,38 @@ window.__ModuleLoader__.load({
         }
       }, [loadConfig, loadStatus, t])
 
+      /**
+       * Delete old messages, snapshots, trash and backups, then compact the
+       * database through the storage route.
+       * @returns whether the cleanup went through.
+       */
+      const cleanupStorage = React.useCallback(async () => {
+        setBusy(true)
+        setError('')
+        setNotice('')
+        try {
+          const response = await fetch(STORAGE_PATH, { method: 'POST' })
+          const body = await response.json().catch(() => ({}))
+          if (!response.ok || body.ok !== true) throw new Error(body.error ?? `HTTP ${response.status}`)
+          if (mounted.current) {
+            if (body.after !== undefined) setStorage(body.after)
+            const released = Math.max(0, Number(body.before?.totalBytes ?? 0) - Number(body.after?.totalBytes ?? 0))
+            setNotice(t('storageDone', { size: formatBytes(released) }))
+          }
+          await Promise.all([loadStatus(), loadStorage()])
+          return true
+        } catch (caught) {
+          if (mounted.current) setError(`${t('storageFailed')}${messageOf(caught)}`)
+          return false
+        } finally {
+          if (mounted.current) setBusy(false)
+        }
+      }, [loadStatus, loadStorage, t])
+
       return {
-        config, relays, setRelays, status, credInfo, draft, setDraft,
+        config, relays, setRelays, status, storage, credInfo, draft, setDraft,
         busy, notice, error, setError, setNotice,
-        loadConfig, loadStatus, loadCredentials, saveConfig, saveCredentials, resetAccount, refreshSoon, t,
+        loadConfig, loadStatus, loadStorage, loadCredentials, saveConfig, saveCredentials, resetAccount, cleanupStorage, refreshSoon, t,
       }
     }
 
@@ -553,6 +640,7 @@ window.__ModuleLoader__.load({
           const { config, status, credInfo, draft, setDraft, busy, notice, error } = bot
           const t = bot.t
           const [resetArmed, setResetArmed] = React.useState(false)
+          const [cleaning, setCleaning] = React.useState(false)
           const [qrOpen, setQrOpen] = React.useState(false)
           const [relaysOpen, setRelaysOpen] = React.useState(false)
           const [relayInput, setRelayInput] = React.useState('')
@@ -940,6 +1028,31 @@ window.__ModuleLoader__.load({
                   onChange: (event) => setDraft((current) => ({ ...current, retainDays: event.target.value })),
                 }),
                 h('button', { style: css.primary, disabled: busy, onClick: saveRetain }, t('saveRetain')))),
+
+            // ---- storage usage and one-click cleanup ----
+            h('section', { style: css.card },
+              h('div', { style: css.row },
+                h('span', { style: { ...css.heading, flex: '1 1 auto' } }, t('storageTitle')),
+                bot.storage === null
+                  ? h('span', { style: css.muted }, t('storageLoading'))
+                  : h('span', { style: css.value }, `${t('storageTotal')} ${formatBytes(bot.storage.totalBytes)}`),
+                h('button', { style: css.button, disabled: busy, onClick: () => void bot.loadStorage() }, t('refresh')),
+                h('button', {
+                  style: css.danger,
+                  disabled: busy || bot.storage === null,
+                  onClick: () => {
+                    setCleaning(true)
+                    void bot.cleanupStorage().finally(() => setCleaning(false))
+                  },
+                }, cleaning ? t('storageCleaning') : t('storageClean'))),
+              bot.storage === null
+                ? null
+                : h('div', { style: css.row },
+                  ...STORAGE_PARTS.filter((part) => Number(bot.storage.categories?.[part] ?? 0) > 0).map((part) =>
+                    h('span', { key: part, style: css.fact },
+                      h('span', { style: css.factLabel }, t(`storage.${part}`)),
+                      h('span', { style: css.value }, formatBytes(bot.storage.categories[part]))))),
+              h('span', { style: css.muted }, t('storageHint'))),
 
             // ---- allowlist ----
             h('section', { style: css.card },

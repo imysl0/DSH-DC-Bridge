@@ -27,7 +27,7 @@ dsh plugin --profile "$DSH_PROFILE" add /absolute/path/to/dsh-deltachat
 **Option 2: install from a tarball**
 
 ```sh
-dsh plugin --profile "$DSH_PROFILE" add ./dsh-deltachat-1.11.18.tgz
+dsh plugin --profile "$DSH_PROFILE" add ./dsh-deltachat-1.11.19.tgz
 ```
 
 The dependencies installed during setup (`@deltachat/*`, `@deepseek-ai/schemastery`) are installed automatically by DSH's plugin manager; no manual `npm install` is needed.
@@ -57,6 +57,7 @@ The **Settings → Delta Chat** section (including the setup guide) provides:
 - **Account mode**: create on a relay or configure manually; in manual mode, fill in the mail address and password (stored as DSH credentials, not in the config file), and optionally fill in custom **IMAP/SMTP servers, ports and encryption** (leave blank for the core's domain autoconfiguration; after changing them, deleting and recreating the account is recommended so they take effect);
 - **Relay list**: one domain per line, default `cm.project26.cc`; this is the configuration list used for new accounts / later applies. Deleting one row here alone does not remove a transport that already exists in the current profile — to actually add or remove relays in use, use the **Edit** dialog on the status card;
 - **Local message retention**: a day-count input (default 14 days, 0 = forever) controlling when messages are deleted from this machine;
+- **Storage usage and one-click cleanup**: shows the total size of the plugin's data directory (`~/.dsh/deltachat`) split into categories (message database, database journal, attachments, old backups, state & config, command queue, other). **Clean up** deletes older visible messages through the core (keeping the newest 50 per chat and the current `.xdc` instance), drops hidden mini-app snapshot mails and old instances, keeps only the newest 3 snapshots of each live instance, removes trash leftovers and pre-upgrade backups, then checkpoints and vacuums the database. The account, allowlist, chat bindings, state and current mini-app instance stay; the bot restarts briefly. Data comes from `/dsh-deltachat/storage` (GET measures; POST cleans up and must be same-origin);
 - **Allowed contacts**: add/remove allowlist entries (fingerprint + name), and list contacts **waiting for approval** with a one-click **Allow**;
 - **Danger zone**: **Delete account and recreate** with a two-step confirmation — deletes the local account and creates it anew; the address and key change, chat bindings are cleared, the allowlist is kept, and phones must scan a new invite.
 

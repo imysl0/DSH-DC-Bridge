@@ -27,7 +27,7 @@ dsh plugin --profile "$DSH_PROFILE" add /absolute/path/to/dsh-deltachat
 **方式二：从 tarball 安装**
 
 ```sh
-dsh plugin --profile "$DSH_PROFILE" add ./dsh-deltachat-1.11.18.tgz
+dsh plugin --profile "$DSH_PROFILE" add ./dsh-deltachat-1.11.19.tgz
 ```
 
 安装过程中的依赖（`@deltachat/*`、`@deepseek-ai/schemastery`）由 DSH 的插件管理器自动安装，无需手工 `npm install`。
@@ -57,6 +57,7 @@ dsh-deltachat invite          # 打印邀请链接；二维码在 $DSH_HOME/delt
 - **账号模式**：中继创建 / 手动配置 二选一；手动模式下填写邮箱地址与密码（存入 DSH 凭据，不进配置文件），并可选填自定义 **IMAP/SMTP 服务器、端口与加密方式**（留空则由核心按域名自动配置，改完建议删除重建确保生效）；
 - **中继列表**：每行一个域名，默认 `cm.project26.cc`；这是给新建账号 / 之后应用用的配置列表，只从这里删一行不会移除当前 profile 里已经存在的 transport——要真正增删正在用的中继，用状态卡上的「修改」弹窗；
 - **本地消息保留**：天数输入（默认 14 天，0 = 永久），控制消息何时从本机删除；
+- **空间占用与一键清理**：显示插件数据目录（`~/.dsh/deltachat`）的总大小与分类（消息数据库、数据库日志、附件、旧备份、状态与配置、命令队列、其他）。「一键清理」会通过 core 删除每个聊天较早的可见消息（保留最近 50 条与当前 `.xdc` 实例）、清掉隐藏的小程序快照邮件和旧实例、每个在线实例只留最近 3 条快照，并删除回收站残留与升级前备份，再 checkpoint + VACUUM 压缩数据库；账号、白名单、聊天绑定、状态和当前小程序实例保留，机器人会短暂重启。数据来自 `/dsh-deltachat/storage`（GET 读取占用；POST 执行清理，需同源）；
 - **允许的联系人**：白名单增删（指纹 + 名字），并列出**等待授权**的联系人，一键「允许」；
 - **危险操作**：「删除账号并重建」两步确认——删除本机账号并重新创建，地址和密钥改变、聊天绑定清除、允许列表保留，手机需重新扫描邀请。
 

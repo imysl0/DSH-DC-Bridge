@@ -966,6 +966,34 @@ test('the settings page relay editor adds/removes transports and refuses to remo
   host.dispose()
 })
 
+test('the settings page reads storage usage and cleans up only from its own origin', async () => {
+  const { host } = await start()
+  const routes = host.services.webServer.routes
+  const storageRoute = routes.find((route) => route.path === '/dsh-deltachat/storage')
+  assert.ok(storageRoute !== undefined, 'the storage route is registered')
+  const get = await storageRoute.resource(new Request('http://127.0.0.1:58994/dsh-deltachat/storage', {
+    headers: { host: '127.0.0.1:58994' },
+  }))
+  const before = await get.json()
+  assert.equal(get.status, 200)
+  assert.equal(before.ok, true)
+  assert.equal(typeof before.totalBytes, 'number')
+  assert.ok(before.categories && typeof before.categories.database === 'number')
+  const post = (origin) => storageRoute.resource(new Request('http://127.0.0.1:58994/dsh-deltachat/storage', {
+    method: 'POST',
+    headers: { host: '127.0.0.1:58994', origin },
+  }))
+  assert.equal((await post('http://evil.example')).status, 403)
+  const response = await post('http://127.0.0.1:58994')
+  const body = await response.json()
+  assert.equal(response.status, 200, JSON.stringify(body))
+  assert.equal(body.ok, true)
+  assert.ok(body.after !== undefined && typeof body.after.totalBytes === 'number')
+  assert.equal(typeof body.messagesRemoved, 'number')
+  assert.ok(Array.isArray(body.backupsRemoved))
+  host.dispose()
+})
+
 test('chat sessions are titled DeltaChat-<person>-<task>, from the people file when set', async () => {
   const { mkdtemp, writeFile } = await import('node:fs/promises')
   const { tmpdir } = await import('node:os')
