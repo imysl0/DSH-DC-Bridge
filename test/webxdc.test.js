@@ -37,6 +37,7 @@ function setup({ events = [], records = [], surfaces = {}, usageTurns, agentPres
   const contextCalls = []
   const switchCalls = []
   const realNotices = []
+  const infos = []
   const errors = []
   const dcHandlers = new Map()
   const storeData = { webxdc: {}, chats: { '11': { sessionId: 'session-1', cwd: 'C:/ws' } } }
@@ -119,7 +120,7 @@ function setup({ events = [], records = [], surfaces = {}, usageTurns, agentPres
     addWorkspace: async (chatId, choice) => { workspacesAdded.push({ chatId, choice }) },
     adminSession: async (chatId, adminAction) => { adminCalls.push({ chatId, action: adminAction }) },
     setContext: async (chatId, payload) => { contextCalls.push({ chatId, payload }) },
-    info: () => {},
+    info: (line) => { infos.push(String(line)) },
     warn: () => {},
     reportError: (scope, error) => { errors.push({ scope, error }) },
     messageOf: (error) => error?.message ?? String(error),
@@ -128,7 +129,7 @@ function setup({ events = [], records = [], surfaces = {}, usageTurns, agentPres
     realtimeIntervalMs,
   })
   const flush = () => new Promise((resolve) => { setTimeout(resolve, 15) })
-  return { module, sent, realtimeSent, realtimeAdvertisements, dispatched, uploaded, sessionsStarted, workspacesAdded, adminCalls, contextCalls, switchCalls, realNotices, errors, dc, rpc, dcHandlers, store, flush, stream: (frame) => streamHandler({ agent: { session: { id: 'session-1' } }, frame }) }
+  return { module, sent, realtimeSent, realtimeAdvertisements, dispatched, uploaded, sessionsStarted, workspacesAdded, adminCalls, contextCalls, switchCalls, realNotices, infos, errors, dc, rpc, dcHandlers, store, flush, stream: (frame) => streamHandler({ agent: { session: { id: 'session-1' } }, frame }) }
 }
 
 /** Feed one app action through the registered core event. */
@@ -1275,4 +1276,36 @@ test('saved app notifications survive reload but obsolete Web-mirror notices are
   const snapshot = JSON.parse(t.sent[t.sent.length - 1].json).payload
   assert.ok(snapshot.notices.includes('saved app notice'))
   assert.equal(snapshot.notices.some((text) => text.includes('来自 Web')), false)
+})
+
+test('switching mini-app instances is recorded for the status sheet', async () => {
+  const t = setup()
+  const read = { payload: undefined, serial: 1 }
+  lastRpc = read
+  t.rpc.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial: read.serial, payload: read.payload }])
+  t.module.start(t.dc, 7)
+
+  await t.module.onInstance({ chatId: 11, id: 111 })
+  await waitFor(() => t.sent.some((entry) => entry.msgId === 111))
+  await t.module.onInstance({ chatId: 11, id: 222 })
+  await waitFor(() => t.sent.some((entry) => entry.msgId === 222))
+  assert.ok(t.infos.some((line) => line.includes('111 -> 222 (new-message)')), 'a new .xdc message is logged as a switch')
+
+  // An app opened from an older .xdc message keeps talking: follow it and record it.
+  action(t.dcHandlers, { v: 1, id: 'hello-old', type: 'hello' }, { msgId: 111 })
+  await waitFor(() => {
+    const last = t.sent.at(-1)
+    if (last === undefined || last.msgId !== 111) return false
+    try { return JSON.parse(last.json).payload.miniApp.id === 111 } catch { return false }
+  })
+  assert.ok(t.infos.some((line) => line.includes('222 -> 111 (older-instance)')))
+
+  const snapshot = JSON.parse(t.sent.at(-1).json).payload
+  assert.equal(snapshot.miniApp.id, 111)
+  const reasons = snapshot.miniApp.switches.map((entry) => entry.why)
+  assert.deepEqual(reasons, ['new-message', 'new-message', 'older-instance'])
+  assert.equal(snapshot.miniApp.switches[0].from, null, 'the first instance has no predecessor')
+  assert.equal(snapshot.miniApp.switches[2].from, 222)
+  assert.equal(snapshot.miniApp.switches[2].to, 111)
+  assert.equal(typeof snapshot.miniApp.switches[2].at, 'number')
 })

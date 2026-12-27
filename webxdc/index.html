@@ -275,6 +275,24 @@
     font-variant-numeric: tabular-nums;
     min-height: 17px;
   }
+  #boot-error {
+    max-width: 300px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--danger);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  #boot-retry {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 22px;
+    background: var(--panel);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13.5px;
+    cursor: pointer;
+  }
   .msg {
     display: flex;
     margin: 7px 12px;
@@ -1154,6 +1172,8 @@
   <div id="boot-phase">正在启动界面…</div>
   <div id="boot-track"><i id="boot-bar"></i></div>
   <div id="boot-stats"></div>
+  <div id="boot-error" hidden></div>
+  <button id="boot-retry" type="button" hidden>重试</button>
 </div>
 <div id="app">
   <header id="topbar">
@@ -1282,7 +1302,7 @@
   var STORAGE_KEY = 'dsh-xdc-state';
   var ACK_TIMEOUT_1 = 6000;
   var ACK_TIMEOUT_2 = 6000;
-  var VERSION = 'v2.36';
+  var VERSION = 'v2.37';
   var MAX_UPLOAD_BATCH = 30;  /* Keep in sync with the bot's ACK_LIMIT / upload-batch.js. */
   var MAX_UPLOAD_FILE_CHUNKS = 64;  /* Keep in sync with src/upload-chunks.js. */
   var APP_LANG = 'zh';
@@ -1334,6 +1354,15 @@
     "上次状态 {size} 用了 {t}": "last state {size} took {t}",
     "预计 {pct}%": "about {pct}%",
     "第 {n} 次重试": "retry {n}",
+    "小程序没能完成加载": "The mini-app could not finish loading",
+    "小程序出错：": "Mini-app error: ",
+    "未知错误": "unknown error",
+    "重试": "Retry",
+    "小程序实例": "Mini-app instance",
+    "收到新消息": "new message",
+    "旧实例仍在发更新": "an older instance is still posting",
+    "消息已删除": "message deleted",
+    "来自 ": "from ",
     "机器人未运行": "Bot not running",
     "已连接": "Connected",
     "离线": "Offline",
@@ -1943,6 +1972,8 @@
     bootPhase: document.getElementById('boot-phase'),
     bootBar: document.getElementById('boot-bar'),
     bootStats: document.getElementById('boot-stats'),
+    bootError: document.getElementById('boot-error'),
+    bootRetry: document.getElementById('boot-retry'),
     titleText: document.getElementById('title-text'),
     statusText: document.getElementById('status-text'),
     connDot: document.getElementById('conn-dot'),
@@ -2198,7 +2229,10 @@
     if (lastError === '无 webxdc API' || lastError === T('无 webxdc API')) lastError = '';
     if (!listenerReady && typeof window.webxdc.setUpdateListener === 'function') {
       try {
-        window.webxdc.setUpdateListener(onUpdate, 0);
+        // A render error must not leave the boot screen spinning forever.
+        window.webxdc.setUpdateListener(function (update) {
+          try { onUpdate(update); } catch (error) { bootFailure(error); }
+        }, 0);
         listenerReady = true;
         bootApiReady();
       } catch (e) {
@@ -2391,6 +2425,35 @@
     if (!el.boot || el.boot.hidden) return;
     el.boot.classList.add('hide');
     setTimeout(function () { if (el.boot) el.boot.hidden = true; }, 220);
+  }
+
+  /**
+   * Report a failure instead of leaving the reader on a spinner that never
+   * ends: on the boot screen while it is visible, as a toast afterwards.
+   */
+  function bootFailure(reason) {
+    var text = reason === undefined || reason === null
+      ? ''
+      : String(reason && reason.message ? reason.message : reason);
+    boot.done = true;
+    if (boot.timer !== null) { clearInterval(boot.timer); boot.timer = null; }
+    if (!el.boot || el.boot.hidden || el.boot.classList.contains('hide')) {
+      if (text.length > 0) showToast(T('小程序出错：') + text);
+      return;
+    }
+    if (el.bootPhase) el.bootPhase.textContent = T('小程序没能完成加载');
+    if (el.bootStats) el.bootStats.textContent = '';
+    if (el.bootError) {
+      el.bootError.textContent = T('小程序出错：') + (text.length > 0 ? text : T('未知错误'));
+      el.bootError.hidden = false;
+    }
+    if (el.bootRetry) el.bootRetry.hidden = false;
+    el.boot.classList.remove('indeterminate');
+    el.boot.classList.add('failed');
+  }
+
+  function bootRetry() {
+    try { location.reload(); } catch (e) { /* 只能等客户端重开 */ }
   }
 
   /* ---------------- 状态快照 ---------------- */
@@ -4663,10 +4726,10 @@
     return Math.floor(m / 60) + T(' 小时 ') + (m % 60) + T(' 分钟');
   }
 
-  function statusHtml() {
-    var st = state && state.status;
-    if (!st) return T('<div class="sheet-empty">还没有状态</div>');
-    var html = '';
+function statusHtml() {
+  var st = state && state.status;
+  if (!st) return T('<div class="sheet-empty">还没有状态</div>');
+  var html = '';
     html += infoRow(T('运行'), st.running ? T('运行中') : (st.state || T('未运行')));
     if (st.primary) html += infoRow(T('地址'), st.primary);
     if (st.relays && st.relays.length) {
@@ -4677,12 +4740,30 @@
     if (typeof st.uptimeSeconds === 'number') html += infoRow(T('运行时长'), fmtUptime(st.uptimeSeconds));
     if (typeof st.allowedUsers === 'number') html += infoRow(T('已授权'), st.allowedUsers + T(' 人'));
     if (typeof st.chats === 'number') html += infoRow(T('聊天'), String(st.chats));
-    html += infoRow(T('连接'), st.connectivity >= 4000 ? T('已连接') : st.connectivity >= 3000 ? T('连接中…') : T('离线'));
-    html += infoRow(T('版本'), VERSION);
-    return html;
+  html += infoRow(T('连接'), st.connectivity >= 4000 ? T('已连接') : st.connectivity >= 3000 ? T('连接中…') : T('离线'));
+  var mini = state && state.miniApp;
+  if (mini && mini.id != null) {
+    var switches = Array.isArray(mini.switches) ? mini.switches : [];
+    var last = switches.length > 0 ? switches[switches.length - 1] : null;
+    var detail = '#' + mini.id + (last === null ? '' : ' · ' + instanceSwitchText(last));
+    html += infoRow(T('小程序实例'), detail);
   }
+  html += infoRow(T('版本'), VERSION);
+  return html;
+}
 
-  function deliveryValue(key, fallback) {
+/** One recorded instance switch, as the status sheet shows it. */
+function instanceSwitchText(entry) {
+  var at = typeof entry.at === 'number' ? new Date(entry.at).toLocaleTimeString() : '';
+  var why = entry.why === 'new-message' ? T('收到新消息')
+    : entry.why === 'deleted' ? T('消息已删除')
+    : entry.why === 'older-instance' ? T('旧实例仍在发更新')
+    : String(entry.why || '');
+  var from = entry.from == null ? T('无') : '#' + entry.from;
+  return at + ' · ' + why + ' · ' + T('来自 ') + from;
+}
+
+function deliveryValue(key, fallback) {
     if (state && state.settings && typeof state.settings[key] === 'string') return state.settings[key];
     return fallback;
   }
@@ -5968,6 +6049,7 @@
       openSheet({ kind: 'model' });
     });
     el.sheetBody.addEventListener('click', onSheetClick);
+    el.bootRetry.addEventListener('click', bootRetry);
     el.sheetBody.addEventListener('input', function (e) {
       if (sheet && sheet.kind === 'new-workspace' && e.target && e.target.id === 'workspace-path') sheet.workspacePath = e.target.value;
     });
@@ -6149,6 +6231,15 @@
         kick();
         scheduleHello();
       }
+    });
+
+    // Anything that escapes a handler should end the spinner, not hang it.
+    window.addEventListener('error', function (event) {
+      bootFailure(event && (event.message || (event.error && event.error.message)));
+    });
+    window.addEventListener('unhandledrejection', function (event) {
+      var reason = event && event.reason;
+      bootFailure(reason && reason.message ? reason.message : reason);
     });
   }
 

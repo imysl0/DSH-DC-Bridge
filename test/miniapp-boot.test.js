@@ -23,17 +23,25 @@ function page({ now = 1_000 } = {}) {
       classList: {
         toggle(name, on) { if (on) classes.add(name); else classes.delete(name) },
         add(name) { classes.add(name) },
+        remove(name) { classes.delete(name) },
+        contains(name) { return classes.has(name) },
       },
     },
     bootTitle: { textContent: '' },
     bootPhase: { textContent: '' },
     bootBar: { style: {} },
     bootStats: { textContent: '' },
+    bootError: { textContent: '', hidden: true },
+    bootRetry: { hidden: true },
   }
   const sandbox = {
     T: (text) => text,
     el,
     helloTries: 0,
+    showToast: (text) => { sandbox.toasts.push(text) },
+    toasts: [],
+    location: { reload: () => { sandbox.reloaded = true } },
+    reloaded: false,
     Date: { now: () => clock.t },
     window: { localStorage: { getItem: (key) => (store.has(key) ? store.get(key) : null), setItem: (key, value) => store.set(key, value) } },
     TextEncoder,
@@ -50,6 +58,7 @@ function page({ now = 1_000 } = {}) {
     helpers + '\nthis.boot = boot; this.paintBoot = paintBoot; this.startBoot = startBoot;' +
     ' this.bootApiReady = bootApiReady; this.bootHelloSent = bootHelloSent;' +
     ' this.bootSnapshot = bootSnapshot; this.finishBoot = finishBoot;' +
+    ' this.bootFailure = bootFailure; this.bootRetry = bootRetry;' +
     ' this.bootByteSize = bootByteSize; this.bootSizeText = bootSizeText;' +
     ' this.bootSecondsText = bootSecondsText; this.readBootMeta = readBootMeta; this.TF = TF;',
     sandbox,
@@ -181,4 +190,40 @@ test('the startup path either measures a fresh load or trusts the cache', () => 
   assert.match(html, /if \(state\) finishBoot\(false\);\s*else startBoot\(\);/)
   assert.match(html, /bootHelloSent\(\);\s*post\(\{ v: 1, id: uuid\(\), type: 'hello' \}\);/)
   assert.match(html, /bootSnapshot\(typeof update\.payload === 'string' \? update\.payload : p\);\s*finishBoot\(true\);/)
+})
+
+test('a failure ends the spinner with its message and a retry button', () => {
+  const { sandbox, el, classes } = page()
+  sandbox.startBoot()
+  sandbox.bootFailure(new Error('boom'))
+  assert.equal(el.bootPhase.textContent, '小程序没能完成加载')
+  assert.equal(el.bootStats.textContent, '')
+  assert.equal(el.bootError.textContent, '小程序出错：boom')
+  assert.equal(el.bootError.hidden, false)
+  assert.equal(el.bootRetry.hidden, false)
+  assert.equal(classes.has('indeterminate'), false)
+  assert.ok(classes.has('failed'))
+  assert.equal(el.boot.hidden, false, 'the message stays on screen')
+  sandbox.bootRetry()
+  assert.equal(sandbox.reloaded, true)
+})
+
+test('a failure after the boot screen is gone becomes a toast instead', () => {
+  const { sandbox, el, classes, clock, flushTimeouts } = page()
+  sandbox.finishBoot(false)
+  flushTimeouts()
+  flushTimeouts()
+  sandbox.bootFailure('late boom')
+  assert.deepEqual(sandbox.toasts, ['小程序出错：late boom'])
+  assert.equal(el.bootError.hidden, true)
+  assert.equal(classes.has('failed'), false)
+})
+
+test('update listener and global handlers route errors to the boot screen', () => {
+  assert.match(html, /setUpdateListener\(function \(update\) \{\s*try \{ onUpdate\(update\); \} catch \(error\) \{ bootFailure\(error\); \}/)
+  assert.match(html, /window\.addEventListener\('error', function \(event\) \{/)
+  assert.match(html, /window\.addEventListener\('unhandledrejection', function \(event\) \{/)
+  assert.match(html, /el\.bootRetry\.addEventListener\('click', bootRetry\)/)
+  assert.match(html, /<div id="boot-error" hidden><\/div>/)
+  assert.match(html, /<button id="boot-retry" type="button" hidden>重试<\/button>/)
 })

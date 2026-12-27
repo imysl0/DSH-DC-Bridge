@@ -1,3 +1,7 @@
+## 1.11.17
+
+- **Mini-app v2.37 — a stuck load now shows why, and instance switches are recorded**: handling an update is wrapped in a try/catch and `window.error` / `unhandledrejection` are wired to the boot screen, so a render failure ends the spinner with `小程序出错：…` and a Retry button instead of waiting forever. The bot records each mini-app instance switch per chat (`new-message`, `older-instance`, `deleted`) with a timestamp, logs it as `chat <id> mini-app instance <from> -> <to> (<why>)`, and ships the last six in the snapshot; the status sheet shows the current instance id and its latest switch. This covers the case where a chat gains a new `.xdc` while an older instance is still open and the older one silently stops receiving snapshots. Tests: 237 pass.
+
 ## 1.11.16
 
 - **Cover the whole DSH 0.4 line**: `engines.dsh` is now `^0.3.0-rc.1 || >=0.4.0-0 <0.5.0-0`. DSH matches with `includePrerelease: true`, so the previous `^0.4.0-rc.1` already accepted later 0.4 patch prereleases (`0.4.1-rc.1`, `0.4.9-beta.2`, …) but still rejected earlier 0.4.0 prereleases (`0.4.0-alpha.1`); the explicit range accepts every 0.4.x build from `0.4.0-0` upward while still refusing `0.5.0`, which has not been tested. `0.3.0-rc.1` through `0.3.x` stays accepted.

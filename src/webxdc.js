@@ -34,6 +34,8 @@ const SEEN_LIMIT = 200
 /** Notices and acked ids kept in a snapshot. */
 const NOTICE_LIMIT = 10
 const ACK_LIMIT = Math.max(30, MAX_UPLOAD_BATCH_PARTS)
+/** Mini-app instance switches kept per chat for the status sheet. */
+const INSTANCE_LOG_LIMIT = 6
 /** Most messages one snapshot carries, and the JSON size it may reach. */
 const MESSAGE_LIMIT = 40
 const SNAPSHOT_MAX_BYTES = 90_000
@@ -514,9 +516,11 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
       if (instance?.viewType !== 'Webxdc') return undefined
       const chatId = Number(instance.chatId)
       if (!Number.isSafeInteger(chatId)) return undefined
-      instances.set(chatId, instance.id)
+      // An update can come from an app instance the chat no longer points at
+      // (an older .xdc message still open somewhere). Follow the speaker, and
+      // keep a record so a starved app is visible in the status sheet.
+      adoptInstance(chatId, instance.id, instances.get(chatId))
       await getStore().noteWebxdcInstance(chatId, instance.id)
-      info(`chat ${chatId} has the mini-app (message ${instance.id}, found from its first event)`)
       return chatId
     } catch (error) {
       reportError('webxdc discover', error)
@@ -842,9 +846,13 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
       ...(pendingPreset === undefined ? {} : { pendingPreset }),
       notices: (notices.get(chatId) ?? []).map((entry) => entry.text),
       noticeTimes: (notices.get(chatId) ?? []).map((entry) => entry.at),
-      acked: acked.get(chatId) ?? [],
-      ...(actionErrors.get(chatId)?.length > 0 ? { actionErrors: actionErrors.get(chatId) } : {}),
-      settings: {
+    acked: acked.get(chatId) ?? [],
+    ...(actionErrors.get(chatId)?.length > 0 ? { actionErrors: actionErrors.get(chatId) } : {}),
+    miniApp: {
+      id: instances.get(chatId) ?? null,
+      switches: instanceLog.get(chatId) ?? [],
+    },
+    settings: {
         delivery,
         notifyDelivery: prefs.notify,
         fileDelivery: prefs.file,
@@ -1318,6 +1326,25 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
 
   // ---------------------------------------------------------------- lifecycle
 
+  /** chat id → the last few instance switches, for the status sheet and logs. */
+  const instanceLog = new Map()
+
+  /**
+   * Remember that a chat's mini-app instance changed.
+   * @param chatId - chat id.
+   * @param from - the message id it used before, or undefined.
+   * @param to - the message id it uses now.
+   * @param why - short reason: `new-message`, `older-instance`, `deleted`.
+   */
+  function noteInstanceSwitch(chatId, from, to, why) {
+    const entry = { at: Date.now(), from: from ?? null, to: to ?? null, why }
+    const log = instanceLog.get(chatId) ?? []
+    log.push(entry)
+    if (log.length > INSTANCE_LOG_LIMIT) log.splice(0, log.length - INSTANCE_LOG_LIMIT)
+    instanceLog.set(chatId, log)
+    info(`chat ${chatId} mini-app instance ${from ?? 'none'} -> ${to ?? 'none'} (${why})`)
+  }
+
   /**
    * Remember a chat's app instance and push its first state.
    * @param msg - the incoming webxdc message (`{ chatId, id }`).
@@ -1326,8 +1353,9 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     await storeReady
     const chatId = Number(msg.chatId)
     if (!Number.isSafeInteger(chatId)) return
-    const changed = instances.get(chatId) !== msg.id
-    if (changed && instances.has(chatId)) realtime.forgetMessage(instances.get(chatId))
+    const previous = instances.get(chatId)
+    const changed = previous !== msg.id
+    if (changed && previous !== undefined) realtime.forgetMessage(previous)
     instances.set(chatId, msg.id)
     if (changed) {
       try {
@@ -1335,9 +1363,22 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
       } catch (error) {
         warn(`webxdc instance not stored: ${messageOf(error)}`)
       }
-      info(`chat ${chatId} has the mini-app (message ${msg.id})`)
+      noteInstanceSwitch(chatId, previous, msg.id, 'new-message')
     }
     pushNow(chatId)
+  }
+
+  /**
+   * Point a chat at the instance an update came from, recording the switch.
+   * @param chatId - chat id.
+   * @param msgId - the instance message id.
+   * @param previous - the instance the chat pointed at before.
+   */
+  function adoptInstance(chatId, msgId, previous) {
+    if (previous === msgId) return
+    if (previous !== undefined) realtime.forgetMessage(previous)
+    instances.set(chatId, msgId)
+    noteInstanceSwitch(chatId, previous, msgId, 'older-instance')
   }
 
   /** Forget the instance a deleted message was. */
@@ -1345,9 +1386,9 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     const chatId = chatOfInstance(event.msgId)
     if (chatId === undefined) return
     realtime.forgetMessage(event.msgId)
+    noteInstanceSwitch(chatId, event.msgId, null, 'deleted')
     instances.delete(chatId)
     getStore()?.forgetWebxdc?.(chatId)?.catch?.(() => {})
-    info(`chat ${chatId} lost its mini-app`)
   }
 
   /**
@@ -1403,6 +1444,7 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     snapshotSession.clear()
     acked.clear()
     actionErrors.clear()
+    instanceLog.clear()
     chatImageIds.clear()
     imageRefs.clear()
     lastPush.clear()
