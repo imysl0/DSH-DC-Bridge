@@ -1248,6 +1248,7 @@ test('a successful start removes pre-upgrade account copies and keeps the live a
   const copy = `${live}.pre-2.74-20261227-131055`
   await mkdir(join(accounts, live), { recursive: true })
   await writeFile(join(accounts, live, 'note.txt'), 'live')
+  await writeFile(join(accounts, 'accounts.toml'), 'selected_account = 1\n')
   await mkdir(join(accounts, copy), { recursive: true })
   await writeFile(join(accounts, copy, 'dc.db'), 'copy')
   try {
@@ -1255,6 +1256,7 @@ test('a successful start removes pre-upgrade account copies and keeps the live a
     for (let attempt = 0; attempt < 100 && existsSync(join(accounts, copy)); attempt += 1) await settle(10)
     assert.equal(existsSync(join(accounts, copy)), false, 'the upgrade copy is removed after the profile runs')
     assert.equal(existsSync(join(accounts, live, 'note.txt')), true, 'the live account directory stays')
+    assert.equal(existsSync(join(accounts, 'accounts.toml')), true, 'the core accounts index is never treated as a backup')
     host.dispose()
   } finally {
     await rm(accounts, { recursive: true, force: true })
@@ -1272,12 +1274,14 @@ test('startup runs the automatic cleanup when the data directory is over the thr
   await rm(join(root, 'accounts'), { recursive: true, force: true })
   await mkdir(backup, { recursive: true })
   await writeFile(join(backup, 'dc.db'), 'copy')
+  await writeFile(join(root, 'accounts', 'accounts.toml'), 'selected_account = 1\n')
   await writeFile(big, Buffer.alloc(6 * 1024 * 1024, 7))
   try {
     const { host } = await start()
     for (let attempt = 0; attempt < 100 && !existsSync(marker); attempt += 1) await settle(10)
     assert.equal(existsSync(marker), true, 'the automatic cleanup ran and was recorded')
     assert.equal(existsSync(backup), false, 'the account backup was removed')
+    assert.equal(existsSync(join(root, 'accounts', 'accounts.toml')), true, 'the automatic cleanup keeps the core accounts index')
     assert.equal(existsSync(big), true, 'unrelated files are never deleted')
     host.dispose()
   } finally {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
@@ -65,6 +65,7 @@ test('storage is measured per category, with account backups counted separately'
     await bytes(join(dir, 'accounts', ACCOUNT, 'dc.db-wal'), 200)
     await bytes(join(dir, 'accounts', ACCOUNT, 'dc.db-blobs', 'a.xdc'), 50)
     await bytes(join(dir, 'accounts', `${ACCOUNT}.pre-2.74-20261227-131055`, 'dc.db'), 300)
+    await bytes(join(dir, 'accounts', 'accounts.toml'), 12)
     await bytes(join(dir, 'state.json'), 10)
     await bytes(join(dir, 'status.json'), 5)
     await bytes(join(dir, 'invite.txt'), 3)
@@ -75,10 +76,10 @@ test('storage is measured per category, with account backups counted separately'
     assert.equal(measured.categories.wal, 200)
     assert.equal(measured.categories.blobs, 50)
     assert.equal(measured.categories.backups, 300)
-    assert.equal(measured.categories.state, 18)
+    assert.equal(measured.categories.state, 30)
     assert.equal(measured.categories.spool, 20)
     assert.equal(measured.categories.other, 7)
-    assert.equal(measured.totalBytes, 1595)
+    assert.equal(measured.totalBytes, 1607)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -140,8 +141,12 @@ test('cleanup removes account backups under accounts/ and leaves live accounts a
     await bytes(join(dir, 'accounts', ACCOUNT, 'dc.db'), 10)
     await bytes(join(dir, 'accounts', `${ACCOUNT}.pre-2.74-20261227-131055`, 'dc.db'), 10)
     await bytes(join(dir, 'accounts', 'stray-copy', 'dc.db'), 10)
+    await writeFile(join(dir, 'accounts', 'accounts.toml'), 'selected_account = 1\n')
+    await writeFile(join(dir, 'accounts', 'accounts.lock'), '')
     const removed = await removeAccountBackups(dir)
     assert.deepEqual(removed.sort(), ['stray-copy', `${ACCOUNT}.pre-2.74-20261227-131055`].sort())
+    assert.equal((await readFile(join(dir, 'accounts', 'accounts.toml'), 'utf8')).startsWith('selected_account = 1'), true, 'accounts.toml is core state, not a backup')
+    assert.deepEqual((await readdir(join(dir, 'accounts'))).sort(), ['accounts.lock', 'accounts.toml', ACCOUNT].sort())
     const db = new DatabaseSync(join(dir, 'accounts', ACCOUNT, 'dc.db'))
     db.close()
   } finally {

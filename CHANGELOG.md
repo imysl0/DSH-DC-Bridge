@@ -1,3 +1,7 @@
+## 1.11.21
+
+- **Fix: cleanup no longer deletes `accounts.toml`**: the v1.11.19 cleanup (and the v1.11.20 automatic cleanup built on it) treated every non-UUID entry under `accounts/` as an upgrade backup, which removed the core's `accounts.toml` account index; the next core start then failed with `accounts ... is not empty`. Backups are directories only now, and files at the accounts root (`accounts.toml`, `accounts.lock`) are kept and counted as state/config. Regression tests cover the manual and automatic cleanup and the startup backup removal. Tests: 248 pass.
+
 ## 1.11.20
 
 - **Fewer stored snapshots (mini-app v2.38, realtime progress lane)**: session events are split into key events (turn start/end, user messages, session title, delivered files, system messages, bot output) that still write a stored snapshot, and progress events (assistant steps, tools, plans, todos, stats) that travel as ephemeral snapshot frames over the webxdc realtime channel when the mini-app is connected. The mini-app now keeps that channel connected in one-to-one chats automatically; showing thinking text remains opt-in. Without a live peer, progress falls back to at most one stored snapshot every 20 seconds. Realtime snapshot frames are only sent to connected peers; if a frame would exceed the 128 KB realtime limit the stored lane is scheduled instead.

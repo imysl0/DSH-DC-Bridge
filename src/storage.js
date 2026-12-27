@@ -59,7 +59,12 @@ export async function measureStorage(dir) {
     if (entry.name === 'accounts' && entry.isDirectory()) {
       for (const account of await readdir(path, { withFileTypes: true }).catch(() => [])) {
         const accountPath = join(path, account.name)
-        if (!account.isDirectory() || !ACCOUNT_DIR.test(account.name)) {
+        if (!account.isDirectory()) {
+          // accounts.toml / accounts.lock: core's account index and lock.
+          categories.state += await entryBytes(accountPath)
+          continue
+        }
+        if (!ACCOUNT_DIR.test(account.name)) {
           categories.backups += await entryBytes(accountPath)
           continue
         }
@@ -258,7 +263,9 @@ export async function removeAccountBackups(dir, { accountCopiesOnly = false } = 
   const accountsPath = join(dir, 'accounts')
   const removed = []
   for (const entry of await readdir(accountsPath, { withFileTypes: true }).catch(() => [])) {
-    if (entry.isDirectory() && ACCOUNT_DIR.test(entry.name)) continue
+    // Files at this level (accounts.toml, accounts.lock) belong to the core's
+    // account manager and must never be treated as backups.
+    if (!entry.isDirectory() || ACCOUNT_DIR.test(entry.name)) continue
     if (accountCopiesOnly && !ACCOUNT_COPY.test(entry.name)) continue
     await rm(join(accountsPath, entry.name), { recursive: true, force: true })
     removed.push(entry.name)
