@@ -16,11 +16,14 @@
    *   onChange(phase, reason) is called with 'disabled' | 'unsupported' |
    *   'waiting' | 'connecting' | 'connected' | 'fallback'.
    *   onThinking(frame) receives only bot→app 'think' frames.
+   *   onSnapshot(payload) receives bot→app 'snap' payloads (ephemeral state
+   *   snapshots that must not be saved).
    */
   function createRealtime(options) {
     options = options || {};
     var onChange = typeof options.onChange === 'function' ? options.onChange : function () {};
     var onThinking = typeof options.onThinking === 'function' ? options.onThinking : function () {};
+    var onSnapshot = typeof options.onSnapshot === 'function' ? options.onSnapshot : function () {};
     var timing = {};
     for (var k in DEFAULTS) if (Object.prototype.hasOwnProperty.call(DEFAULTS, k)) timing[k] = DEFAULTS[k];
     if (options.timing) for (var tk in timing) if (options.timing[tk] !== undefined) timing[tk] = options.timing[tk];
@@ -147,6 +150,7 @@
         return;
       }
       if (frame.rt === 'think' && phase === 'connected') onThinking(frame);
+      else if (frame.rt === 'snap' && phase === 'connected' && frame.payload) onSnapshot(frame.payload);
     }
 
     function start() {

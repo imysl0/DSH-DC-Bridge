@@ -39,7 +39,18 @@ export const Config = z.object({
    * (the core's `delete_device_after`); 0 keeps them forever. Applies to
    * messages already stored, not only new ones.
    */
-  deleteDeviceAfterDays: z.number().min(0).default(14).volatile(),
+  deleteDeviceAfterDays: z.number().min(0).default(2).volatile(),
+  /**
+   * Run the storage cleanup automatically: at startup and then once a day,
+   * whenever the data directory is larger than the small auto-cleanup
+   * threshold. The account, allowlist, chat bindings and live mini-app are
+   * always kept.
+   */
+  autoCleanup: z.boolean().default(true).volatile(),
+  /** Visible messages kept per chat by a cleanup (manual or automatic). */
+  cleanupKeepMessages: z.number().min(1).default(50).volatile(),
+  /** Mini-app snapshots kept per live instance by a cleanup. */
+  cleanupKeepUpdates: z.number().min(1).default(3).volatile(),
   /** Name the bot shows in Delta Chat. */
   displayName: z.string().default('DSH').volatile(),
   /**

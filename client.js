@@ -96,7 +96,13 @@ window.__ModuleLoader__.load({
       storageCleaning: '清理中…',
       storageDone: '已清理，释放 {size}。',
       storageFailed: '清理失败：',
-      storageHint: '清理会删除每个聊天较早的消息（保留最近 50 条可见消息）、隐藏的快照邮件、旧的小程序实例、回收站残留和升级前备份，然后压缩数据库；账号、白名单、聊天绑定和当前小程序保留。清理时机器人会短暂重启。',
+      storageHint: '清理会删除每个聊天较早的消息（保留数量见下方）、隐藏的快照邮件、旧的小程序实例、回收站残留和升级前备份，然后压缩数据库；账号、白名单、聊天绑定和当前小程序保留。清理时机器人会短暂重启。',
+      autoCleanupLabel: '每日自动清理',
+      autoCleanupHint: '启动时和之后每天检查一次；占用超过 5 MB 时自动执行同样的清理。',
+      keepMessagesLabel: '每聊天保留消息',
+      keepUpdatesLabel: '每实例保留快照',
+      saveCleanup: '保存保留设置',
+      cleanupCountInvalid: '请填正整数。',
       storage: {
         database: '消息数据库', wal: '数据库日志', blobs: '附件', backups: '旧备份', state: '状态与配置', spool: '命令队列', other: '其他',
       },
@@ -210,7 +216,13 @@ window.__ModuleLoader__.load({
       storageCleaning: 'Cleaning…',
       storageDone: 'Cleaned up, freed {size}.',
       storageFailed: 'Cleanup failed: ',
-      storageHint: 'Cleanup deletes older messages (the newest 50 visible messages of each chat stay), hidden snapshot mails, old mini-app instances, trash leftovers and pre-upgrade backups, then compacts the database. The account, allowlist, chat bindings and current mini-app stay; the bot restarts briefly.',
+      storageHint: 'Cleanup deletes older messages (the counts are set below), hidden snapshot mails, old mini-app instances, trash leftovers and pre-upgrade backups, then compacts the database. The account, allowlist, chat bindings and current mini-app stay; the bot restarts briefly.',
+      autoCleanupLabel: 'Daily automatic cleanup',
+      autoCleanupHint: 'Checked at startup and once a day; runs the same cleanup when storage is over 5 MB.',
+      keepMessagesLabel: 'Messages per chat',
+      keepUpdatesLabel: 'Snapshots per instance',
+      saveCleanup: 'Save retention',
+      cleanupCountInvalid: 'Enter a positive whole number.',
       storage: {
         database: 'Message database', wal: 'Database journal', blobs: 'Attachments', backups: 'Old backups', state: 'State & config', spool: 'Command queue', other: 'Other',
       },
@@ -387,7 +399,8 @@ window.__ModuleLoader__.load({
         fingerprint: '', name: '', address: '', password: '',
         imapServer: '', imapPort: '', imapSecurity: 'automatic',
         smtpServer: '', smtpPort: '', smtpSecurity: 'automatic',
-        retainDays: '14',
+        retainDays: '2',
+        keepMessages: '50', keepUpdates: '3',
       })
       const [busy, setBusy] = React.useState(false)
       const [notice, setNotice] = React.useState('')
@@ -413,7 +426,9 @@ window.__ModuleLoader__.load({
           smtpServer: String(ns.value?.smtpServer ?? ''),
           smtpPort: ns.value?.smtpPort ? String(ns.value.smtpPort) : '',
           smtpSecurity: ns.value?.smtpSecurity ?? 'automatic',
-          retainDays: ns.value?.deleteDeviceAfterDays !== undefined ? String(ns.value.deleteDeviceAfterDays) : '14',
+          retainDays: ns.value?.deleteDeviceAfterDays !== undefined ? String(ns.value.deleteDeviceAfterDays) : '2',
+          keepMessages: ns.value?.cleanupKeepMessages !== undefined ? String(ns.value.cleanupKeepMessages) : '50',
+          keepUpdates: ns.value?.cleanupKeepUpdates !== undefined ? String(ns.value.cleanupKeepUpdates) : '3',
         }))
       }, [])
 
@@ -775,6 +790,16 @@ window.__ModuleLoader__.load({
             void bot.saveConfig({ deleteDeviceAfterDays: days })
           }
 
+          const saveCleanupCounts = () => {
+            const keepMessages = Number(draft.keepMessages)
+            const keepUpdates = Number(draft.keepUpdates)
+            if (!Number.isInteger(keepMessages) || keepMessages < 1 || !Number.isInteger(keepUpdates) || keepUpdates < 1) {
+              bot.setError(t('cleanupCountInvalid'))
+              return
+            }
+            void bot.saveConfig({ cleanupKeepMessages: keepMessages, cleanupKeepUpdates: keepUpdates })
+          }
+
           const parsePort = (value) => {
             const text = String(value).trim()
             if (text === '') return 0
@@ -1052,7 +1077,31 @@ window.__ModuleLoader__.load({
                     h('span', { key: part, style: css.fact },
                       h('span', { style: css.factLabel }, t(`storage.${part}`)),
                       h('span', { style: css.value }, formatBytes(bot.storage.categories[part]))))),
-              h('span', { style: css.muted }, t('storageHint'))),
+              h('span', { style: css.muted }, t('storageHint')),
+              h('div', { style: css.row },
+                h('label', { style: css.row },
+                  h('input', {
+                    type: 'checkbox',
+                    checked: config?.value?.autoCleanup !== false,
+                    disabled: busy,
+                    onChange: (event) => void bot.saveConfig({ autoCleanup: event.target.checked }),
+                  }),
+                  h('span', { style: css.value }, t('autoCleanupLabel'))),
+                h('span', { style: css.muted }, t('autoCleanupHint'))),
+              h('div', { style: css.row },
+                h('span', { style: css.label }, t('keepMessagesLabel')),
+                h('input', {
+                  style: { ...css.input, flex: '0 1 80px' },
+                  type: 'number', min: '1', step: '1', value: draft.keepMessages, disabled: busy,
+                  onChange: (event) => setDraft((current) => ({ ...current, keepMessages: event.target.value })),
+                }),
+                h('span', { style: css.label }, t('keepUpdatesLabel')),
+                h('input', {
+                  style: { ...css.input, flex: '0 1 80px' },
+                  type: 'number', min: '1', step: '1', value: draft.keepUpdates, disabled: busy,
+                  onChange: (event) => setDraft((current) => ({ ...current, keepUpdates: event.target.value })),
+                }),
+                h('button', { style: css.button, disabled: busy, onClick: saveCleanupCounts }, t('saveCleanup')))),
 
             // ---- allowlist ----
             h('section', { style: css.card },

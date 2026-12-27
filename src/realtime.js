@@ -128,17 +128,18 @@ export function createRealtimeBridge({
 
   /** Send one frame; realtime has no delivery result, so failures are only logged. */
   function send(msgId, frame) {
-    if (!started) return
+    if (!started) return false
     const bytes = encode(frame)
     if (bytes.length > MAX_DATA_BYTES) {
       warn(`webxdc realtime frame too large for message ${msgId}: ${bytes.length} bytes`)
-      return
+      return false
     }
     const current = runtime()
-    if (current === undefined) return
+    if (current === undefined) return false
     void current.dc.rpc.sendWebxdcRealtimeData(current.accountId, msgId, bytes).catch((error) => {
       warn(`webxdc realtime send to ${msgId}: ${error?.message ?? String(error)}`)
     })
+    return true
   }
 
   /** @returns a currently allowed chat for an instance, or undefined. */
@@ -404,6 +405,43 @@ export function createRealtimeBridge({
     } catch { /* shutdown */ }
   }
 
+  /**
+   * @returns whether the chat's current mini-app instance has a live realtime
+   *   peer, so a progress snapshot would actually reach someone.
+   */
+  function canReach(chatId) {
+    let msgId
+    try {
+      msgId = instanceForChat(chatId)
+    } catch {
+      return false
+    }
+    if (msgId === undefined) return false
+    const connection = connections.get(msgId)
+    return connection !== undefined && live(connection)
+  }
+
+  /**
+   * Send an ephemeral state snapshot over the realtime lane. It is never
+   * stored: when no peer is listening the caller falls back to a durable push.
+   * @param chatId - chat id.
+   * @param payload - the snapshot object (same shape as a status update).
+   * @returns whether the frame was accepted for sending.
+   */
+  function sendSnapshot(chatId, payload) {
+    if (!started) return false
+    let msgId
+    try {
+      msgId = instanceForChat(chatId)
+    } catch {
+      return false
+    }
+    if (msgId === undefined) return false
+    const connection = connections.get(msgId)
+    if (connection === undefined || !live(connection)) return false
+    return send(msgId, { v: 1, scope: REALTIME_SCOPE, rt: 'snap', payload })
+  }
+
   /** Start listening: core realtime events plus the DSH reasoning stream. */
   function start(dc, account) {
     if (started) return
@@ -441,5 +479,5 @@ export function createRealtimeBridge({
     accountId = undefined
   }
 
-  return { start, stop, onSessionEvent, forgetMessage }
+  return { start, stop, onSessionEvent, forgetMessage, canReach, sendSnapshot }
 }

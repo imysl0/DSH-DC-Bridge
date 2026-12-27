@@ -8,7 +8,7 @@ const realtime = await readFile(new URL('../webxdc/realtime.js', import.meta.url
 const dictionary = JSON.parse(html.match(/var I18N_EN = (\{[\s\S]*?\n  \});/)[1])
 
 const helperStart = html.indexOf('  function liveThinkingForSession() {')
-const helperEnd = html.indexOf('  function onUpdate(update) {', helperStart)
+const helperEnd = html.indexOf('  function onUpdate(update, options) {', helperStart)
 assert.ok(helperStart > 0 && helperEnd > helperStart, 'the live-thinking reducer exists')
 const helperSource = html.slice(helperStart, helperEnd)
 
@@ -16,6 +16,7 @@ function reducer() {
   const sandbox = {
     state: { session: { id: 's1', busy: true }, generatedAt: 1000 },
     liveThinking: null,
+    realtimeEnabled: true,
     Date,
     renderThinking() {},
   }
@@ -96,16 +97,19 @@ test('live thinking is dropped by turn-end snapshots and ignores other sessions'
   assert.equal(h.liveThinking.text, 'kept')
 })
 
-test('the mini-app exposes the opt-in realtime setting and no Think content is cached', () => {
+test('the mini-app keeps thinking opt-in while always connecting realtime for progress, and caches no Think content', () => {
   assert.match(html, /<script src="realtime\.js"><\/script>/)
   assert.match(html, /id="thinking-toggle"[^>]*aria-expanded="false"[^>]*aria-controls="thinking-body"/)
   assert.match(html, /id="thinking-badge"[^>]*hidden>实时 · P2P<\/span>/)
   assert.match(html, /id="thinking-text"><\/pre>/)
   assert.match(html, /function realtimeStatusText\(\)/)
   assert.match(html, /data-act="realtime-toggle"/)
-  assert.match(html, /if \(act === 'realtime-toggle'\) \{[\s\S]*?realtimeEnabled = !realtimeEnabled;[\s\S]*?saveRealtimePref\(\);[\s\S]*?realtime\.setEnabled\(realtimeEnabled\);/)
-  assert.match(html, /if \(realtimeEnabled && realtime\) realtime\.retry\(\)/)
-  assert.match(html, /realtime = window\.DSHRealtime\.create\(\{ onChange: onRealtimePhase, onThinking: onRealtimeThinking \}\)/)
+  assert.match(html, /if \(act === 'realtime-toggle'\) \{[\s\S]*?realtimeEnabled = !realtimeEnabled;[\s\S]*?saveRealtimePref\(\);[\s\S]*?if \(realtimeEnabled && realtime\) realtime\.retry\(\);/)
+  assert.match(html, /if \(realtime\) realtime\.retry\(\)/)
+  assert.match(html, /realtime = window\.DSHRealtime\.create\(\{ onChange: onRealtimePhase, onThinking: onRealtimeThinking, onSnapshot: onRealtimeSnapshot \}\)/)
+  assert.match(html, /realtime\.setEnabled\(true\);/)
+  assert.match(html, /function onRealtimeSnapshot\(payload\)/)
+  assert.match(realtime, /frame\.rt === 'snap' && phase === 'connected' && frame\.payload/)
   assert.match(html, /window\.localStorage\.getItem\(RT_STORAGE_KEY\) === '1'/)
   assert.match(html, /window\.localStorage\.setItem\(RT_STORAGE_KEY, '1'\)/)
   assert.match(html, /function saveCache\(\) \{[\s\S]*?JSON\.stringify\(state\)/)
@@ -128,7 +132,9 @@ test('new live-thinking labels have English copy', () => {
     'P2P 连接不可用，已回退到常规状态同步。',
     '当前客户端不支持 webxdc 实时通道。',
     '小程序切到后台时暂停实时连接；回到前台会重试。',
-    'P2P 只用于实时思考流；会话状态、命令和回答仍走 update 通道。',
+    '实时通道会在连接成功后自动用于不保存的进度更新；开启后显示思考内容。',
+    '实时通道已连接（进度不保存）；开启后在此处显示思考内容。',
+    '实时通道用于不保存的进度与思考内容；关键状态、命令和回答仍走 update 通道并保存。',
     '实时思考中断，等待下一段内容。',
   ]) {
     assert.equal(typeof dictionary[label], 'string', `missing English string for ${label}`)

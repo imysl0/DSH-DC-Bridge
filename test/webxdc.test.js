@@ -25,7 +25,7 @@ test('every snapshot shrink step uses the safe serializer', async () => {
 })
 
 /** Build the module with mocked dependencies and captured side effects. */
-function setup({ events = [], records = [], surfaces = {}, usageTurns, agentPreset, services = {}, busyMessages, realtimeIntervalMs, uploadOutcome } = {}) {
+function setup({ events = [], records = [], surfaces = {}, usageTurns, agentPreset, services = {}, busyMessages, realtimeIntervalMs, uploadOutcome, progressFallbackMs = 50, realtimeQuietMs = 10, realtimeMinGapMs = 0 } = {}) {
   const sent = []
   const realtimeSent = []
   const realtimeAdvertisements = []
@@ -127,6 +127,9 @@ function setup({ events = [], records = [], surfaces = {}, usageTurns, agentPres
     quietMs: 5,
     minGapMs: 0,
     realtimeIntervalMs,
+    progressFallbackMs,
+    realtimeQuietMs,
+    realtimeMinGapMs,
   })
   const flush = () => new Promise((resolve) => { setTimeout(resolve, 15) })
   return { module, sent, realtimeSent, realtimeAdvertisements, dispatched, uploaded, sessionsStarted, workspacesAdded, adminCalls, contextCalls, switchCalls, realNotices, infos, errors, dc, rpc, dcHandlers, store, flush, stream: (frame) => streamHandler({ agent: { session: { id: 'session-1' } }, frame }) }
@@ -1231,6 +1234,43 @@ test('realtime reasoning is opt-in, handshaked, ephemeral, and never enters a sn
 
   t.module.onSessionEvent({ id: 'session-1' }, { type: 'turn/end' })
   assert.equal(t.realtimeSent.at(-1).frame.op, 'clear')
+})
+
+test('progress events use realtime and write no stored snapshot while a peer is listening', async () => {
+  const t = setup({ realtimeIntervalMs: 10, realtimeQuietMs: 10, realtimeMinGapMs: 0, progressFallbackMs: 500 })
+  const read = { payload: undefined, serial: 1 }
+  lastRpc = read
+  t.rpc.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial: read.serial, payload: read.payload }])
+  t.module.start(t.dc, 7)
+  await t.module.onInstance({ chatId: 11, id: 555 })
+  await t.flush()
+  const sentBefore = t.sent.length
+
+  // No realtime peer yet: progress falls back to a throttled stored snapshot.
+  t.module.onBoundSessionEvent(11, { type: 'assistant/message', data: {} })
+  await new Promise((resolve) => setTimeout(resolve, 80))
+  assert.equal(t.sent.length, sentBefore + 1, 'one durable fallback snapshot without realtime')
+  t.module.onBoundSessionEvent(11, { type: 'assistant/message', data: {} })
+  await new Promise((resolve) => setTimeout(resolve, 80))
+  assert.equal(t.sent.length, sentBefore + 1, 'progress is coalesced on the stored lane')
+
+  // With a realtime peer, progress goes out as an ephemeral snapshot frame.
+  const frameBytes = (frame) => Array.from(new TextEncoder().encode(JSON.stringify({ v: 1, scope: REALTIME_SCOPE, ...frame })))
+  t.dcHandlers.get('WebxdcRealtimeData')(7, { msgId: 555, data: frameBytes({ rt: 'hello', nonce: 'app-1' }) })
+  await t.flush()
+  t.module.onBoundSessionEvent(11, { type: 'assistant/message', data: {} })
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  assert.equal(t.sent.length, sentBefore + 1, 'no stored snapshot for progress while realtime is connected')
+  const snap = t.realtimeSent.filter((entry) => entry.frame.rt === 'snap')
+  assert.equal(snap.length, 1)
+  assert.equal(snap[0].msgId, 555)
+  assert.equal(snap[0].frame.payload.type, 'state')
+  assert.equal(snap[0].frame.payload.chatId, 11)
+
+  // Key events always write a stored snapshot.
+  t.module.onBoundSessionEvent(11, { type: 'turn/end' })
+  await new Promise((resolve) => setTimeout(resolve, 80))
+  assert.equal(t.sent.length, sentBefore + 2, 'turn boundaries still write a stored snapshot')
 })
 
 test('snapshot messages and notices carry timestamps for chronological ordering', async () => {

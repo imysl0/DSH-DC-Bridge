@@ -21,7 +21,10 @@ export const STORAGE_KEEP_MESSAGES = 50
 export const STORAGE_KEEP_UPDATES = 3
 
 /** An account directory is a UUID; anything else under `accounts/` is a backup. */
-const ACCOUNT_DIR = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu
+const UUID_PATTERN = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+const ACCOUNT_DIR = new RegExp(`^${UUID_PATTERN}$`, 'iu')
+/** An account copy made before an upgrade, e.g. `<uuid>.pre-2.74-20261227-131055`. */
+const ACCOUNT_COPY = new RegExp(`^${UUID_PATTERN}\\.`, 'iu')
 /** Files at the data root that are state, not data. */
 const STATE_FILE = /^(?:state\.json|status\.json|invite\.)/u
 /** Text Delta Chat gives the hidden message that carries a webxdc status update. */
@@ -246,13 +249,17 @@ export async function pruneStorage(dir, { keepMessages = STORAGE_KEEP_MESSAGES, 
  * Remove account backups under `accounts/` (pre-upgrade copies and any other
  * entry that is not a live UUID account directory). Live accounts stay.
  * @param dir - the plugin's data directory.
+ * @param options - `{ accountCopiesOnly }`: restrict automatic removal to
+ *   `<live-uuid>.*` copies, so a stray unrelated entry is left to the manual
+ *   cleanup.
  * @returns names removed.
  */
-export async function removeAccountBackups(dir) {
+export async function removeAccountBackups(dir, { accountCopiesOnly = false } = {}) {
   const accountsPath = join(dir, 'accounts')
   const removed = []
   for (const entry of await readdir(accountsPath, { withFileTypes: true }).catch(() => [])) {
     if (entry.isDirectory() && ACCOUNT_DIR.test(entry.name)) continue
+    if (accountCopiesOnly && !ACCOUNT_COPY.test(entry.name)) continue
     await rm(join(accountsPath, entry.name), { recursive: true, force: true })
     removed.push(entry.name)
   }

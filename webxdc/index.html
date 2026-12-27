@@ -1302,7 +1302,7 @@
   var STORAGE_KEY = 'dsh-xdc-state';
   var ACK_TIMEOUT_1 = 6000;
   var ACK_TIMEOUT_2 = 6000;
-  var VERSION = 'v2.37';
+var VERSION = 'v2.38';
   var MAX_UPLOAD_BATCH = 30;  /* Keep in sync with the bot's ACK_LIMIT / upload-batch.js. */
   var MAX_UPLOAD_FILE_CHUNKS = 64;  /* Keep in sync with src/upload-chunks.js. */
   var APP_LANG = 'zh';
@@ -1719,6 +1719,9 @@
     "当前客户端不支持 webxdc 实时通道。": "This client does not support the webxdc realtime channel.",
     "小程序切到后台时暂停实时连接；回到前台会重试。": "Live connection pauses while the app is in the background and retries when it returns.",
     "P2P 只用于实时思考流；会话状态、命令和回答仍走 update 通道。": "P2P is only for the live thinking stream; session state, commands and answers still use update messages.",
+    "实时通道会在连接成功后自动用于不保存的进度更新；开启后显示思考内容。": "The live channel connects automatically for unsaved progress updates; thinking appears when enabled.",
+    "实时通道已连接（进度不保存）；开启后在此处显示思考内容。": "Live channel connected (progress is not saved); thinking appears here when enabled.",
+    "实时通道用于不保存的进度与思考内容；关键状态、命令和回答仍走 update 通道并保存。": "The live channel carries unsaved progress and thinking; key state, commands and answers still use saved update messages.",
     "实时思考中断，等待下一段内容。": "Live thinking was interrupted; waiting for the next segment.",
     "紧急": "Urgent",
     "高": "High",
@@ -2239,7 +2242,7 @@
         lastError = T('监听失败: ') + (e && e.message ? e.message : String(e));
       }
     }
-    if (realtimeEnabled && realtime) realtime.retry();
+    if (realtime) realtime.retry();
     try { renderStatus(); } catch (err) { /* 状态栏尚未就绪 */ }
     return true;
   }
@@ -2566,6 +2569,7 @@
   }
 
   function onRealtimeThinking(frame) {
+    if (!realtimeEnabled) return;
     if (!state || !state.session || frame.sessionId !== state.session.id) return;
     if (frame.op === 'clear') {
       liveThinking = null;
@@ -2681,8 +2685,9 @@
     }
   }
 
-  function onUpdate(update) {
-    recvCount++;
+  function onUpdate(update, options) {
+    var ephemeral = !!(options && options.ephemeral);
+    if (!ephemeral) recvCount++;
     var p = update ? update.payload : null;
     if (typeof p === 'string') {
       try { p = JSON.parse(p); } catch (e) { return; }
@@ -2716,21 +2721,27 @@
     state = p;
     settleSessionSwitch(p);
     prepareLiveThinking(p, previousState);
-    saveCache();
+    if (!ephemeral) saveCache();
     prunePending();
     ackPending(p.acked);
     ackStaged(p.acked);
     syncLocalUploads(p);
     autoFetchImageFiles();
     renderAll();
-    if (boot.snapAt === 0) {
+    if (!ephemeral && boot.snapAt === 0) {
       bootSnapshot(typeof update.payload === 'string' ? update.payload : p);
       finishBoot(true);
     }
-    if (realtimeEnabled && realtime && p.session && p.session.busy) {
+    if (realtime && p.session && p.session.busy) {
       var wasBusy = !!(previousState && previousState.session && previousState.session.busy);
       if (!wasBusy) realtime.retry();
     }
+  }
+
+  /* 实时通道上的进度快照：只更新本次页面，不写入缓存；关键状态仍由持久快照落盘。 */
+  function onRealtimeSnapshot(payload) {
+    if (!payload || payload.v !== 1 || payload.type !== 'state') return;
+    try { onUpdate({ payload: payload }, { ephemeral: true }); } catch (error) { /* 进度更新失败不影响页面 */ }
   }
 
   /* ---------------- 乐观发送 ---------------- */
@@ -4473,7 +4484,10 @@
 
   function realtimeStatusText() {
     var phase = realtime ? realtime.getPhase() : 'disabled';
-    if (!realtimeEnabled) return T('默认关闭。开启后仅在 P2P 握手成功时显示思考内容；失败会自动回退到常规状态同步。');
+    if (!realtimeEnabled) {
+      if (phase === 'connected') return T('实时通道已连接（进度不保存）；开启后在此处显示思考内容。');
+      return T('实时通道会在连接成功后自动用于不保存的进度更新；开启后显示思考内容。');
+    }
     if (phase === 'connecting') return T('正在尝试 P2P 实时连接…');
     if (phase === 'connected') return T('P2P 实时连接已建立；思考内容只留在本次页面。');
     if (phase === 'unsupported') return T('当前客户端不支持 webxdc 实时通道。');
@@ -4495,7 +4509,7 @@
       T('<div class="sheet-note">选择后会立即应用到整个小程序，并在这条聊天里记住。</div>') +
       '<div class="sheet-section">' + T('实时思考 · 实验性') + '</div>' +
       rowOpt('think', T('实时思考（P2P，实验性）'), realtimeStatusText(), ' data-act="realtime-toggle"', realtimeEnabled) +
-      '<div class="sheet-note">' + T('P2P 只用于实时思考流；会话状态、命令和回答仍走 update 通道。') + '</div>';
+      '<div class="sheet-note">' + T('实时通道用于不保存的进度与思考内容；关键状态、命令和回答仍走 update 通道并保存。') + '</div>';
   }
 
   function pluginsHtml() {
@@ -5029,7 +5043,7 @@ function deliveryValue(key, fallback) {
       realtimeEnabled = !realtimeEnabled;
       saveRealtimePref();
       liveThinking = null;
-      if (realtime) realtime.setEnabled(realtimeEnabled);
+      if (realtimeEnabled && realtime) realtime.retry();
       renderAll();
       return;
     }
@@ -6248,9 +6262,9 @@ function deliveryValue(key, fallback) {
   boot.prev = readBootMeta();
   loadCache();
   loadRealtimePref();
-  realtime = window.DSHRealtime.create({ onChange: onRealtimePhase, onThinking: onRealtimeThinking });
+  realtime = window.DSHRealtime.create({ onChange: onRealtimePhase, onThinking: onRealtimeThinking, onSnapshot: onRealtimeSnapshot });
   realtime.setVisible(document.visibilityState !== 'hidden');
-  realtime.setEnabled(realtimeEnabled);
+  realtime.setEnabled(true);
   applyLanguageFromState();
   bind();
   paintChrome();

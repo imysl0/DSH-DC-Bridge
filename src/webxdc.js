@@ -44,6 +44,22 @@ const FILE_CHUNK_RAW_BYTES = 64 * 1024
 /** Coalescing of pushes: wait for quiet, but never storm the chat. */
 const PUSH_QUIET_MS = 1_000
 const PUSH_MIN_GAP_MS = 4_000
+/** Durable fallback for progress events while no realtime peer is listening. */
+const PUSH_PROGRESS_FALLBACK_MS = 20_000
+/** Realtime progress snapshots coalesce bursts and never flood the lane. */
+const REALTIME_SNAPSHOT_QUIET_MS = 450
+const REALTIME_SNAPSHOT_MIN_GAP_MS = 1_500
+/** Realtime frames are limited to 128000 bytes; leave room for the envelope. */
+const REALTIME_SNAPSHOT_MAX_BYTES = 118_000
+/**
+ * Session events that change durable content and deserve a stored snapshot.
+ * Everything else (assistant steps, tools, plans, todos, stats) is progress:
+ * it goes out over realtime when a peer is connected, and is coalesced on the
+ * stored lane otherwise, so a long turn no longer writes a snapshot each time.
+ */
+const KEY_SESSION_EVENTS = new Set([
+  'turn/start', 'turn/end', 'user/message', 'session/title', 'deliverables/presented', 'system/message',
+])
 /** Status facts older than this are refetched. */
 const STATUS_TTL_MS = 10_000
 /** The bot's sender line at the start of a Delta Chat prompt, e.g. `[世林 的消息(10, 33)]`. */
@@ -418,13 +434,19 @@ async function pluginBundleView(pluginManager) {
  *   `minGapMs` tune the push coalescing (tests pass small values).
  * @returns `{ start, stop, onInstance, schedulePush, pushNow }`.
  */
-export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge, describe, getBusyMessages = () => 'steer', dispatchText, dispatchUpload, switchSession, newSession, addWorkspace, adminSession, setContext, info, warn, reportError, messageOf, quietMs = PUSH_QUIET_MS, minGapMs = PUSH_MIN_GAP_MS, realtimeIntervalMs }) {
+export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge, describe, getBusyMessages = () => 'steer', dispatchText, dispatchUpload, switchSession, newSession, addWorkspace, adminSession, setContext, info, warn, reportError, messageOf, quietMs = PUSH_QUIET_MS, minGapMs = PUSH_MIN_GAP_MS, realtimeIntervalMs, progressFallbackMs = PUSH_PROGRESS_FALLBACK_MS, realtimeQuietMs = REALTIME_SNAPSHOT_QUIET_MS, realtimeMinGapMs = REALTIME_SNAPSHOT_MIN_GAP_MS }) {
   /** chat id → instance message id, restored from the store at start. */
   const instances = new Map()
   /** Action ids already executed, in arrival order. */
   const seen = new Set()
-  /** chat id → pending push timer. */
-  const timers = new Map()
+    /** chat id → pending push timer. */
+    const timers = new Map()
+    /** chat id → pending realtime progress timer. */
+    const realtimeTimers = new Map()
+    /** chat id → last realtime progress snapshot. */
+    const lastRealtimePush = new Map()
+    /** chat id → last durable fallback snapshot for progress events. */
+    const lastProgressPush = new Map()
   /** chat id → timestamp of the last pushed state. */
   const lastPush = new Map()
   /** chat id → on-demand plugin panel (`{ busy?, error?, bundles }`). */
@@ -746,9 +768,12 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
   /**
    * Build the full state snapshot of a chat.
    * @param chatId - chat id.
+   * @param options - `{ limit, measure }`: size budget and how to measure the
+   *   JSON. The stored lane counts characters (the core's limit); the realtime
+   *   lane counts UTF-8 bytes (its frames are capped at 128000 bytes).
    * @returns the payload; throws when the runtime is gone.
    */
-  async function buildSnapshot(chatId) {
+  async function buildSnapshot(chatId, { limit = SNAPSHOT_MAX_BYTES, measure = (text) => text.length } = {}) {
     await storeReady
     const store = getStore()
     const record = store.chat(chatId)
@@ -878,7 +903,7 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     let json = snapshotJson(snapshot)
     // Timeline detail is less important than the conversation: shrink it before
     // shedding any messages. The final fallback removes the optional Timeline.
-    while (json.length > SNAPSHOT_MAX_BYTES && snapshot.taskTimeline) {
+    while (measure(json) > limit && snapshot.taskTimeline) {
       if (!shrinkTaskTimelineForSnapshot(snapshot.taskTimeline)) {
         snapshot.taskTimeline = null
         json = snapshotJson(snapshot)
@@ -887,15 +912,15 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
       json = snapshotJson(snapshot)
     }
     // Stay under the core's status-update size limit by shedding oldest messages.
-    while (json.length > SNAPSHOT_MAX_BYTES && snapshot.messages.length > 0) {
+    while (measure(json) > limit && snapshot.messages.length > 0) {
       snapshot.messages.splice(0, Math.max(1, Math.ceil(snapshot.messages.length / 4)))
       json = snapshotJson(snapshot)
     }
-    while (json.length > SNAPSHOT_MAX_BYTES && Array.isArray(snapshot.files) && snapshot.files.length > 0) {
+    while (measure(json) > limit && Array.isArray(snapshot.files) && snapshot.files.length > 0) {
       snapshot.files.splice(0, Math.max(1, Math.ceil(snapshot.files.length / 2)))
       json = snapshotJson(snapshot)
     }
-    while (json.length > SNAPSHOT_MAX_BYTES && Array.isArray(snapshot.plugins?.bundles) && snapshot.plugins.bundles.length > 0) {
+    while (measure(json) > limit && Array.isArray(snapshot.plugins?.bundles) && snapshot.plugins.bundles.length > 0) {
       snapshot.plugins.bundles.splice(Math.floor(snapshot.plugins.bundles.length / 2))
       json = snapshotJson(snapshot)
     }
@@ -949,7 +974,7 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
    */
   function schedulePush(chatId) {
     if (!started || instances.has(chatId) === false) return
-    scheduleAt(chatId, PUSH_QUIET_MS)
+    scheduleAt(chatId, quietMs)
   }
 
   /** Push now (used for the app's `hello`). */
@@ -961,6 +986,80 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
       timers.delete(chatId)
     }
     void push(chatId)
+  }
+
+  /**
+   * Build and send an ephemeral progress snapshot over the realtime lane.
+   * Nothing is stored; when the peer is gone or the frame is too large the
+   * stored lane is scheduled instead.
+   * @param chatId - chat id.
+   */
+  async function pushRealtime(chatId) {
+    if (!started || !instances.has(chatId) || !realtime.canReach(chatId)) return
+    let json
+    try {
+      json = await buildSnapshot(chatId, {
+        limit: REALTIME_SNAPSHOT_MAX_BYTES,
+        measure: (text) => Buffer.byteLength(text),
+      })
+    } catch (error) {
+      reportError('webxdc progress', error)
+      return
+    }
+    let wrapper
+    try {
+      wrapper = JSON.parse(json)
+    } catch {
+      return
+    }
+    if (realtime.sendSnapshot(chatId, wrapper.payload)) {
+      lastRealtimePush.set(chatId, Date.now())
+    } else {
+      schedulePush(chatId)
+    }
+  }
+
+  /** Coalesce progress events and send one realtime snapshot after a short pause. */
+  function scheduleRealtimeProgress(chatId) {
+    if (realtimeTimers.has(chatId)) return
+    const wait = Math.max(realtimeQuietMs, realtimeMinGapMs - (Date.now() - (lastRealtimePush.get(chatId) ?? 0)))
+    const timer = setTimeout(() => {
+      realtimeTimers.delete(chatId)
+      void pushRealtime(chatId)
+    }, Math.max(wait, 0))
+    timer.unref?.()
+    realtimeTimers.set(chatId, timer)
+  }
+
+  /**
+   * Progress events keep a running turn alive without writing a stored
+   * snapshot each time: they use the live lane when a peer is connected and
+   * otherwise fall back to at most one stored snapshot per
+   * {@link PUSH_PROGRESS_FALLBACK_MS}.
+   * @param chatId - chat id.
+   */
+  function scheduleProgress(chatId) {
+    if (!started || instances.has(chatId) === false) return
+    if (realtime.canReach(chatId)) {
+      scheduleRealtimeProgress(chatId)
+      return
+    }
+    const previous = lastProgressPush.get(chatId) ?? 0
+    if (Date.now() - previous < progressFallbackMs) return
+    lastProgressPush.set(chatId, Date.now())
+    schedulePush(chatId)
+  }
+
+  /**
+   * A chat's bound session changed. Key events still write a stored snapshot
+   * immediately; progress events are coalesced as above.
+   * @param chatId - chat id.
+   * @param event - the DSH session event.
+   */
+  function onBoundSessionEvent(chatId, event) {
+    if (!started || instances.has(chatId) === false) return
+    if (KEY_SESSION_EVENTS.has(event?.type)) schedulePush(chatId)
+    else scheduleProgress(chatId)
   }
 
   /** Send one non-state update to the chat's current app instance. */
@@ -1439,6 +1538,10 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     realtime.stop()
     for (const timer of timers.values()) clearTimeout(timer)
     timers.clear()
+    for (const timer of realtimeTimers.values()) clearTimeout(timer)
+    realtimeTimers.clear()
+    lastRealtimePush.clear()
+    lastProgressPush.clear()
     instances.clear()
     notices.clear()
     snapshotSession.clear()
@@ -1451,5 +1554,5 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     statusCache = { at: 0, facts: undefined }
   }
 
-  return { start, stop, onInstance, onSessionEvent: realtime.onSessionEvent, schedulePush, pushNow, note }
+  return { start, stop, onInstance, onSessionEvent: realtime.onSessionEvent, onBoundSessionEvent, schedulePush, pushNow, note }
 }

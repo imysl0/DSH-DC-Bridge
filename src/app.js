@@ -1,6 +1,6 @@
 /** Host runtime: the Delta Chat profile, incoming messages and the wiring of the parts. */
 import { randomUUID } from 'node:crypto'
-import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join } from 'node:path'
 import { parseCommand, runCommand } from './commands.js'
 import { accountsDir, ACCOUNT_ADDRESS_REF, ACCOUNT_PASSWORD_REF, dataDir, name, POST_SOURCE_KIND, RELAYS_ROUTE, REQUEST_PREFIX, RESET_ROUTE, SERVICE_NAME, STATUS_ROUTE, STORAGE_ROUTE } from './constants.js'
@@ -98,6 +98,8 @@ export function createBridge(ctx, config, core) {
   let retryTimer
   let retryDelay = RETRY_MIN_MS
   let disposed = false
+  /** Hourly timer that checks whether the daily automatic cleanup is due. */
+  let autoCleanupTimer
   let store
   /** The mini-app bridge, created with the rest of the parts below. */
   let webxdc
@@ -1061,7 +1063,7 @@ export function createBridge(ctx, config, core) {
 
   /** Look and server settings both account modes pass to `ensureAccount`. */
   function accountOptions() {
-    const days = Number(setting('deleteDeviceAfterDays', 14))
+    const days = Number(setting('deleteDeviceAfterDays', 2))
     return {
       relays: setting('relays', []),
       displayName: setting('displayName', 'DSH'),
@@ -1155,6 +1157,15 @@ export function createBridge(ctx, config, core) {
       const primary = primaryAddress(link) ?? ''
       info(`running as ${primary}; invite link written to ${join(dataDir(), 'invite.txt')}`)
       await publishStatus({ state: 'running', detail: '', primary, invite: link })
+      // The profile opened and the account is live: copies of it left by an
+      // earlier upgrade are no longer needed. A stray unrelated entry stays
+      // for the manual cleanup.
+      try {
+        const removed = await removeAccountBackups(dataDir(), { accountCopiesOnly: true })
+        if (removed.length > 0) info(`removed account backup after upgrade: ${removed.join(', ')}`)
+      } catch (error) {
+        warn(`account backup cleanup: ${messageOf(error)}`)
+      }
       spool.start().catch((error) => reportError('spool', error))
       // Working reactions left by turns that ended while the bot was down,
       // cleared before unseen messages are handed over (and marked) again.
@@ -1290,6 +1301,41 @@ export function createBridge(ctx, config, core) {
 
   /** Cleanups run one at a time; a second click waits for the first. */
   let cleaning
+  /** Smallest data directory an automatic cleanup bothers with. */
+  const AUTO_CLEANUP_MIN_BYTES = 5 * 1024 * 1024
+  /** Automatic cleanups run at most once a day. */
+  const AUTO_CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000
+  /** Where the time of the last cleanup is remembered. */
+  const cleanupStampPath = () => join(dataDir(), 'cleanup.json')
+
+  /** @returns the configured retention used by every cleanup. */
+  function cleanupOptions() {
+    const keepMessages = Number(setting('cleanupKeepMessages', 50))
+    const keepUpdates = Number(setting('cleanupKeepUpdates', 3))
+    return {
+      keepMessages: Number.isFinite(keepMessages) && keepMessages >= 1 ? Math.round(keepMessages) : 50,
+      keepUpdates: Number.isFinite(keepUpdates) && keepUpdates >= 1 ? Math.round(keepUpdates) : 3,
+    }
+  }
+
+  /** Remember that a cleanup finished, so the automatic one waits a day. */
+  async function noteCleanup(at = Date.now()) {
+    try {
+      await writeFile(cleanupStampPath(), JSON.stringify({ at }) + '\n', { mode: 0o600 })
+    } catch (error) {
+      warn(`cleanup marker not written: ${messageOf(error)}`)
+    }
+  }
+
+  /** @returns when the last cleanup finished, or undefined. */
+  async function lastCleanup() {
+    try {
+      const parsed = JSON.parse(await readFile(cleanupStampPath(), 'utf8'))
+      return Number.isFinite(parsed?.at) ? parsed.at : undefined
+    } catch {
+      return undefined
+    }
+  }
 
   /**
    * Delete what the bot no longer needs and compact its database: old visible
@@ -1303,13 +1349,14 @@ export function createBridge(ctx, config, core) {
     cleaning ??= (async () => {
       info(`cleanup storage (${reason})`)
       await starting
+      const options = cleanupOptions()
       const before = await measureStorage(dataDir())
       const current = runtime
       // Ask the core to drop old visible messages from the IMAP server too.
       // Hidden snapshot mails and the trash are removed offline by pruneStorage.
       let deletable = []
       try {
-        deletable = await listPrunableMessageIds(dataDir())
+        deletable = await listPrunableMessageIds(dataDir(), { keepMessages: options.keepMessages })
       } catch (error) {
         warn(`cleanup: cannot list old messages: ${messageOf(error)}`)
       }
@@ -1331,16 +1378,34 @@ export function createBridge(ctx, config, core) {
       await new Promise((resolve) => setTimeout(resolve, 300))
       let result
       try {
-        const pruned = await pruneStorage(dataDir())
+        const pruned = await pruneStorage(dataDir(), options)
         const backups = await removeAccountBackups(dataDir())
         result = { ...pruned, backupsRemoved: backups }
       } finally {
         await start()
       }
       const after = await measureStorage(dataDir())
+      await noteCleanup()
       return { before, after, ...result }
     })().finally(() => { cleaning = undefined })
     return cleaning
+  }
+
+  /**
+   * Run the cleanup automatically when it is enabled, a day has passed since
+   * the last one and the data directory is above the small threshold.
+   * @param reason - what triggered the check, for the log.
+   * @returns whether a cleanup ran.
+   */
+  async function autoCleanupIfNeeded(reason) {
+    if (setting('autoCleanup', true) !== true) return false
+    const last = await lastCleanup()
+    if (last !== undefined && Date.now() - last < AUTO_CLEANUP_INTERVAL_MS) return false
+    const measured = await measureStorage(dataDir()).catch(() => undefined)
+    if (measured === undefined || measured.totalBytes < AUTO_CLEANUP_MIN_BYTES) return false
+    info(`auto cleanup (${reason}): ${(measured.totalBytes / 1048576).toFixed(1)} MB`)
+    await cleanupStorage(`auto: ${reason}`)
+    return true
   }
 
   // Requests from the `dsh-deltachat` command.
@@ -1445,7 +1510,7 @@ export function createBridge(ctx, config, core) {
     if (event?.type === 'session/title') scheduleSessionListRefresh()
     const boundChats = store?.chatsOfSession(session?.id) ?? []
     if (boundChats.length === 0) return
-    for (const chatId of boundChats) webxdc?.schedulePush(chatId)
+    for (const chatId of boundChats) webxdc?.onBoundSessionEvent(chatId, event)
     if (event?.type === 'session/title' && event.data?.source?.kind !== 'user') fireAndForget('title', () => applyTitle(session.id))
     else if (event?.type === 'request/header') fireAndForget('title', () => startTitle(session.id))
   }, { global: true })
@@ -1639,11 +1704,25 @@ export function createBridge(ctx, config, core) {
   }
 
   ctx.effect(() => {
-    void storeReady.then(() => start()).catch((error) => reportError('start', error))
+    const runAutoCleanup = (reason) => autoCleanupIfNeeded(reason).catch((error) => {
+      reportError('auto cleanup', error)
+      return false
+    })
+    void storeReady.then(async () => {
+      const cleaned = await runAutoCleanup('startup')
+      if (!cleaned) await start()
+      // Once an hour, check whether a day has passed and the data grew past
+      // the threshold; only then does the automatic cleanup run.
+      autoCleanupTimer = setInterval(() => {
+        if (!disposed) void runAutoCleanup('daily')
+      }, 60 * 60 * 1000)
+      autoCleanupTimer.unref?.()
+    }).catch((error) => reportError('start', error))
     return () => {
       disposed = true
       lifetime.abort()
       if (retryTimer !== undefined) clearTimeout(retryTimer)
+      if (autoCleanupTimer !== undefined) clearInterval(autoCleanupTimer)
       prompts.cancelAll()
       helpers.dispose()
       uploadBatches.dispose()

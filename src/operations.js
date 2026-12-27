@@ -182,7 +182,7 @@ export function createOperations({ ctx, getStore, storeReady, requireRuntime, ge
     const config = {
       accountMode: setting('accountMode', 'relay'),
       setupDone: setting('setupDone', false),
-      deleteDeviceAfterDays: Number(setting('deleteDeviceAfterDays', 14)),
+    deleteDeviceAfterDays: Number(setting('deleteDeviceAfterDays', 2)),
     }
     if (runtime === undefined) return { running: false, state: getStatus().state, detail: getStatus().detail ?? '', ...config }
     const { dc, accountId, startedAt } = runtime
