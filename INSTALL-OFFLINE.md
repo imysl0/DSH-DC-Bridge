@@ -20,7 +20,7 @@ Release 里有两个平台的离线包（文件名里的 `<version>` 是 `packag
 还有单独的小程序文件 `dsh-deltachat-<version>.xdc`（平台无关，两个离线包里也各带一份）。
 
 > 两个平台的离线包不能混用：内置的 Delta Chat 原生核心是平台相关的。
-> 版本说明：Delta Chat 核心 `2.69.0` 没有发布 `win32-arm64`，Windows ARM 机器请用 x64 版（系统会以 x64 模拟运行）。
+> 版本说明：内置核心是自建的 `2.74.0-unencrypted.1`（`linshi-2026/deltachat-core-rust` 的 `restore-unencrypted` 分支，恢复未加密聊天）；该分支只构建 `win32-x64` 与 `linux-x64`，Windows ARM 机器请用 x64 版（系统会以 x64 模拟运行）。
 
 ---
 

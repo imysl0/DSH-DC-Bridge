@@ -12,6 +12,7 @@
 - `src/webxdc.js`: the mini-app bridge — app actions over webxdc status updates, whole state snapshots, push coalescing. `src/realtime.js` is its optional one-to-one webxdc realtime lane for live DSH reasoning; `webxdc/realtime.js` is the mini-app side (hello/ready, heartbeat, fallback). `webxdc/` holds the app sources (`index.html`, `realtime.js`, `markdown.js`, `manifest.toml`, `icon.png`) and `build.ps1`, which packs `dsh-deltachat.xdc` at the repository root; `/app` sends it.
 - `src/models.js` and `src/voice.js` come from soffits/dsh-telegram-bot; keep them in step with it.
 - `tools.js`: the `deltachat-bot-tools` row (`deltachat_send`).
+- `vendor/deltachat-core/`: the shipped Delta Chat core, a self-hosted build (`linshi-2026/deltachat-core-rust`, branch `restore-unencrypted`, upstream 2.73 plus the unencrypted-chat removal reverted). `manifest.json` pins the version, asset name, size and SHA-256 per platform; the binaries themselves are committed so offline bundles need no download. `scripts/sync-core.mjs` verifies them and installs them over `node_modules/@deltachat/stdio-rpc-server-<platform>/`; `scripts/package-offline.mjs` bakes the same binary into each offline zip. npm still supplies the `@deltachat/jsonrpc-client` / `stdio-rpc-server` scaffolding, pinned to the matching 2.73.0.
 
 ## Checks
 
@@ -31,4 +32,4 @@
 ## Git and releases
 
 - Conventional Commits, one-line subjects. Squash merges; delete the branch when merging.
-- Releases: move `Unreleased` in `CHANGELOG.md` under the new version, bump `package.json`, merge, wait for green CI on `main`, then `npm publish`. Bump `@deltachat/stdio-rpc-server` and `@deltachat/jsonrpc-client` together (Dependabot groups them) and run `npm run e2e` before releasing a core update.
+- Releases: move `Unreleased` in `CHANGELOG.md` under the new version, bump `package.json`, merge, wait for green CI on `main`, then `npm publish`. Bump `@deltachat/stdio-rpc-server` and `@deltachat/jsonrpc-client` together (Dependabot groups them) and run `npm run e2e` before releasing a core update. A self-hosted core update means a new fork release: run `node scripts/sync-core.mjs --download`, update `vendor/deltachat-core/manifest.json` with the new version and SHA-256 values, install the matching npm client/scaffolding version, then run the tests and a real smoke test (the account database migration is one-way: back up `dc.db*` first).

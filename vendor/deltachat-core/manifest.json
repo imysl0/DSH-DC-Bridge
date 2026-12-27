@@ -1,0 +1,22 @@
+{
+  "name": "deltachat-rpc-server",
+  "version": "2.74.0-unencrypted.1",
+  "branch": "restore-unencrypted",
+  "repository": "https://cnb.cool/linshi-2026/deltachat-core-rust",
+  "release": "https://cnb.cool/linshi-2026/deltachat-core-rust/-/releases/download/v2.74.0-unencrypted.1",
+  "note": "Self-hosted Delta Chat core with the unencrypted-chat removal reverted. Binaries are committed under vendor/deltachat-core/<platform>/ so offline bundles build without network access; scripts/sync-core.mjs verifies and installs them over the npm platform package.",
+  "platforms": {
+    "win32-x64": {
+      "asset": "deltachat-rpc-server-win64.exe",
+      "binary": "deltachat-rpc-server.exe",
+      "sha256": "b6cb1dd0b9f4775c8b25fffb21b96a6fea3e0936e10d48027d64a1381e2729ee",
+      "size": 24087552
+    },
+    "linux-x64": {
+      "asset": "deltachat-rpc-server-x86_64-linux",
+      "binary": "deltachat-rpc-server",
+      "sha256": "63484eacd0194f4b9faa3cabd7b6f727831aaed7996e24694c1859e1f3f93b10",
+      "size": 28087704
+    }
+  }
+}

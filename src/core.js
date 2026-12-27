@@ -250,7 +250,9 @@ export async function ensureAccount(dc, { mode = 'relay', relays, displayName, a
  */
 export async function writeInvite(dc, accountId, dir) {
   const link = await dc.rpc.getChatSecurejoinQrCode(accountId, null)
-  const svg = await dc.rpc.createQrSvg(link)
+  // Delta Chat core 2.70 added the account id: the QR document embeds the
+  // account's avatar and icon set.
+  const svg = await dc.rpc.createQrSvg(accountId, link)
   await mkdir(dir, { recursive: true, mode: 0o700 })
   const svgPath = join(dir, 'invite.svg')
   await writeFile(join(dir, 'invite.txt'), `${link}\n`, { mode: 0o600 })

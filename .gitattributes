@@ -1,3 +1,5 @@
 * text=auto eol=lf
 *.xdc binary
 *.png binary
+# The Delta Chat core binaries are vendored, not built; never normalize them.
+vendor/deltachat-core/** binary

@@ -13,7 +13,7 @@
  *
  * Output: dist/dsh-deltachat-<version>-offline-<win|linux>-x64.zip
  */
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
@@ -29,8 +29,8 @@ const target = process.argv[2]
 
 /** Platform package, its directory name inside node_modules and its core binary. */
 const PLATFORMS = {
-  'win32-x64': { npm: '@deltachat/stdio-rpc-server-win32-x64@2.69.0', dir: 'stdio-rpc-server-win32-x64', binary: 'deltachat-rpc-server.exe', label: 'win-x64' },
-  'linux-x64': { npm: '@deltachat/stdio-rpc-server-linux-x64@2.69.0', dir: 'stdio-rpc-server-linux-x64', binary: 'deltachat-rpc-server', label: 'linux-x64' },
+  'win32-x64': { npm: '@deltachat/stdio-rpc-server-win32-x64@2.73.0', dir: 'stdio-rpc-server-win32-x64', binary: 'deltachat-rpc-server.exe', label: 'win-x64' },
+  'linux-x64': { npm: '@deltachat/stdio-rpc-server-linux-x64@2.73.0', dir: 'stdio-rpc-server-linux-x64', binary: 'deltachat-rpc-server', label: 'linux-x64' },
 }
 const platform = PLATFORMS[target]
 if (platform === undefined) {
@@ -88,7 +88,7 @@ function npmInvocation() {
   return { cmd: process.platform === 'win32' ? 'npm.cmd' : 'npm', prefix: [] }
 }
 const npm = npmInvocation()
-const specs = ['@deepseek-ai/schemastery@3.19.0', '@deltachat/jsonrpc-client@2.69.0', '@deltachat/stdio-rpc-server@2.69.0', platform.npm]
+const specs = ['@deepseek-ai/schemastery@3.19.0', '@deltachat/jsonrpc-client@2.73.0', '@deltachat/stdio-rpc-server@2.73.0', platform.npm]
 console.log(`Installing: ${specs.join(' ')}`)
 const install = spawnSync(npm.cmd, [...npm.prefix, 'install', '--no-save', '--no-package-lock', '--no-audit', '--no-fund', '--force', ...specs], {
   cwd: inner,
@@ -123,6 +123,17 @@ for (const name of readdirSync(dcDir)) {
 }
 const binary = join(dcDir, platform.dir, platform.binary)
 if (!existsSync(binary)) throw new Error(`missing Delta Chat core binary: ${binary}`)
+// The shipped core is a self-hosted build (vendor/deltachat-core), not the
+// npm one: replace the package's binary and check it against the manifest.
+const core = JSON.parse(readFileSync(join(root, 'vendor', 'deltachat-core', 'manifest.json'), 'utf8'))
+const coreEntry = core.platforms[target]
+if (coreEntry === undefined) throw new Error(`no vendored core for ${target}`)
+const vendoredBinary = join(root, 'vendor', 'deltachat-core', target, coreEntry.binary)
+if (!existsSync(vendoredBinary)) throw new Error(`missing vendored core binary: ${vendoredBinary}`)
+copyFileSync(vendoredBinary, binary)
+const installed = createHash('sha256').update(readFileSync(binary)).digest('hex')
+if (installed !== coreEntry.sha256) throw new Error(`vendored core ${target} does not match the manifest`)
+console.log(`Delta Chat core ${core.version} (${core.branch}) for ${target}`)
 if (platform.label === 'linux-x64') {
   try { chmodSync(binary, 0o755) } catch { /* Windows checkouts may not support chmod */ }
 }

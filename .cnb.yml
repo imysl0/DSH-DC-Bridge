@@ -8,7 +8,9 @@
 # 发布：git:release 创建仓库 Release，再用 cnbcool/attachments 把产物上传为 Release 附件。
 #
 # 离线包必须按平台分：@deltachat/stdio-rpc-server 的原生核心按平台分发
-# （win32-x64 / linux-x64 是不同 npm 包，2.69.0），node_modules 里的二进制不能混用。
+# （win32-x64 / linux-x64 是不同 npm 包，2.73.0），node_modules 里的二进制不能混用。
+# 真正随包发布的 Delta Chat 核心是自建版本（vendor/deltachat-core，restore-unencrypted
+# 分支，恢复未加密聊天），打包时会覆盖 npm 包里的二进制并以 manifest 的 SHA-256 校验。
 # webxdc 小程序是纯前端 zip（index.html + realtime.js + markdown.js + manifest.toml + icon.png），平台无关，单独作为一个 .xdc 附件。
 $:
   tag_push:
@@ -27,7 +29,7 @@ $:
         - name: 安装测试依赖
           script: |
             set -e
-            npm install --no-save --no-package-lock --no-audit --no-fund @deepseek-ai/schemastery@3.19.0 @deltachat/jsonrpc-client@2.69.0 @deltachat/stdio-rpc-server@2.69.0
+            npm install --no-save --no-package-lock --no-audit --no-fund @deepseek-ai/schemastery@3.19.0 @deltachat/jsonrpc-client@2.73.0 @deltachat/stdio-rpc-server@2.73.0
 
         - name: 运行测试
           script: |
@@ -38,6 +40,11 @@ $:
           script: |
             set -e
             node scripts/build-xdc.mjs
+
+        - name: 校验自建 Delta Chat 核心
+          script: |
+            set -e
+            node scripts/sync-core.mjs --check
 
         - name: 打包 Windows x64 离线版
           script: |

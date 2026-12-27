@@ -10,7 +10,7 @@
 
 ## 安装
 
-需要 DeepSeek Harness `0.3.0-rc.1` 到 `0.3.x`（本版本实测 `0.3.0-rc.4`）与 Node.js 22 或更高版本。Delta Chat 核心由预编译的 npm 二进制 `@deltachat/stdio-rpc-server` 提供，无需编译；`-offline-win-x64.zip` 离线包已内置 Windows x64 核心。
+需要 DeepSeek Harness `0.3.0-rc.1` 到 `0.3.x`（本版本实测 `0.3.0-rc.4`）与 Node.js 22 或更高版本。Delta Chat 核心是**自建预编译版本** `2.74.0-unencrypted.1`（[`linshi-2026/deltachat-core-rust`](https://cnb.cool/linshi-2026/deltachat-core-rust) 的 `restore-unencrypted` 分支，恢复未加密聊天），随仓库放在 `vendor/deltachat-core/`，无需编译；`-offline-*.zip` 离线包已内置对应平台核心。JSON-RPC 客户端用 npm 的 `@deltachat/jsonrpc-client@2.73.0`。
 
 **方式一：从目录安装（分享包解压后）**
 
@@ -27,7 +27,7 @@ dsh plugin --profile "$DSH_PROFILE" add /absolute/path/to/dsh-deltachat
 **方式二：从 tarball 安装**
 
 ```sh
-dsh plugin --profile "$DSH_PROFILE" add ./dsh-deltachat-1.11.12.tgz
+dsh plugin --profile "$DSH_PROFILE" add ./dsh-deltachat-1.11.13.tgz
 ```
 
 安装过程中的依赖（`@deltachat/*`、`@deepseek-ai/schemastery`）由 DSH 的插件管理器自动安装，无需手工 `npm install`。
