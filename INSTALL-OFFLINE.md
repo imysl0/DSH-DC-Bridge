@@ -4,7 +4,7 @@
 
 This is the **offline bundle**: the Delta Chat core binary and every dependency are vendored inside `node_modules/`, so installation needs no network access.
 
-适用于 DeepSeek Harness `0.3.0-rc.1` ~ `0.3.x`（实测 `0.3.0-rc.4`），Node.js 22 或更高。
+适用于 DeepSeek Harness `0.4.0-rc.1` ~ `0.4.x`（实测 `0.4.0-rc.1`），Node.js 22 或更高。
 
 ---
 

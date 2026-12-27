@@ -16,7 +16,7 @@
  */
 import { runCommand, COMMANDS } from './commands.js'
 import { applyControl, controlFacts } from './controls.js'
-import { archivedSessionsInWorkspace, listWorkspaces, sessionsInWorkspace, sessionTitle } from './sessions.js'
+import { archivedSessionsInWorkspace, listWorkspaces, sessionsInWorkspace, sessionTitle, workspaceDirectory } from './sessions.js'
 import { clip, localImagePaths, stripLocalImageMarkdown } from './text.js'
 import { formatMoney, usageSummary } from './usage.js'
 import { voicePromptInfo } from './voice.js'
@@ -681,7 +681,16 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
     const pinnedIds = Array.isArray(registry?.pinnedSessionIds) ? registry.pinnedSessionIds : []
     const workspaces = []
     for (const [index, workspace] of listWorkspaces(ctx).slice(0, 15).entries()) {
-      const entry = { index: index + 1, title: workspace.title || String(workspace.path).split(/[\\/]/u).pop() || workspace.path, path: workspace.path, current: workspace.path === cwd, sessions: [], archived: [] }
+      // DSH 0.4 moved the directory into the workspace's default environment.
+      const directory = workspaceDirectory(ctx, workspace) ?? ''
+      const entry = {
+        index: index + 1,
+        title: workspace.title || String(directory).split(/[\\/]/u).pop() || directory,
+        path: directory,
+        current: directory === cwd,
+        sessions: [],
+        archived: [],
+      }
       try {
         const records = (await sessionsInWorkspace(ctx, workspace, 15)).filter((record) => deleted[record.header.id] === undefined)
         for (const [position, record] of records.entries()) {

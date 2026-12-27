@@ -14,7 +14,7 @@ import { createOperations, primaryAddress } from './operations.js'
 import { createOutbound } from './outbound.js'
 import { createPrompts } from './prompts.js'
 import { createReactions } from './reactions.js'
-import { admitPrompt, createSession, hasRequest, listWorkspaces, recordMessage, resolveAgent, sessionTitle, unarchive } from './sessions.js'
+import { admitPrompt, createSession, hasRequest, listWorkspaces, recordMessage, resolveAgent, sessionTitle, unarchive, workspaceDirectory } from './sessions.js'
 import { createSpool } from './spool.js'
 import { openState } from './state.js'
 import { clip } from './text.js'
@@ -611,8 +611,10 @@ export function createBridge(ctx, config, core) {
    */
   async function startAppSession(chatId, choice) {
     await storeReady
-    const workspace = listWorkspaces(ctx).find((entry) => entry.path === choice.workspace)
+    const workspace = listWorkspaces(ctx).find((entry) => workspaceDirectory(ctx, entry) === choice.workspace)
     if (workspace === undefined) throw new Error(`未知工作区 ${choice.workspace}`)
+    const directory = workspaceDirectory(ctx, workspace)
+    if (directory === undefined) throw new Error(`工作区 ${choice.workspace} 没有可用的目录`)
     let presetId
     if (typeof choice.preset === 'string' && choice.preset.length > 0) {
       const service = ctx.get('agentPresets')
@@ -624,9 +626,9 @@ export function createBridge(ctx, config, core) {
     await reactions.releaseChat(chatId)
     await store.release(chatId)
     const record = store.data.chats[String(chatId)] ?? {}
-    store.data.chats[String(chatId)] = { ...record, cwd: workspace.path, ...(presetId === undefined ? {} : { preset: presetId }) }
+    store.data.chats[String(chatId)] = { ...record, cwd: directory, ...(presetId === undefined ? {} : { preset: presetId }) }
     await store.save()
-    info(`chat ${chatId} prepared a new session in ${workspace.path}${presetId === undefined ? '' : ` with preset ${presetId}`}`)
+    info(`chat ${chatId} prepared a new session in ${directory}${presetId === undefined ? '' : ` with preset ${presetId}`}`)
   }
 
   /**
@@ -649,7 +651,7 @@ export function createBridge(ctx, config, core) {
     } catch (error) {
       throw new Error(`无法添加工作区：${messageOf(error)}`)
     }
-    info(`chat ${chatId} added workspace ${workspace.path}`)
+    info(`chat ${chatId} added workspace ${workspaceDirectory(ctx, workspace) ?? path}`)
     return workspace
   }
 
@@ -698,7 +700,7 @@ export function createBridge(ctx, config, core) {
       if (Array.isArray(registry.pinnedSessionIds) && registry.pinnedSessionIds.includes(sessionId)) await registry.unpinSession(sessionId)
       for (const workspace of registry.list()) {
         if (Array.isArray(workspace.sessionIds) && workspace.sessionIds.includes(sessionId)) {
-          try { await workspace.detachSession(sessionId) } catch (error) { warn(`session ${sessionId} not detached from ${workspace.path}: ${messageOf(error)}`) }
+        try { await workspace.detachSession(sessionId) } catch (error) { warn(`session ${sessionId} not detached from ${workspaceDirectory(ctx, workspace) ?? workspace.id}: ${messageOf(error)}`) }
         }
       }
       if (store.data.contexts !== undefined) {

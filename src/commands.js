@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { messageData } from './core.js'
 import { allowedEntry, vcardFingerprint } from './identity.js'
 import { CONTROL_HANDLERS, liveAgent, pick, sessionOf } from './controls.js'
-import { clearChatInbox, controllerOf, listWorkspaces, recentAssistantTexts, sessionTitle, sessionsInWorkspace } from './sessions.js'
+import { clearChatInbox, controllerOf, listWorkspaces, recentAssistantTexts, sessionTitle, sessionsInWorkspace, workspaceDirectory } from './sessions.js'
 import { clip, toPlainText } from './text.js'
 import { chatTitle } from './titles.js'
 
@@ -251,6 +251,7 @@ const HANDLERS = {
 
   async sessions(bridge, { chatId }, args) {
     const workspaces = listWorkspaces(bridge.ctx).slice(0, LIST_LIMIT)
+    const directoryOf = (workspace) => workspaceDirectory(bridge.ctx, workspace) ?? workspace.path ?? ''
     const [first, second] = args.split(/\s+/u).filter(Boolean)
     if (first === undefined) {
       if (workspaces.length === 0) {
@@ -260,7 +261,10 @@ const HANDLERS = {
       const here = bridge.store().chat(chatId)?.cwd
       await bridge.notice(chatId, [
         '工作区：',
-        ...workspaces.map((workspace, index) => `${index + 1}. ${workspace.title || basename(workspace.path)} (${workspace.path})${workspace.path === here ? ' ✅' : ''}`),
+        ...workspaces.map((workspace, index) => {
+          const directory = directoryOf(workspace)
+          return `${index + 1}. ${workspace.title || basename(directory)} (${directory})${directory === here ? ' ✅' : ''}`
+        }),
         '',
         '/sessions <编号> 列出工作区 <编号> 的会话。',
       ].join('\n'))
@@ -275,7 +279,7 @@ const HANDLERS = {
     const records = (await sessionsInWorkspace(bridge.ctx, workspace, LIST_LIMIT, bridge.signal)).filter((record) => deleted[record.header.id] === undefined)
     if (second === undefined) {
       const store = bridge.store()
-      const lines = [`${workspace.title || basename(workspace.path)} 中的会话：`, '0. 新会话']
+      const lines = [`${workspace.title || basename(directoryOf(workspace))} 中的会话：`, '0. 新会话']
       for (const [index, record] of records.entries()) {
         const id = record.header.id
         const boundTo = store.chatsOfSession(id)
@@ -287,8 +291,9 @@ const HANDLERS = {
       return
     }
     if (second === '0' || second === 'new') {
-      await startFresh(bridge, chatId, workspace.path)
-      await bridge.notice(chatId, `🆕 你的下一条消息会在 ${workspace.title || basename(workspace.path)} 中开始一个新会话。`)
+      const directory = directoryOf(workspace)
+      await startFresh(bridge, chatId, directory)
+      await bridge.notice(chatId, `🆕 你的下一条消息会在 ${workspace.title || basename(directory)} 中开始一个新会话。`)
       return
     }
     const record = pick(records, second)
@@ -299,7 +304,7 @@ const HANDLERS = {
     const sessionId = record.header.id
     const wasRunning = isRunning(liveAgent(bridge, chatId))
     await bridge.reactions.releaseChat(chatId)
-    await bridge.store().bind(chatId, { sessionId, cwd: record.header.cwd ?? workspace.path })
+    await bridge.store().bind(chatId, { sessionId, cwd: record.header.cwd ?? directoryOf(workspace) })
     await bridge.ensureAgent(chatId)
     await bridge.notice(chatId, `✅ 本聊天现在继续：${await sessionTitle(bridge.ctx, sessionId, record.header)}${wasRunning ? '\n上一个会话的轮次仍在运行（没有停止），回答会留在那个会话里。' : ''}`)
   },

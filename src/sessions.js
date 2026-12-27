@@ -49,7 +49,7 @@ async function attachToWorkspace(ctx, sessionId, cwd, warn) {
   const registry = ctx.get('workspaceRegistry')
   if (registry === undefined) return
   try {
-    let workspace = registry.list().find((entry) => entry.path === cwd)
+    let workspace = registry.list().find((entry) => workspaceDirectory(ctx, entry) === cwd)
     if (workspace === undefined) workspace = await registry.create(cwd)
     await workspace.attachSession(sessionId)
   } catch (error) {
@@ -321,6 +321,30 @@ export function listWorkspaces(ctx) {
 }
 
 /**
+ * The directory a workspace starts new sessions in.
+ *
+ * DSH 0.4 replaced the single `Workspace.path` with an environment that lists
+ * the workspace's directories; the default environment's main directory is the
+ * old path. `path` is still read first so 0.3 profiles and test fakes work.
+ * @param ctx - Host context.
+ * @param workspace - workspace record.
+ * @returns the directory, or undefined when it cannot be resolved.
+ */
+export function workspaceDirectory(ctx, workspace) {
+  if (typeof workspace?.path === 'string' && workspace.path.length > 0) return workspace.path
+  const environments = ctx.get('workspaceRegistry')?.environments
+  const id = workspace?.defaultEnvironmentId
+  if (environments === undefined || id === undefined) return undefined
+  try {
+    const directory = environments.mainDirectory(id)
+    return typeof directory === 'string' && directory.length > 0 ? directory : undefined
+  } catch {
+    // A workspace whose environment is unknown has no directory to report.
+    return undefined
+  }
+}
+
+/**
  * Recent ordinary sessions of a workspace, newest first.
  * @param ctx - Host context.
  * @param workspace - workspace record.
@@ -331,11 +355,12 @@ export async function sessionsInWorkspace(ctx, workspace, limit, signal) {
   const query = ctx.get('sessionQuery')
   if (query === undefined) return []
   const archived = new Set(ctx.get('workspaceRegistry')?.archivedSessionIds ?? [])
+  const directory = workspaceDirectory(ctx, workspace)
   const records = await query.listSessions(signal)
   return records
     .filter((record) => !archived.has(record.header.id))
     .filter((record) => record.header?.origin !== 'subagent')
-    .filter((record) => (workspace.sessionIds ?? []).includes(record.header.id) || record.header.cwd === workspace.path)
+    .filter((record) => (workspace.sessionIds ?? []).includes(record.header.id) || (directory !== undefined && record.header.cwd === directory))
     .sort((left, right) => (right.header.createdAt ?? 0) - (left.header.createdAt ?? 0))
     .slice(0, limit)
 }
@@ -351,11 +376,12 @@ export async function archivedSessionsInWorkspace(ctx, workspace, limit, signal)
   const query = ctx.get('sessionQuery')
   if (query === undefined) return []
   const archived = new Set(ctx.get('workspaceRegistry')?.archivedSessionIds ?? [])
+  const directory = workspaceDirectory(ctx, workspace)
   const records = await query.listSessions(signal)
   return records
     .filter((record) => archived.has(record.header.id))
     .filter((record) => record.header?.origin !== 'subagent')
-    .filter((record) => (workspace.sessionIds ?? []).includes(record.header.id) || record.header.cwd === workspace.path)
+    .filter((record) => (workspace.sessionIds ?? []).includes(record.header.id) || (directory !== undefined && record.header.cwd === directory))
     .sort((left, right) => (right.header.createdAt ?? 0) - (left.header.createdAt ?? 0))
     .slice(0, limit)
 }

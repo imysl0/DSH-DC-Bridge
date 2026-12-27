@@ -11,6 +11,7 @@ import { composePrompt, describeQuote } from '../src/inbound.js'
 import { ensureSpeechReady, voicePromptInfo } from '../src/voice.js'
 import { parseAnswer, questionText } from '../src/prompts.js'
 import { openState } from '../src/state.js'
+import { workspaceDirectory } from '../src/sessions.js'
 import { clip, localImagePaths, messageAnswer, splitText, stripLocalImageMarkdown, stripSilent, toPlainText } from '../src/text.js'
 import { formatMoney, formatTokens, usageLine, usageSummary } from '../src/usage.js'
 import { TESTER_VCARD } from './fake.js'
@@ -605,4 +606,19 @@ test('ensureAccount refuses a manual login the core does not configure', async (
     }),
     /did not configure/u,
   )
+})
+
+test('workspaceDirectory reads the 0.3 path and the 0.4 default environment', () => {
+  const legacy = { get: () => undefined }
+  assert.equal(workspaceDirectory(legacy, { path: '/work/one' }), '/work/one')
+
+  const ctx = {
+    get: (name) => name === 'workspaceRegistry'
+      ? { environments: { mainDirectory: (id) => (id === 'env-1' ? '/work/env' : undefined) } }
+      : undefined,
+  }
+  assert.equal(workspaceDirectory(ctx, { defaultEnvironmentId: 'env-1' }), '/work/env')
+  assert.equal(workspaceDirectory(ctx, { defaultEnvironmentId: 'env-missing' }), undefined)
+  assert.equal(workspaceDirectory(ctx, {}), undefined)
+  assert.equal(workspaceDirectory({ get: () => undefined }, { defaultEnvironmentId: 'env-1' }), undefined)
 })
