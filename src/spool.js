@@ -69,12 +69,13 @@ export async function withdraw(id, dir = spoolDir()) {
 
 /**
  * Plugin side: handle spooled requests one at a time.
- * @param options - `{ handle, ready, onError, dir, intervalMs }`: `handle`
- *   resolves one request to its result; `ready` says whether requests can be
- *   handled now.
+ * @param options - `{ handle, ready, onError, dir, intervalMs, timeoutMs }`:
+ *   `handle` resolves one request to its result; `ready` says whether requests
+ *   can be handled now; `timeoutMs` fails a request that never settles so one
+ *   stuck call cannot block every later command.
  * @returns `{ start, stop, drain }`.
  */
-export function createSpool({ handle, ready, onError, dir = spoolDir(), intervalMs = 1000 }) {
+export function createSpool({ handle, ready, onError, dir = spoolDir(), intervalMs = 1000, timeoutMs = 30_000 }) {
   let timer
   let watcher
   let draining
@@ -119,7 +120,7 @@ export function createSpool({ handle, ready, onError, dir = spoolDir(), interval
       let outcome
       try {
         const request = JSON.parse(await readFile(claimed, 'utf8'))
-        outcome = { ok: true, result: await handle(request) }
+        outcome = { ok: true, result: await handleWithTimeout(request) }
       } catch (error) {
         outcome = { ok: false, error: typeof error?.message === 'string' ? error.message : String(error) }
       }
@@ -146,6 +147,26 @@ export function createSpool({ handle, ready, onError, dir = spoolDir(), interval
       } while (again)
     })().catch(onError).finally(() => { draining = undefined })
     return draining
+  }
+
+  /**
+   * Resolve with the request's result, or reject when it takes too long.
+   * @param request - parsed request.
+   * @returns the handler's result.
+   */
+  function handleWithTimeout(request) {
+    const result = Promise.resolve().then(() => handle(request))
+    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) return result
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(new Error(`request ${request?.op ?? 'unknown'} timed out after ${Math.round(timeoutMs / 1000)}s`))
+      }, timeoutMs)
+      timer.unref?.()
+      result.then(
+        (value) => { clearTimeout(timer); resolve(value) },
+        (error) => { clearTimeout(timer); reject(error) },
+      )
+    })
   }
 
   async function start() {

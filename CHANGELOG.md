@@ -1,3 +1,7 @@
+## 1.11.18
+
+- **A hung command can no longer wedge the command line**: every spooled `dsh-deltachat` request now fails after 30 seconds instead of waiting forever, so one stuck call (for example a core RPC that never returns during an account re-connect) no longer blocks every later `status` / `send` / `allow`. A request left behind by a previous process is reclaimed on start, and both behaviours are covered by a new `test/spool.test.js`.
+
 ## 1.11.17
 
 - **Mini-app v2.37 — a stuck load now shows why, and instance switches are recorded**: handling an update is wrapped in a try/catch and `window.error` / `unhandledrejection` are wired to the boot screen, so a render failure ends the spinner with `小程序出错：…` and a Retry button instead of waiting forever. The bot records each mini-app instance switch per chat (`new-message`, `older-instance`, `deleted`) with a timestamp, logs it as `chat <id> mini-app instance <from> -> <to> (<why>)`, and ships the last six in the snapshot; the status sheet shows the current instance id and its latest switch. This covers the case where a chat gains a new `.xdc` while an older instance is still open and the older one silently stops receiving snapshots. Tests: 237 pass.
