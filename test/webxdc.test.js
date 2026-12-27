@@ -1086,7 +1086,9 @@ test('assistant Markdown local images render and image-request returns the origi
   t.rpc.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial: read.serial, payload: read.payload }])
   t.module.start(t.dc, 7)
   await t.module.onInstance({ chatId: 11, id: 555 })
-  await t.flush()
+  // The snapshot needs the quiet timer, a disk read for the local image and a
+  // JSON build; poll instead of guessing a sleep (a loaded machine loses that race).
+  await waitFor(() => t.sent.length > 0)
   const snapshot = JSON.parse(t.sent[0].json).payload
   const message = snapshot.messages[0]
   assert.match(message.text, /^Look:/u)

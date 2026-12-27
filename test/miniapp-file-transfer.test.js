@@ -12,6 +12,19 @@ const helpers = html.slice(start, end)
 const bytes = Buffer.from('hello file')
 const sha256 = createHash('sha256').update(bytes).digest('hex')
 
+/**
+ * Poll until `check` holds. The transfer finishes after `crypto.subtle.digest`
+ * returns from the thread pool and the Blob is built, so a fixed sleep loses
+ * the race on a loaded machine.
+ */
+async function waitFor(check, timeoutMs = 5_000) {
+  const deadline = Date.now() + timeoutMs
+  while (!check()) {
+    if (Date.now() > deadline) throw new Error('timed out waiting for the file transfer to settle')
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+}
+
 function page() {
   const posted = []
   const forwards = []
@@ -68,7 +81,7 @@ test('a small file card requests chunks, verifies SHA-256, and forwards a Blob',
     type: 'file-chunk', fileId: 'file-1', transferId: 'req-1', index: 0, total: 1,
     data: bytes.toString('base64'), size: bytes.length, sha256, name: 'hello.txt',
   })
-  await new Promise((resolve) => setTimeout(resolve, 20))
+  await waitFor(() => sandbox.fileTransfers['file-1'].status === 'done')
   assert.equal(sandbox.fileTransfers['file-1'].status, 'done')
   assert.equal(forwards.length, 1)
   assert.equal(forwards[0].file.name, 'hello.txt')
@@ -82,7 +95,7 @@ test('a bad file checksum turns the transfer into an error instead of forwarding
     type: 'file-chunk', fileId: 'file-2', transferId: 'req-1', index: 0, total: 1,
     data: bytes.toString('base64'), size: bytes.length, sha256: '00'.repeat(32), name: 'second.txt',
   })
-  await new Promise((resolve) => setTimeout(resolve, 20))
+  await waitFor(() => sandbox.fileTransfers['file-2'].status === 'error')
   assert.equal(sandbox.fileTransfers['file-2'].status, 'error')
   assert.equal(forwards.length, 0)
 })
