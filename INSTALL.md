@@ -10,7 +10,7 @@ Talk to your DeepSeek Harness sessions from Delta Chat on your phone.
 
 | 项目 | 要求 |
 |---|---|
-| DeepSeek Harness | `0.4.0-rc.1` ~ `0.4.x`（实测 `0.4.0-rc.1`）；兼容 `0.3.0-rc.1` 起的 `0.3.x` |
+| DeepSeek Harness | 整个 `0.4.x`（含 alpha/beta/rc 与后续小版本，实测 `0.4.0-rc.1`）；兼容 `0.3.0-rc.1` 起的 `0.3.x` |
 | Node.js | 22 或更高（DSH 自带运行时通常已满足） |
 | Delta Chat | 手机或电脑版任意一个，用于扫码和收发 |
 | ffmpeg | **可选**，仅本地语音转写需要；Windows 可 `winget install Gyan.FFmpeg`，Linux `apt install ffmpeg` |
@@ -28,7 +28,7 @@ Talk to your DeepSeek Harness sessions from Delta Chat on your phone.
 ### 方式 B：tarball / From the tarball
 
 ```sh
-dsh plugin --profile "$DSH_PROFILE" add ./dsh-deltachat-1.11.15.tgz
+dsh plugin --profile "$DSH_PROFILE" add ./dsh-deltachat-1.11.16.tgz
 ```
 
 依赖（`@deltachat/stdio-rpc-server`、`@deltachat/jsonrpc-client`、`@deepseek-ai/schemastery`）由 DSH 插件管理器自动安装，**不需要**手工 `npm install`。

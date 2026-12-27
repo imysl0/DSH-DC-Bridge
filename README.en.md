@@ -10,7 +10,7 @@ Use [Delta Chat](https://delta.chat) to reach sessions in [DeepSeek Harness](htt
 
 ## Installation
 
-Requires DeepSeek Harness `0.4.0-rc.1` through `0.4.x` (verified on `0.4.0-rc.1` in this release; `0.3.x` from `0.3.0-rc.1` also works) and Node.js 22 or newer. The Delta Chat core is a **self-hosted prebuilt** `2.74.0-unencrypted.1` (the `restore-unencrypted` branch of [`linshi-2026/deltachat-core-rust`](https://cnb.cool/linshi-2026/deltachat-core-rust), which restores unencrypted chats), vendored under `vendor/deltachat-core/`, so nothing is compiled; each `-offline-*.zip` already contains its platform's core. The JSON-RPC client is npm's `@deltachat/jsonrpc-client@2.73.0`.
+Requires DeepSeek Harness `0.4.0-0` through `0.4.x` — the whole 0.4 line, prereleases and later patch releases included (verified on `0.4.0-rc.1` in this release; `0.3.x` from `0.3.0-rc.1` also works) and Node.js 22 or newer. The Delta Chat core is a **self-hosted prebuilt** `2.74.0-unencrypted.1` (the `restore-unencrypted` branch of [`linshi-2026/deltachat-core-rust`](https://cnb.cool/linshi-2026/deltachat-core-rust), which restores unencrypted chats), vendored under `vendor/deltachat-core/`, so nothing is compiled; each `-offline-*.zip` already contains its platform's core. The JSON-RPC client is npm's `@deltachat/jsonrpc-client@2.73.0`.
 
 **Option 1: install from a directory (after extracting the shared archive)**
 
@@ -27,7 +27,7 @@ dsh plugin --profile "$DSH_PROFILE" add /absolute/path/to/dsh-deltachat
 **Option 2: install from a tarball**
 
 ```sh
-dsh plugin --profile "$DSH_PROFILE" add ./dsh-deltachat-1.11.15.tgz
+dsh plugin --profile "$DSH_PROFILE" add ./dsh-deltachat-1.11.16.tgz
 ```
 
 The dependencies installed during setup (`@deltachat/*`, `@deepseek-ai/schemastery`) are installed automatically by DSH's plugin manager; no manual `npm install` is needed.

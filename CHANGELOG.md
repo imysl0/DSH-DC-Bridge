@@ -1,3 +1,7 @@
+## 1.11.16
+
+- **Cover the whole DSH 0.4 line**: `engines.dsh` is now `^0.3.0-rc.1 || >=0.4.0-0 <0.5.0-0`. DSH matches with `includePrerelease: true`, so the previous `^0.4.0-rc.1` already accepted later 0.4 patch prereleases (`0.4.1-rc.1`, `0.4.9-beta.2`, …) but still rejected earlier 0.4.0 prereleases (`0.4.0-alpha.1`); the explicit range accepts every 0.4.x build from `0.4.0-0` upward while still refusing `0.5.0`, which has not been tested. `0.3.0-rc.1` through `0.3.x` stays accepted.
+
 # Changelog
 
 This is a fork of `@soffits/dsh-deltachat-bot` `v0.2.0` (MIT), repackaged as `dsh-deltachat` and named 紫鲸 / Purple Whale. Section `1.2.0` below lists the changes made in this fork (multi-chat shared sessions, the webxdc mini-app v2.x — image/voice upload, voice bubbles, session management, context switch and more); earlier sections are carried over from upstream.
