@@ -2,6 +2,10 @@
 
 This is a fork of `@soffits/dsh-deltachat-bot` `v0.2.0` (MIT), repackaged as `dsh-deltachat` and named 紫鲸 / Purple Whale. Section `1.2.0` below lists the changes made in this fork (multi-chat shared sessions, the webxdc mini-app v2.x — image/voice upload, voice bubbles, session management, context switch and more); earlier sections are carried over from upstream.
 
+## 1.11.15
+
+- **Keep 0.3 installs working**: `engines.dsh` is now `^0.3.0-rc.1 || ^0.4.0-rc.1`, because the workspace fix in 1.11.14 reads the old `Workspace.path` first; a profile still on `0.3.x` can install this release, while `0.4.x` gets the environment-based lookup. Verified loading on DSH `0.4.0-rc.1` (bot starts, the status route answers, mini-app snapshots push) and the test suite passes.
+
 ## 1.11.14
 
 - **DSH 0.4 compatibility (engines `^0.4.0-rc.1`)**: DSH 0.4 gives every workspace an environment and removed `Workspace.path` and `Workspace.status()`, so the bundle was refused at composition and the bot did not start. `workspaceDirectory(ctx, workspace)` now reads the old `path` first (0.3 profiles and test fakes) and otherwise resolves `ctx.workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)`; the session picker, the new-session wizard, adding a workspace, `/sessions`, `/workspace`, the workspace attach and the archived/active session filters all go through it, and the mini-app still receives a directory as each workspace's `path`. Publishing a new session also refuses a workspace whose directory cannot be resolved instead of writing `cwd: undefined`. Verified on DSH `0.4.0-rc.1`: the bot starts, the loopback status route answers, and mini-app snapshots keep pushing. Tests: 233 pass.
