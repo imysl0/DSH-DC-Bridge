@@ -614,6 +614,8 @@ test('a reply typed in the mini-app answers a pending question and accepts an ap
   const { sessionId, requestId } = host.prompts[0]
   const agent = host.agents.get(sessionId)
   const { enqueue, waitForResult } = await import('../src/spool.js')
+  const snapshots = []
+  chat.handlers.sendWebxdcStatusUpdate = async (_account, _msgId, json) => { snapshots.push(JSON.parse(json).payload) }
   await waitForResult(await enqueue({ op: 'webxdc-push', chat: 10, msg: 555 }), 8000)
   let payload
   chat.handlers.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial: 1, payload }])
@@ -626,12 +628,20 @@ test('a reply typed in the mini-app answers a pending question and accepts an ap
   const [ask] = agent.handlers.get('user-questions/request')
   const answer = ask({ questions: [{ id: 'q1', question: 'Which?', options: [{ label: 'A' }, { label: 'B' }] }] }, () => 'unhandled')
   await settle()
+  await until(() => snapshots.some((snapshot) => snapshot.prompt?.question?.options?.length === 2), 'the question options in a snapshot', 800)
+  const questionSnapshot = snapshots.find((snapshot) => snapshot.prompt?.question?.options?.length === 2)
+  assert.equal(questionSnapshot.prompt.question.question, 'Which?')
+  assert.deepEqual(questionSnapshot.prompt.question.options.map((option) => option.label), ['A', 'B'])
+  assert.equal(questionSnapshot.prompt.question.multiSelect, false)
   sendFromApp('app-answer-1', 'B')
   assert.deepEqual(await answer, { answers: [{ id: 'q1', selected: ['B'] }] })
   assert.equal(host.prompts.length, 1, 'a mini-app answer did not become a new prompt')
   const [approval] = agent.handlers.get('approval/request')
   const outcome = approval({ toolName: 'bash', reason: 'ls' }, () => 'unhandled')
   await settle()
+  await until(() => snapshots.some((snapshot) => snapshot.prompt?.approvals?.some((entry) => entry.toolName === 'bash')), 'the approval in a snapshot', 800)
+  const approvalSnapshot = snapshots.find((snapshot) => snapshot.prompt?.approvals?.some((entry) => entry.toolName === 'bash'))
+  assert.equal(approvalSnapshot.prompt.approvals[0].reason, 'ls')
   sendFromApp('app-answer-2', '/allow')
   assert.equal(await outcome, 'allowed-once')
   assert.equal(host.prompts.length, 1, '/allow from the mini-app did not become a prompt')

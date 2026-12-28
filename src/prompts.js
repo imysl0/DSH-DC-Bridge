@@ -5,6 +5,12 @@
  */
 import { randomUUID } from 'node:crypto'
 
+/** @returns `value` as a string, shortened to `max` characters with an ellipsis. */
+function clipText(value, max) {
+  const text = String(value ?? '')
+  return text.length > max ? `${text.slice(0, max)}…` : text
+}
+
 /**
  * Parse a reply to a question with options.
  * @param text - the reply.
@@ -116,7 +122,7 @@ export function createPrompts({ chatOfAgent, send, warn }) {
     if (req.signal?.aborted) return 'cancelled'
     const reason = req.displayReason?.en ?? req.reason ?? 'The tool asked for approval.'
     return new Promise((resolve) => {
-      const entry = { resolve, toolName: req.toolName, signal: req.signal, onAbort: undefined, chatIds: [...chatIds], sessionId }
+      const entry = { resolve, toolName: req.toolName, reason: clipText(reason, 300), signal: req.signal, onAbort: undefined, chatIds: [...chatIds], sessionId }
       entry.onAbort = () => settle(entry, 'cancelled')
       req.signal?.addEventListener('abort', entry.onAbort, { once: true })
       for (const chatId of entry.chatIds) {
@@ -212,12 +218,35 @@ export function createPrompts({ chatOfAgent, send, warn }) {
     cancelAll() {
       for (const chatId of [...questions.keys(), ...approvals.keys()]) this.cancelChat(chatId)
     },
-    /** @returns what a chat is being asked: `{ question, approvals }`. */
+    /** @returns what a chat is being asked: `{ question, approvals }` plus the current question's options and the waiting approvals. */
     pending(chatId, sessionId = undefined) {
       const batch = questions.get(chatId)
-      const question = batch !== undefined && (sessionId === undefined || batch.sessionId === undefined || batch.sessionId === sessionId)
+      const open = batch !== undefined && (sessionId === undefined || batch.sessionId === undefined || batch.sessionId === sessionId)
+      const question = open ? batch.questions[batch.index] : undefined
       const waiting = (approvals.get(chatId) ?? []).filter((entry) => sessionId === undefined || entry.sessionId === undefined || entry.sessionId === sessionId)
-      return { question, approvals: waiting.length }
+      return {
+        question: question !== undefined,
+        approvals: waiting.length,
+        ...(question === undefined ? {} : {
+          questionDetail: {
+            id: clipText(question.id ?? '', 120),
+            ...(typeof question.header === 'string' && question.header.length > 0 ? { header: clipText(question.header, 200) } : {}),
+            question: clipText(question.question ?? '', 500),
+            ...(typeof question.detail === 'string' && question.detail.length > 0 ? { detail: clipText(question.detail, 500) } : {}),
+            multiSelect: question.multiSelect === true,
+            options: (Array.isArray(question.options) ? question.options : []).slice(0, 20).map((option) => ({
+              label: clipText(option?.label ?? '', 200),
+              ...(typeof option?.description === 'string' && option.description.length > 0 ? { description: clipText(option.description, 300) } : {}),
+            })),
+          },
+        }),
+        ...(waiting.length === 0 ? {} : {
+          approvalDetails: waiting.slice(0, 10).map((entry) => ({
+            toolName: clipText(entry.toolName ?? '', 100),
+            ...(typeof entry.reason === 'string' && entry.reason.length > 0 ? { reason: clipText(entry.reason, 300) } : {}),
+          })),
+        }),
+      }
     },
   }
 }

@@ -898,6 +898,14 @@ export function createWebxdc({ ctx, getStore, storeReady, requireRuntime, bridge
         ...(typeof facts?.allowedUsers === 'number' ? { allowedUsers: facts.allowedUsers } : {}),
         ...(typeof facts?.chats === 'number' ? { chats: facts.chats } : {}),
       },
+      // Pending question/approval details so the mini-app can render clickable
+      // options instead of asking the reader to type a number.
+      ...(asked.questionDetail === undefined && asked.approvalDetails === undefined ? {} : {
+        prompt: {
+          ...(asked.questionDetail === undefined ? {} : { question: asked.questionDetail }),
+          ...(asked.approvalDetails === undefined ? {} : { approvals: asked.approvalDetails }),
+        },
+      }),
     }
     // The core wants a `StatusUpdateItem`: the snapshot is its `payload`.
     let json = snapshotJson(snapshot)

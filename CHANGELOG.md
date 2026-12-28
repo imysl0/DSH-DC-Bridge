@@ -1,3 +1,7 @@
+## 1.11.23
+
+- **Mini-app v2.39 — clickable answers and approvals**: pending question details (question, options, multi-select flag) and waiting tool approvals (tool name + reason) now ride the snapshot's `prompt` field. The mini-app renders each option as a button: a single-choice question is answered with one tap, multi-select questions toggle options and confirm with a button, and pending tool approvals get Allow / Deny buttons. Buttons send the same `send` actions as typing (the option's label or numbers, `/allow`, `/deny`), so the v1.11.22 answer routing handles them. Long question/detail/option text is clipped in the snapshot to keep it small, and the old text hints remain when no details are available. Tests: 253 pass.
+
 ## 1.11.22
 
 - **Fix: replies typed in the mini-app now answer pending questions and approvals**: text sent from the mini-app went through `dispatchAppText` without checking the agent's pending question or running slash commands, so an answer like `Always allow` (or `/allow`) was delivered as a new prompt/steer while the question expired with `问题已取消`. `dispatchAppText` now first passes a non-slash reply through `prompts.consumeReply` and executes typed slash commands (`/allow`, `/deny`, `/stop`, ...) the same way the chat does. `parseAnswer` also accepts an option's label text (case-insensitive) besides its number, so `Always allow` picks the matching option. The mini-app needs no new version (xdc stays v2.38). Tests: 249 pass.

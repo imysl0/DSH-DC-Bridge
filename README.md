@@ -27,7 +27,7 @@ dsh plugin --profile "$DSH_PROFILE" add /absolute/path/to/dsh-deltachat
 **方式二：从 tarball 安装**
 
 ```sh
-dsh plugin --profile "$DSH_PROFILE" add ./dsh-deltachat-1.11.22.tgz
+dsh plugin --profile "$DSH_PROFILE" add ./dsh-deltachat-1.11.23.tgz
 ```
 
 安装过程中的依赖（`@deltachat/*`、`@deepseek-ai/schemastery`）由 DSH 的插件管理器自动安装，无需手工 `npm install`。
@@ -148,7 +148,7 @@ Agent 收到的每条消息开头，都有一行由机器人根据已验证密�
 - 你发的图片会以图片形式传给模型；其他文件作为附件。语音消息会由 DSH 的语音转写服务（或你指定的命令，见 `transcriber`）转成文字，并把原音频一并附上。`dsh` 模式需要 `ffmpegPath` 指向 **ffmpeg**（绝对路径最稳妥），且**首次转写会下载本地 SenseVoice 模型**（约 1–10 分钟，期间消息显示 ⏳）。转写失败也不会丢消息：会附上原因和音频。
 - 当 agent 在一个轮次里启动助手（子 agent）时，聊天里会有一条状态消息，列出它们的模型与运行时长，并随着它们启动、结束就地编辑；`/agents` 可按需列出该会话的助手及其最后的报告。
 - 引用一条消息会告诉 agent 你在回复什么。对机器人消息添加反应会存进会话，但不会触发轮次。
-- 当 agent 提问时，选项以编号列表显示：用数字、选项文字或直接用自己的话回答（聊天与小程序里都可以；小程序里的回答会优先作为待处理问题的答复，`/allow`、`/deny` 等斜杠命令也会执行）。需要审批的工具会等待 `/allow` 或 `/deny`。
+- 当 agent 提问时，选项以编号列表显示；小程序（v2.39+）会把这些选项渲染成可直接点击的按钮（单选一点即答，多选勾选后点「确认选择」），也可以继续用数字、选项文字或自己的话回答，聊天与小程序里都可以（小程序里的回答会优先作为待处理问题的答复，`/allow`、`/deny` 等斜杠命令也会执行）。需要审批的工具在小程序里同样有「允许 / 拒绝」按钮，也仍等待 `/allow` 或 `/deny`。
 
 ## 手机小程序（webxdc）
 

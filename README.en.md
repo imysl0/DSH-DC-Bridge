@@ -27,7 +27,7 @@ dsh plugin --profile "$DSH_PROFILE" add /absolute/path/to/dsh-deltachat
 **Option 2: install from a tarball**
 
 ```sh
-dsh plugin --profile "$DSH_PROFILE" add ./dsh-deltachat-1.11.22.tgz
+dsh plugin --profile "$DSH_PROFILE" add ./dsh-deltachat-1.11.23.tgz
 ```
 
 The dependencies installed during setup (`@deltachat/*`, `@deepseek-ai/schemastery`) are installed automatically by DSH's plugin manager; no manual `npm install` is needed.
@@ -148,7 +148,7 @@ Every message the agent receives starts with a line the bot builds from the veri
 - Images you send are passed to the model as images; other files as attachments. Voice messages are transcribed to text by DSH's speech transcription service (or by a command you specify; see `transcriber`), with the original audio attached as well. The `dsh` mode needs `ffmpegPath` to point at **ffmpeg** (an absolute path is safest), and the **first transcription downloads the local SenseVoice model** (about 1–10 minutes, during which the message shows ⏳). Transcription failures do not lose the message either: the reason and the audio are attached.
 - When the agent starts helpers (subagents) during a turn, a status message in the chat lists their models and running times and is edited in place as they start and finish; `/agents` lists the session's helpers and their latest reports on demand.
 - Quoting a message tells the agent what you are replying to. Adding a reaction to a bot message is stored in the session but does not trigger a turn.
-- When the agent asks a question, the options are shown as a numbered list: answer with a number, an option's text, or in your own words (in the chat or in the mini-app; a mini-app reply answers a pending question first, and typed slash commands such as `/allow` and `/deny` run too). Tools that need approval wait for `/allow` or `/deny`.
+- When the agent asks a question, the options are shown as a numbered list; the mini-app (v2.39+) renders them as directly tappable buttons (one tap answers a single-choice question; multi-select questions are ticked and confirmed with "Confirm selection"). You can still answer with a number, an option's text, or your own words in the chat or the mini-app (a mini-app reply answers a pending question first, and typed slash commands such as `/allow` and `/deny` run too). Pending tool approvals also get Allow / Deny buttons in the mini-app and still wait for `/allow` or `/deny`.
 
 ## Phone mini-app (webxdc)
 

@@ -183,6 +183,35 @@
     font-size: 12.5px;
     line-height: 1.45;
   }
+  .alert-q { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .alert-detail { margin-top: 3px; color: var(--muted); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .alert-hint { margin-top: 3px; color: var(--muted); font-size: 12px; }
+  .alert-opts { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+  .alert-opt {
+    text-align: left;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--text);
+    font: inherit;
+    font-size: 12.5px;
+    line-height: 1.45;
+    padding: 6px 10px;
+    cursor: pointer;
+  }
+  .alert-opt.selected { border-color: var(--accent); background: var(--chip-bg); }
+  .alert-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .alert-btn {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--text);
+    font: inherit;
+    font-size: 12.5px;
+    padding: 6px 12px;
+    cursor: pointer;
+  }
+  .alert-btn:disabled { opacity: .45; cursor: default; }
 
   /* ---------- 聊天区 ---------- */
   #chat-wrap {
@@ -1302,7 +1331,7 @@
   var STORAGE_KEY = 'dsh-xdc-state';
   var ACK_TIMEOUT_1 = 6000;
   var ACK_TIMEOUT_2 = 6000;
-var VERSION = 'v2.38';
+var VERSION = 'v2.39';
   var MAX_UPLOAD_BATCH = 30;  /* Keep in sync with the bot's ACK_LIMIT / upload-batch.js. */
   var MAX_UPLOAD_FILE_CHUNKS = 64;  /* Keep in sync with src/upload-chunks.js. */
   var APP_LANG = 'zh';
@@ -1368,6 +1397,11 @@ var VERSION = 'v2.38';
     "离线": "Offline",
     " 个工具请求等待批准：在下方回复 /allow 或 /deny": " tool request(s) awaiting approval: reply /allow or /deny below",
     "<div class=\"alert\">❓ 有一个问题等待回答：直接回复编号或文字</div>": "<div class=\"alert\">❓ A question is awaiting an answer: reply with its number or text</div>",
+    "确认选择": "Confirm selection",
+    "直接回复你的答案。": "Or reply with your answer below.",
+    "等待批准：": "Awaiting approval: ",
+    "允许": "Allow",
+    "拒绝": "Deny",
     " 已完成": " completed",
     " 进行中": " in progress",
     " 待办": " pending",
@@ -1965,7 +1999,8 @@ var VERSION = 'v2.38';
   var timelineTreeId = '';    /* locally selected DSH Timeline tree (not persisted) */
   var RT_STORAGE_KEY = 'dsh-xdc-realtime';
   var realtime = null;       /* webxdc realtime controller; never persisted */
-  var realtimeEnabled = false;
+var realtimeEnabled = false;
+var alertSelection = { id: '', selected: [] }; /* multi-select answers picked in the alert area */
   var liveThinking = null;   /* only the current page's live reasoning */
   var thinkingOpen = false;
 
@@ -3522,15 +3557,94 @@ var VERSION = 'v2.38';
 
   function renderAlerts() {
     var st = (state && state.status) || {};
+    var prompt = state && state.prompt;
+    var q = prompt && prompt.question;
+    var approvals = prompt && Array.isArray(prompt.approvals) ? prompt.approvals : [];
     var html = '';
-    if (typeof st.pending === 'number' && st.pending > 0) {
-      html += '<div class="alert">🔐 ' + esc(st.pending + T(' 个工具请求等待批准：在下方回复 /allow 或 /deny')) + '</div>';
-    }
-    if (st.question) {
+    if (q && typeof q.question === 'string') {
+      var opts = Array.isArray(q.options) ? q.options : [];
+      var qid = String(q.id || '');
+      var selected = [];
+      if (q.multiSelect && alertSelection.id === qid) selected = alertSelection.selected;
+      html += '<div class="alert">' +
+        (q.header ? '<div class="alert-hint">' + esc(String(q.header)) + '</div>' : '') +
+        '<div class="alert-q">❓ ' + esc(String(q.question)) + '</div>' +
+        (q.detail ? '<div class="alert-detail">' + esc(String(q.detail)) + '</div>' : '');
+      if (opts.length > 0) {
+        html += '<div class="alert-opts">';
+        for (var i = 0; i < opts.length; i++) {
+          var opt = opts[i] || {};
+          var on = q.multiSelect && selected.indexOf(i) !== -1;
+          html += '<button type="button" class="alert-opt' + (on ? ' selected' : '') + '" data-alert-act="' + (q.multiSelect ? 'toggle' : 'option') + '" data-opt="' + i + '"' +
+            (q.multiSelect ? ' aria-pressed="' + (on ? 'true' : 'false') + '"' : '') +
+            (opt.description ? ' title="' + esc(String(opt.description)) + '"' : '') + '>' + esc(String(opt.label)) + '</button>';
+        }
+        html += '</div>';
+        if (q.multiSelect) {
+          html += '<div class="alert-actions"><button type="button" class="alert-btn" data-alert-act="confirm"' +
+            (selected.length > 0 ? '' : ' disabled') + '>' + esc(T('确认选择')) + '</button></div>';
+        }
+      } else {
+        html += '<div class="alert-hint">' + esc(T('直接回复你的答案。')) + '</div>';
+      }
+      html += '</div>';
+    } else if (st.question) {
       html += T('<div class="alert">❓ 有一个问题等待回答：直接回复编号或文字</div>');
+    }
+    if (approvals.length > 0) {
+      var names = [];
+      for (var j = 0; j < approvals.length; j++) {
+        if (approvals[j] && approvals[j].toolName) names.push(String(approvals[j].toolName));
+      }
+      html += '<div class="alert"><div class="alert-q">🔐 ' + esc(T('等待批准：')) + esc(names.join('、')) + '</div>' +
+        '<div class="alert-actions">' +
+        '<button type="button" class="alert-btn" data-alert-act="allow">' + esc(T('允许')) + '</button>' +
+        '<button type="button" class="alert-btn" data-alert-act="deny">' + esc(T('拒绝')) + '</button>' +
+        '</div></div>';
+    } else if (typeof st.pending === 'number' && st.pending > 0) {
+      html += '<div class="alert">🔐 ' + esc(st.pending + T(' 个工具请求等待批准：在下方回复 /allow 或 /deny')) + '</div>';
     }
     el.alerts.innerHTML = html;
     el.alerts.hidden = !html;
+  }
+
+  /* 点选待回答问题的选项，或批准/拒绝等待中的工具请求；发出的仍是普通 send 动作。 */
+  function onAlertsClick(e) {
+    var target = e.target && e.target.closest ? e.target.closest('[data-alert-act]') : null;
+    if (!target) return;
+    var act = target.getAttribute('data-alert-act');
+    var prompt = state && state.prompt;
+    var q = prompt && prompt.question;
+    var opts = q && Array.isArray(q.options) ? q.options : [];
+    if (act === 'option' || act === 'toggle') {
+      var idx = Number(target.getAttribute('data-opt'));
+      if (!isFinite(idx) || Math.floor(idx) !== idx || idx < 0 || idx >= opts.length) return;
+      if (act === 'toggle' && q.multiSelect) {
+        var qid = String(q.id || '');
+        if (alertSelection.id !== qid) alertSelection = { id: qid, selected: [] };
+        var at = alertSelection.selected.indexOf(idx);
+        if (at === -1) alertSelection.selected.push(idx);
+        else alertSelection.selected.splice(at, 1);
+        renderAlerts();
+        return;
+      }
+      alertSelection = { id: '', selected: [] };
+      sendMessage(String(opts[idx].label));
+      renderAlerts();
+      return;
+    }
+    if (act === 'confirm') {
+      if (!q || !q.multiSelect) return;
+      var confirmId = String(q.id || '');
+      var chosen = alertSelection.id === confirmId ? alertSelection.selected.slice().sort(function (a, b) { return a - b; }) : [];
+      if (chosen.length === 0) return;
+      alertSelection = { id: '', selected: [] };
+      sendMessage(chosen.map(function (i) { return String(i + 1); }).join(' '));
+      renderAlerts();
+      return;
+    }
+    if (act === 'allow') { sendMessage('/allow'); return; }
+    if (act === 'deny') { sendMessage('/deny'); return; }
   }
 
   function renderThinking() {
@@ -6064,6 +6178,7 @@ function deliveryValue(key, fallback) {
     });
     el.sheetBody.addEventListener('click', onSheetClick);
     el.bootRetry.addEventListener('click', bootRetry);
+    el.alerts.addEventListener('click', onAlertsClick);
     el.sheetBody.addEventListener('input', function (e) {
       if (sheet && sheet.kind === 'new-workspace' && e.target && e.target.id === 'workspace-path') sheet.workspacePath = e.target.value;
     });
