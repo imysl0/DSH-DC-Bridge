@@ -1,3 +1,7 @@
+## 1.11.22
+
+- **Fix: replies typed in the mini-app now answer pending questions and approvals**: text sent from the mini-app went through `dispatchAppText` without checking the agent's pending question or running slash commands, so an answer like `Always allow` (or `/allow`) was delivered as a new prompt/steer while the question expired with `问题已取消`. `dispatchAppText` now first passes a non-slash reply through `prompts.consumeReply` and executes typed slash commands (`/allow`, `/deny`, `/stop`, ...) the same way the chat does. `parseAnswer` also accepts an option's label text (case-insensitive) besides its number, so `Always allow` picks the matching option. The mini-app needs no new version (xdc stays v2.38). Tests: 249 pass.
+
 ## 1.11.21
 
 - **Fix: cleanup no longer deletes `accounts.toml`**: the v1.11.19 cleanup (and the v1.11.20 automatic cleanup built on it) treated every non-UUID entry under `accounts/` as an upgrade backup, which removed the core's `accounts.toml` account index; the next core start then failed with `accounts ... is not empty`. Backups are directories only now, and files at the accounts root (`accounts.toml`, `accounts.lock`) are kept and counted as state/config. Regression tests cover the manual and automatic cleanup and the startup backup removal. Tests: 248 pass.

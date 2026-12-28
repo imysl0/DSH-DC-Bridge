@@ -9,8 +9,8 @@ import { randomUUID } from 'node:crypto'
  * Parse a reply to a question with options.
  * @param text - the reply.
  * @param question - `{ options, multiSelect }`.
- * @returns `{ selected, custom }`: option labels picked by number, or the
- *   whole reply as a free answer.
+ * @returns `{ selected, custom }`: option labels picked by number or by
+ *   typing an option's text, or the whole reply as a free answer.
  */
 export function parseAnswer(text, question) {
   const options = Array.isArray(question?.options) ? question.options : []
@@ -20,6 +20,15 @@ export function parseAnswer(text, question) {
     if (numbers.every((number) => number >= 1 && number <= options.length)) {
       const picked = [...new Set(numbers)].map((number) => options[number - 1].label)
       return { selected: question.multiSelect === true ? picked : picked.slice(0, 1), custom: undefined }
+    }
+  }
+  if (trimmed.length > 0) {
+    const wanted = trimmed.toLowerCase()
+    const matches = options
+      .filter((option) => typeof option?.label === 'string' && option.label.trim().toLowerCase() === wanted)
+      .map((option) => option.label)
+    if (matches.length > 0) {
+      return { selected: question.multiSelect === true ? matches : matches.slice(0, 1), custom: undefined }
     }
   }
   return { selected: [], custom: trimmed }

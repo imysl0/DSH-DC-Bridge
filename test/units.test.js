@@ -153,6 +153,8 @@ test('question replies pick options by number or become a free answer', () => {
   assert.deepEqual(parseAnswer('2', question), { selected: ['No'], custom: undefined })
   assert.deepEqual(parseAnswer('1 3', { ...question, multiSelect: true }), { selected: ['Yes', 'Maybe'], custom: undefined })
   assert.deepEqual(parseAnswer('4', question), { selected: [], custom: '4' })
+  assert.deepEqual(parseAnswer('Maybe', question), { selected: ['Maybe'], custom: undefined })
+  assert.deepEqual(parseAnswer(' no ', question), { selected: ['No'], custom: undefined })
   assert.deepEqual(parseAnswer('something else', question), { selected: [], custom: 'something else' })
   assert.match(questionText({ question: 'Pick?', options: question.options }, 0, 2), /1\. Yes\n2\. No\n3\. Maybe/u)
 })

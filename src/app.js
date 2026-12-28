@@ -514,6 +514,25 @@ export function createBridge(ctx, config, core) {
    */
   async function dispatchAppText(chatId, text, actionId) {
     await storeReady
+    const record = store.chat(chatId)
+    const currentSession = record?.sessionId
+    const reply = String(text ?? '').trim()
+    // The mini-app's input answers a pending agent question exactly like the
+    // same text in the chat, instead of becoming a new prompt.
+    if (reply.length > 0 && !reply.startsWith('/') && prompts.consumeReply(chatId, reply, currentSession)) {
+      webxdc?.schedulePush(chatId)
+      return true
+    }
+    // Typed slash commands (/allow, /deny, /stop, ...) behave like the chat
+    // too: the app's approval banner tells the user to reply /allow or /deny.
+    const command = parseCommand(reply)
+    if (command !== undefined) {
+      const { dc, accountId } = requireRuntime()
+      const chatInfo = await dc.rpc.getBasicChatInfo(accountId, chatId)
+      const sender = { name: record?.person ?? '', fingerprint: '', displayName: '' }
+      await runCommand(bridge, { chatId, chatInfo, sender }, command)
+      return true
+    }
     const requestId = `${REQUEST_PREFIX}${chatId}:xdc:${actionId}`
     const agent = await ensureAgent(chatId)
     const sessionId = agent.session?.id ?? agent.id

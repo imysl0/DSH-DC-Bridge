@@ -608,6 +608,36 @@ test('a question from a Delta Chat turn is asked in the chat and answered by num
   host.dispose()
 })
 
+test('a reply typed in the mini-app answers a pending question and accepts an approval', async () => {
+  const { host, chat } = await start()
+  await chat.handled(chat.addIncoming({ text: 'hello' }))
+  const { sessionId, requestId } = host.prompts[0]
+  const agent = host.agents.get(sessionId)
+  const { enqueue, waitForResult } = await import('../src/spool.js')
+  await waitForResult(await enqueue({ op: 'webxdc-push', chat: 10, msg: 555 }), 8000)
+  let payload
+  chat.handlers.getWebxdcStatusUpdates = async () => JSON.stringify([{ serial: 1, payload }])
+  const sendFromApp = (id, text) => {
+    payload = { v: 1, id, type: 'send', text }
+    chat.emit('WebxdcStatusUpdate', 1, { msgId: 555, statusUpdateSerial: 1 })
+  }
+  host.sessionEvent(sessionId, 'turn/start', { turn: 1 })
+  host.sessionEvent(sessionId, 'user/message', { source: { kind: 'user', rpcId: requestId } })
+  const [ask] = agent.handlers.get('user-questions/request')
+  const answer = ask({ questions: [{ id: 'q1', question: 'Which?', options: [{ label: 'A' }, { label: 'B' }] }] }, () => 'unhandled')
+  await settle()
+  sendFromApp('app-answer-1', 'B')
+  assert.deepEqual(await answer, { answers: [{ id: 'q1', selected: ['B'] }] })
+  assert.equal(host.prompts.length, 1, 'a mini-app answer did not become a new prompt')
+  const [approval] = agent.handlers.get('approval/request')
+  const outcome = approval({ toolName: 'bash', reason: 'ls' }, () => 'unhandled')
+  await settle()
+  sendFromApp('app-answer-2', '/allow')
+  assert.equal(await outcome, 'allowed-once')
+  assert.equal(host.prompts.length, 1, '/allow from the mini-app did not become a prompt')
+  host.dispose()
+})
+
 /** Add a second allowed chat (a group with the same tester) and bind it to `sessionId` via /sessions. */
 async function shareSession(host, chat, sessionId) {
   chat.chats.set(20, { id: 20, name: 'Phone', chatType: 'Group', isContactRequest: false, isDeviceChat: false, contacts: [11] })
